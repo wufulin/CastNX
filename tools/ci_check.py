@@ -58,6 +58,7 @@ LEGACY_ISOLATION_PATTERNS = [
 SWIFT_MAX_LINES = 800
 MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 HTML_ATTR_RE = re.compile(r"""(?:src|href)=["']([^"']+)["']""")
+SKIP_DIRS = {".git", ".build", ".venv", "venv", "engine", "engines", "toolchains"}
 
 
 def tracked_files() -> list[Path]:
@@ -82,7 +83,7 @@ def check_required_files(errors: list[str]) -> None:
 
 def check_json_files(errors: list[str]) -> None:
     for path in sorted(ROOT.rglob("*.json")):
-        if ".git" in path.parts or ".build" in path.parts:
+        if any(part in SKIP_DIRS for part in path.parts):
             continue
         try:
             json.loads(path.read_text(encoding="utf-8"))
@@ -147,7 +148,7 @@ def check_swift_file_sizes(errors: list[str]) -> None:
 def check_markdown_links(errors: list[str]) -> None:
     md_files = sorted(
         p for p in ROOT.rglob("*.md")
-        if ".git" not in p.parts and ".build" not in p.parts and "engine" not in p.parts
+        if not any(part in SKIP_DIRS for part in p.parts)
     )
     for md in md_files:
         text = md.read_text(encoding="utf-8")
@@ -169,9 +170,8 @@ def check_markdown_links(errors: list[str]) -> None:
 
 
 def check_python_syntax(errors: list[str]) -> None:
-    skip_dirs = {".git", ".venv", "venv", "engine", "engines", "toolchains"}
     for path in sorted(ROOT.rglob("*.py")):
-        if any(part in skip_dirs for part in path.parts):
+        if any(part in SKIP_DIRS for part in path.parts):
             continue
         try:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
