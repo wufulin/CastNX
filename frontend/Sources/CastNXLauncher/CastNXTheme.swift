@@ -91,6 +91,7 @@ public enum CastNXTheme {
         public static let tile: CGFloat = CGFloat(DesignTokens.Radii.tile)
         public static let modal: CGFloat = CGFloat(DesignTokens.Radii.modal)
         public static let emptyCard: CGFloat = CGFloat(DesignTokens.Radii.emptyCard)
+        public static let window: CGFloat = CGFloat(DesignTokens.Radii.window)
     }
 
     public enum Metrics {
@@ -228,14 +229,14 @@ public struct CastNXPillButtonStyle: ButtonStyle {
                 Capsule()
                     .fill(
                         highlighted
-                            ? CastNXTheme.primary.opacity(configuration.isPressed ? 0.22 : 0.14)
-                            : (configuration.isPressed ? CastNXTheme.surfaceHover : CastNXTheme.surface)
+                            ? Color.black.opacity(configuration.isPressed ? 0.56 : 0.44)
+                            : Color.black.opacity(configuration.isPressed ? 0.50 : 0.36)
                     )
             )
             .overlay(
                 Capsule()
                     .stroke(
-                        highlighted ? CastNXTheme.primary.opacity(0.28) : CastNXTheme.border,
+                        highlighted ? CastNXTheme.primary.opacity(0.36) : Color.white.opacity(0.16),
                         lineWidth: 1
                     )
             )

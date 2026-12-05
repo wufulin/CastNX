@@ -23,11 +23,20 @@ public struct CastNXRootView: View {
     }
 
     public var body: some View {
+        let activeTitleID = library.entries.isEmpty
+            ? nil
+            : (exportSession.activeGame?.titleID ?? appStore.selectedGame?.titleID)
+        let isHomeWithLibrary = appStore.activeScreen == .home && !library.entries.isEmpty
+
         ZStack {
-            HomeBackdropView(titleID: library.entries.isEmpty ? nil : appStore.selectedGame?.titleID)
+            HomeBackdropView(
+                titleID: appStore.activeScreen == .home ? (library.entries.isEmpty ? nil : appStore.selectedGame?.titleID) : activeTitleID,
+                artworkStore: appStore.artworkStore,
+                frosted: appStore.activeScreen != .home
+            )
 
             VStack(spacing: 0) {
-                TopBarView(appStore: appStore)
+                TopBarView(appStore: appStore, transparentChrome: isHomeWithLibrary)
                 activeScreenView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -57,9 +66,14 @@ public struct CastNXRootView: View {
             }
 
             if isDropTargeted {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                let dropInset: CGFloat = 10
+                let dropRadius = max(12, CastNXTheme.Radii.window - dropInset)
+                RoundedRectangle(cornerRadius: dropRadius, style: .continuous)
                     .strokeBorder(CastNXTheme.primary, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                    .background(CastNXTheme.canvas.opacity(0.55))
+                    .background(
+                        RoundedRectangle(cornerRadius: dropRadius, style: .continuous)
+                            .fill(CastNXTheme.canvas.opacity(0.55))
+                    )
                     .overlay {
                         VStack(spacing: 8) {
                             Image(systemName: "arrow.down.doc.fill")
@@ -70,7 +84,7 @@ public struct CastNXRootView: View {
                                 .foregroundStyle(CastNXTheme.textPrimary)
                         }
                     }
-                    .padding(14)
+                    .padding(dropInset)
                     .zIndex(70)
             }
         }

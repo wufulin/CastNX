@@ -16,6 +16,7 @@ public final class AppStore: ObservableObject {
     public let library: LibraryStore
     public let engineStatus: EngineStatusStore
     public let deviceStore: AndroidDeviceStore
+    public let artworkStore: ArtworkStore
     public let exportSession: ExportSessionStore
 
     @Published public var activeScreen: CastNXScreen = .home
@@ -29,7 +30,8 @@ public final class AppStore: ObservableObject {
         paths: CastNXPaths = .resolved(),
         repoRoot: URL? = nil,
         fileManager: FileManager = .default,
-        commandRunner: any CommandRunning = SystemCommandRunner()
+        commandRunner: any CommandRunning = SystemCommandRunner(),
+        artworkTransport: any ArtworkTransport = URLSessionArtworkTransport()
     ) {
         self.paths = paths
         self.library = LibraryStore(paths: paths, fileManager: fileManager)
@@ -40,6 +42,7 @@ public final class AppStore: ObservableObject {
             runner: commandRunner
         )
         self.deviceStore = AndroidDeviceStore(paths: paths, runner: commandRunner)
+        self.artworkStore = ArtworkStore(paths: paths, transport: artworkTransport)
         self.exportSession = ExportSessionStore(
             paths: paths,
             library: library,
@@ -57,10 +60,16 @@ public final class AppStore: ObservableObject {
         )
     }
 
-    public func bootstrap(startDevicePolling: Bool = true) {
+    public func bootstrap(startDevicePolling: Bool = true, fetchArtwork: Bool = true) {
         try? paths.ensureBaseDirectories()
         engineStatus.refresh()
         library.load(engineRoot: engineStatus.engineDirectory)
+        let tids = library.entries.map(\.titleID)
+        if fetchArtwork {
+            artworkStore.ensureArtwork(for: tids)
+        } else {
+            artworkStore.preloadCached(for: tids)
+        }
         if selectedGameID == nil {
             selectedGameID = library.entries.first?.titleID
         }
@@ -113,6 +122,9 @@ public final class AppStore: ObservableObject {
         }
 
         let groups = library.importDroppedURLs(urls, engineRoot: engineStatus.engineDirectory)
+        if !groups.isEmpty {
+            artworkStore.ensureArtwork(for: groups.map(\.baseTitleID))
+        }
         if let first = groups.first {
             selectedGameID = first.baseTitleID
             if groups.count == 1 {

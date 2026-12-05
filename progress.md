@@ -91,7 +91,11 @@
    - 新增 [KeystoreManager.swift](frontend/Sources/CastNXCore/KeystoreManager.swift)（持久化 `config/preferences.json`、真实调用 OpenJDK `keytool` 生成 RSA-2048 PKCS12 `castnx-user.p12` 并写盘校验备份副本、导入已有密钥强制勾选备份确认）与 [SigningKeyModalView.swift](frontend/Sources/CastNXLauncher/SigningKeyModalView.swift)（560pt 宽、单行底栏不折行）。
 6. **P1.6 · 进度页、实时构建管线、5 种失败恢复与完成卡片**：
    - 新增 [ExportSessionTypes.swift](frontend/Sources/CastNXCore/ExportSessionTypes.swift)、[BuildLogParser.swift](frontend/Sources/CastNXCore/BuildLogParser.swift)（解析 `--progress json` NDJSON 与控制台日志、识别 ColorOS 确认态 / 同哈希跳过 / `MiB/s` 真实速率、分类 5 种失败原因、诊断摘要自动脱敏用户目录/序列号/密钥）、[ExportPipelineRunner.swift](frontend/Sources/CastNXCore/ExportPipelineRunner.swift)、[ExportSessionStore.swift](frontend/Sources/CastNXModel/ExportSessionStore.swift)、[ExportSessionView.swift](frontend/Sources/CastNXLauncher/ExportSessionView.swift) 与 [SessionPlatformCardView.swift](frontend/Sources/CastNXLauncher/SessionPlatformCardView.swift)。
-7. **全量门禁与桌面二进制实测**：
+7. **桌面体验视觉升级（品牌 Logo、游戏封面/全屏渲染背景、macOS 26 Tahoe 窗口圆角规范）**：
+   - 新增 CastNX 品牌视觉资源（`CastNXLogo.png` 顶栏徽标 + `CastNXDockIcon.png` Apple HIG Dock 图标 + 关于面板图标，[CastNXBrandAssets.swift](frontend/Sources/CastNXLauncher/CastNXBrandAssets.swift)）。
+   - 新增隔离的封面与 16:9 渲染背景缓存管线（[ArtworkCache.swift](frontend/Sources/CastNXCore/ArtworkCache.swift) + [ArtworkStore.swift](frontend/Sources/CastNXModel/ArtworkStore.swift)，落盘于 `library/covers/`）：自动从 `api.nlib.cc` 获取 Switch 1 的 1080p/720p 宽屏主视觉与 512/256 正方形封面，并回退至 `ec.nintendo.com` 商店页支持 Switch 2（`0400...`）及自动居中裁切 1:1 封面；[HomeBackdropView.swift](frontend/Sources/CastNXLauncher/HomeBackdropView.swift) 去除白/灰黑边并铺满整个窗口（Home 电影暗角遮罩 + 出包/进度页 42pt 柔焦氛围背景）。
+   - 新增 [UnifiedTitlebarChrome.swift](frontend/Sources/CastNXLauncher/UnifiedTitlebarChrome.swift)（启用原生 `NSToolbar` `.unified` 样式与 `.none` 分隔线），让 macOS 26 Tahoe 原生应用 **26pt 连续同心窗口大圆角**（同步更新 [design/tokens.json](design/tokens.json) `radii.window: 26.0` 与同心内圆角 `emptyCard: 22` / `modal: 20` / `tile: 18` / `card: 16`，右上角 `32pt` 胶囊按钮 `10pt` 边距 `10 + 16 = 26pt` 严格同心，拖拽高亮框同步同心），红黄绿交通灯垂直居中于 52pt 顶栏中轴，且全量 10 张实时 WindowServer 截图走查无遮挡、无白块。
+8. **全量门禁与桌面二进制实测**：
    - `python3 -B tools/ci_check.py`：**PASSED**（含 `design/tokens.json` 零漂移校验、品牌隔离、Swift 四层边界与 `< 800` 行检查；最大文件 691 行）
    - `python3 -B tools/engine.py check`：**PASSED**
    - `python3 -B -m unittest discover -s tools/tests -v`：**7/7 PASSED**
