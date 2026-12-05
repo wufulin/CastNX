@@ -1,0 +1,23 @@
+OmniNX Third-Party & Upstream Attribution Notice
+================================================
+
+OmniNX is an independent multi-platform native porting workbench derived from
+open-source foundations under permissive licenses (MIT / Apache-2.0 / BSD).
+
+1. Core Execution & Apple Graphics Upstream:
+   - nxnative (https://github.com/seedds/nxnative) — MIT License, Copyright (c) 2026 seedds.
+   - NX2Apple (https://github.com/LNPANDY/NX2Apple) — MIT License, Copyright (c) 2026 LNPANDY and contributors.
+
+2. Console-Style UI & Design System Inspiration / MIT Components:
+   - S2Arm macOS Frontend (https://github.com/jhaizhou-ops/S2Arm/tree/main/launchers/macos/frontend) — MIT License (derived from NX2Apple / LumaDock / LumaNX).
+   - Manrope Typeface — SIL Open Font License 1.1.
+
+3. Android Native Runtime, Vulkan Direct & Custom Driver Ecosystem References:
+   - droidplay-core / droidnative (https://github.com/enjoyerofslop/droidplay-core) — nxnative-derived Android Vulkan host architecture reference.
+   - nx2android (https://github.com/shirai91/nx2android) — Java-free APK packaging (`mkapk.py`) & NDK build pipeline reference.
+   - BananaNative / Swap2-Native (https://github.com/mamcjr/Swap2-Native) — Switch 2 NVN2 SPIR-V & Adreno compatibility reference (MIT).
+   - S2Arm Android Native Modules (https://github.com/jhaizhou-ops/S2Arm/tree/main/android) — Apache License 2.0, Copyright 2026 S2Arm contributors.
+   - libadrenotools & liblinkernsbypass (https://github.com/bylaws/libadrenotools) — BSD-2-Clause License, Copyright (c) 2021 Billy Laws.
+
+OmniNX does NOT include, distribute, or endorse any copyrighted Nintendo games,
+firmware, cryptographic keys, or proprietary SDK binaries.

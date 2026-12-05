@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OmniNX · 主界面与全套子界面高保真交互原型（待审核）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #090b10;
+    --window-bg: rgba(14, 17, 24, 0.86);
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-hover: rgba(255, 255, 255, 0.09);
+    --surface-active: rgba(255, 255, 255, 0.13);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(243, 239, 230, 0.45);
+    --cream: #f3efe6;
+    --cream-ink: #101217;
+    --text-primary: #f5f6f8;
+    --text-secondary: rgba(235, 238, 245, 0.66);
+    --text-tertiary: rgba(235, 238, 245, 0.42);
+    --mac-blue: #7cc4fa;
+    --ios-amber: #ff9e64;
+    --android-green: #3ddc84;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --font: 'Manrope', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: var(--font);
+    background: radial-gradient(circle at 20% 0%, #1a2234 0%, #07090d 65%);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 24px 36px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 顶部评审切换器（原型导览栏，非软件内部 UI） */
+  .review-switcher {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    backdrop-filter: blur(20px);
+  }
+  .review-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    padding: 0 8px;
+    letter-spacing: 0.03em;
+  }
+  .review-tab {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    font-family: inherit;
+  }
+  .review-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.06); }
+  .review-tab.active {
+    background: var(--cream);
+    color: var(--cream-ink);
+    font-weight: 700;
+  }
+
+  /* macOS 仿真主窗口 */
+  .mac-window {
+    width: 1180px;
+    max-width: 96vw;
+    height: 740px;
+    border-radius: 18px;
+    background: var(--window-bg);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 36px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0,0,0,0.6);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 全窗口动态背景海报层 */
+  .backdrop-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    transition: background 0.4s ease;
+    pointer-events: none;
+  }
+  .backdrop-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(11,13,18,0.72) 0%, rgba(11,13,18,0.38) 38%, rgba(11,13,18,0.88) 76%, rgba(11,13,18,0.97) 100%),
+      linear-gradient(90deg, rgba(11,13,18,0.86) 0%, rgba(11,13,18,0.25) 60%, rgba(11,13,18,0.72) 100%);
+  }
+
+  /* 1. 统一顶栏 */
+  .topbar {
+    position: relative;
+    z-index: 10;
+    height: 54px;
+    padding: 0 22px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    backdrop-filter: blur(24px);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .traffic-lights { display: flex; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; }
+  .dot.y { background: #febc2e; }
+  .dot.g { background: #28c840; }
+  .brand-line { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .brand-ver { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary); }
+
+  .topbar-right { display: flex; align-items: center; gap: 9px; }
+  .pill-btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    font-family: inherit;
+  }
+  .pill-btn:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.18); }
+  .pill-btn.accent { background: rgba(243, 239, 230, 0.14); border-color: rgba(243, 239, 230, 0.28); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+  /* 内联伸缩搜索框 */
+  .search-box {
+    height: 32px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 11px;
+    gap: 6px;
+    width: 190px;
+    transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s;
+  }
+  .search-box:focus-within {
+    width: 260px;
+    border-color: var(--border-strong);
+    background: rgba(255,255,255,0.09);
+  }
+  .search-box input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-size: 12.5px;
+    width: 100%;
+    font-family: inherit;
+  }
+  .search-box input::placeholder { color: var(--text-tertiary); }
+
+  /* 主视图容器 */
+  .stage-area {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 视图显隐 */
+  .view-pane { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; }
+  .view-pane.active { display: flex; }
+
+  /* ================= HOME VIEW ================= */
+  .home-tabs-row {
+    padding: 18px 40px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .group-tabs { display: flex; gap: 8px; align-items: center; }
+  .group-tab {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.16s;
+  }
+  .group-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .group-tab.active {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.16);
+    color: #fff;
+  }
+  .shoulder-hint {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .kbd {
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  /* 横向封面画廊 */
+  .shelf-scroll {
+    padding: 18px 40px 26px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    overflow-x: auto;
+  }
+  .shelf-scroll::-webkit-scrollbar { display: none; }
+  .game-tile {
+    width: 158px;
+    height: 158px;
+    border-radius: 18px;
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.2, 1), box-shadow 0.24s ease, border-color 0.2s;
+    border: 2px solid rgba(255,255,255,0.1);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 12px;
+  }
+  .game-tile:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.28); }
+  .game-tile.selected {
+    transform: scale(1.11);
+    border-color: var(--cream);
+    box-shadow: 0 18px 42px rgba(0,0,0,0.65), 0 0 0 3px rgba(243, 239, 230, 0.2);
+    margin: 0 8px;
+  }
+  .tile-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .tile-art::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.82) 100%);
+  }
+  .tile-badges {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 2;
+    display: flex;
+    gap: 4px;
+  }
+  .p-badge {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 2px 5.5px;
+    border-radius: 5px;
+    backdrop-filter: blur(8px);
+    letter-spacing: 0.02em;
+  }
+  .p-mac { background: rgba(124, 196, 250, 0.22); color: var(--mac-blue); border: 1px solid rgba(124,196,250,0.4); }
+  .p-ios { background: rgba(255, 158, 100, 0.22); color: var(--ios-amber); border: 1px solid rgba(255,158,100,0.4); }
+  .p-apk { background: rgba(61, 220, 132, 0.22); color: var(--android-green); border: 1px solid rgba(61,220,132,0.45); }
+  .tile-ns2 {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    z-index: 2;
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(230, 0, 18, 0.85);
+    color: #fff;
+  }
+  .tile-title {
+    position: relative;
+    z-index: 2;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #fff;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  }
+
+  /* 左下角英雄操作舞台 */
+  .hero-stage {
+    margin-top: auto;
+    padding: 0 40px 34px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .hero-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .tuned-chip {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.15);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .hero-title {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+    line-height: 1.15;
+  }
+  .hero-actions { display: flex; align-items: center; gap: 12px; }
+  .btn-primary {
+    height: 46px;
+    padding: 0 24px;
+    border-radius: 12px;
+    background: var(--cream);
+    color: var(--cream-ink);
+    border: none;
+    font-size: 14px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s ease, background 0.16s;
+  }
+  .btn-primary:hover { background: #ffffff; transform: translateY(-1px); }
+  .btn-secondary {
+    height: 46px;
+    padding: 0 20px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.11);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    backdrop-filter: blur(16px);
+    transition: all 0.16s;
+  }
+  .btn-secondary:hover { background: rgba(255, 255, 255, 0.17); border-color: rgba(255,255,255,0.28); }
+  .btn-icon-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.16s;
+  }
+  .btn-icon-circle:hover { background: rgba(255, 255, 255, 0.15); }
+
+  .drop-hint-card {
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.045);
+    border: 1px dashed rgba(255,255,255,0.16);
+    font-size: 12px;
+    color: var(--text-secondary);
+    max-width: 300px;
+    line-height: 1.5;
+  }
+
+  /* ================= EXPORT VIEW (含默认折叠抽屉) ================= */
+  .export-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 44px 20px;
+  }
+  .export-scroll::-webkit-scrollbar { width: 6px; }
+  .export-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+  .export-header-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .export-game-left { display: flex; align-items: center; gap: 16px; }
+  .mini-cover {
+    width: 58px;
+    height: 58px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+  .section-label {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .platform-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .plat-card {
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    position: relative;
+  }
+  .plat-card:hover { background: var(--surface-hover); }
+  .plat-card.checked-mac { border-color: var(--mac-blue); background: rgba(124, 196, 250, 0.08); }
+  .plat-card.checked-ios { border-color: var(--ios-amber); background: rgba(255, 158, 100, 0.08); }
+  .plat-card.checked-android { border-color: var(--android-green); background: rgba(61, 220, 132, 0.09); }
+  .plat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .plat-name { font-size: 15.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .check-circle {
+    width: 22px; height: 22px; border-radius: 7px;
+    border: 1.5px solid rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900;
+  }
+  .plat-card.checked-mac .check-circle { background: var(--mac-blue); border-color: var(--mac-blue); color: #08111a; }
+  .plat-card.checked-ios .check-circle { background: var(--ios-amber); border-color: var(--ios-amber); color: #1c0e05; }
+  .plat-card.checked-android .check-circle { background: var(--android-green); border-color: var(--android-green); color: #051b0e; }
+  .plat-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px; }
+  .plat-foot { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary); display: flex; justify-content: space-between; }
+
+  /* 动态目标设备条 */
+  .device-bar {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.045);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .select-pill {
+    background: rgba(0,0,0,0.35);
+    color: var(--text-primary);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    outline: none;
+  }
+
+  /* 默认折叠的『引擎与高级调优』抽屉 */
+  .tuning-drawer {
+    margin-top: 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .drawer-header {
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: background 0.16s;
+  }
+  .drawer-header:hover { background: rgba(255,255,255,0.04); }
+  .drawer-title { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 700; }
+  .chevron { transition: transform 0.2s ease; display: inline-block; color: var(--text-secondary); }
+  .tuning-drawer.open .chevron { transform: rotate(90deg); }
+  .drawer-summary {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--android-green);
+    background: rgba(61, 220, 132, 0.1);
+    border: 1px solid rgba(61, 220, 132, 0.28);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .drawer-body {
+    display: none;
+    padding: 6px 18px 18px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .tuning-drawer.open .drawer-body { display: block; }
+
+  .engine-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 16px; }
+  .eng-opt {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.26);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .eng-opt.selected {
+    border-color: var(--cream);
+    background: rgba(243, 239, 230, 0.09);
+  }
+  .eng-opt-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .eng-opt-desc { font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    font-size: 13px;
+  }
+  .toggle-sub { font-size: 11.5px; color: var(--text-tertiary); margin-top: 2px; }
+  .switch {
+    width: 40px; height: 22px; border-radius: 999px;
+    background: rgba(255,255,255,0.16);
+    position: relative; cursor: pointer; transition: background 0.18s; flex-shrink: 0;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    transition: transform 0.18s;
+  }
+  .switch.on { background: var(--android-green); }
+  .switch.on::after { transform: translateX(18px); background: #061b0f; }
+
+  /* 出包页固定底栏 */
+  .export-footer {
+    height: 74px;
+    padding: 0 44px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    background: rgba(11, 13, 18, 0.85);
+    backdrop-filter: blur(20px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* ================= SESSION PROGRESS VIEW ================= */
+  .session-wrap { padding: 30px 60px; flex: 1; overflow-y: auto; }
+  .queue-pills { display: flex; gap: 10px; margin-bottom: 22px; }
+  .q-pill {
+    padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+  }
+  .q-pill.done { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52,211,153,0.1); }
+  .q-pill.running { color: var(--android-green); border-color: var(--android-green); background: rgba(61,220,132,0.13); }
+
+  .big-progress-card {
+    padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 18px;
+  }
+  .prog-bar-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 14px 0 18px; }
+  .prog-bar-fill { height: 100%; background: linear-gradient(90deg, var(--mac-blue), var(--android-green)); transition: width 0.35s ease; }
+  .step-list { display: flex; flex-direction: column; gap: 9px; }
+  .step-item { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,0.22); }
+
+  /* ================= 弹窗 / 子界面公共卡片网格 ================= */
+  .subpage-wrap { padding: 26px 48px; flex: 1; overflow-y: auto; }
+  .card-box {
+    padding: 18px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .card-box h3 { font-size: 14.5px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+  /* 安卓手机内悬浮菜单仿真器 */
+  .phone-frame {
+    width: 820px; height: 420px; margin: 18px auto 0; border-radius: 34px;
+    border: 6px solid #262b38; background: linear-gradient(135deg, #1b3142 0%, #16231e 55%, #2a1d17 100%);
+    position: relative; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    display: flex; justify-content: flex-end;
+  }
+  .phone-game-scene {
+    position: absolute; inset: 0; padding: 18px 24px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hud-pill {
+    align-self: flex-start; padding: 5px 12px; border-radius: 999px;
+    background: rgba(0,0,0,0.58); border: 1px solid rgba(61,220,132,0.4);
+    font-size: 11.5px; font-weight: 700; color: var(--android-green); backdrop-filter: blur(10px);
+  }
+  .vpad-mock { display: flex; justify-content: space-between; align-items: flex-end; opacity: 0.48; }
+  .vpad-dpad { width: 96px; height: 96px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .phone-overlay-drawer {
+    position: relative; z-index: 4; width: 350px; height: 100%;
+    background: rgba(12, 15, 22, 0.88); backdrop-filter: blur(26px);
+    border-left: 1px solid rgba(255,255,255,0.14); padding: 18px; overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 顶部原型审核切换条 -->
+  <div class="review-switcher">
+    <span class="review-label">🔍 设计稿交互预览切换：</span>
+    <button class="review-tab active" onclick="switchScreen('home')">1. 主界面 · 主机风 Home</button>
+    <button class="review-tab" onclick="switchScreen('export')">2. 一键出包 + 折叠调优抽屉</button>
+    <button class="review-tab" onclick="switchScreen('session')">3. 出包实时进度与交付页</button>
+    <button class="review-tab" onclick="switchScreen('gamesettings')">4. 单游戏设置 & 三端存档互推</button>
+    <button class="review-tab" onclick="switchScreen('freespace')">5. 释放空间可视化清理</button>
+    <button class="review-tab" onclick="switchScreen('env')">6. 编译环境体检 & 首次引导</button>
+    <button class="review-tab" onclick="switchScreen('androidhud')">7. 安卓手机端 · 游戏内四指菜单</button>
+  </div>
+
+  <!-- macOS 应用窗口仿真 -->
+  <div class="mac-window">
+    <div id="backdrop" class="backdrop-layer" style="background: radial-gradient(circle at 72% 28%, rgba(45, 138, 110, 0.52), rgba(22, 52, 88, 0.35) 48%, #090b10 85%);">
+      <div class="backdrop-scrim"></div>
+    </div>
+
+    <!-- 统一毛玻璃顶栏 -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="traffic-lights">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        </div>
+        <div class="brand-line" onclick="switchScreen('home')">
+          <span class="brand-name">OmniNX</span>
+          <span class="brand-ver">v0.1.0 · Mac / iOS / Android</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="pill-btn" onclick="switchScreen('gamesettings')">👤 玩家 1</button>
+        <button class="pill-btn" title="Switch Pro 手柄已连接 · 支持全界面方向键与肩键操作">🎮 Pro 手柄</button>
+        <div class="search-box">
+          <span style="font-size:12px;opacity:0.65;">🔍</span>
+          <input id="searchInput" type="text" placeholder="搜索游戏、拼音或 Title ID" oninput="renderShelf()" />
+        </div>
+        <button class="pill-btn accent" onclick="alert('支持直接拖入包含本体/更新/DLC 的文件夹或 NSP/XCI/NSZ/NUP，自动按 Title ID 归并入库')">＋ 添加游戏</button>
+        <button class="pill-btn" onclick="switchScreen('env')"><span class="status-dot"></span> 环境与设置</button>
+      </div>
+    </div>
+
+    <div class="stage-area">
+
+      <!-- ==================== 1. 主界面 HOME ==================== -->
+      <div id="pane-home" class="view-pane active">
+        <div class="home-tabs-row">
+          <div class="group-tabs">
+            <button class="group-tab active" onclick="filterGroup('all', this)">全部 4</button>
+            <button class="group-tab" onclick="filterGroup('mac', this)">Mac 可直接玩 3</button>
+            <button class="group-tab" onclick="filterGroup('apk', this)">已出 Android 包 2</button>
+            <button class="group-tab" onclick="filterGroup('fav', this)">★ 收藏</button>
+          </div>
+          <div class="shoulder-hint">
+            <span class="kbd">LB</span> <span class="kbd">RB</span> 切换分组 · <span class="kbd">←</span> <span class="kbd">→</span> 选游戏 · <span class="kbd">RT</span> 启动/出包
+          </div>
+        </div>
+
+        <div id="shelf" class="shelf-scroll"></div>
+
+        <div class="hero-stage">
+          <div>
+            <div id="heroMeta" class="hero-meta-line"></div>
+            <div id="heroTitle" class="hero-title"></div>
+            <div id="heroButtons" class="hero-actions"></div>
+          </div>
+          <div class="drop-hint-card">
+            💡 <strong>零配置拖入即用</strong><br/>
+            把 NSP / XCI / NSZ 或 Switch 2 目录拖进窗口任意位置，自动合并更新包与 DLC
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 2. 一键多端出包页 EXPORT ==================== -->
+      <div id="pane-export" class="view-pane">
+        <div class="export-scroll">
+          <div class="export-header-card">
+            <div class="export-game-left">
+              <div id="expCover" class="mini-cover"></div>
+              <div>
+                <div style="font-size:18px;font-weight:800;" id="expTitle">塞尔达传说：王国之泪</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;" id="expSub">
+                  已自动捆绑：本体 v1.0.0 + 更新包 v1.2.1 · 共享构建种子就绪
+                </div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11.5px;color:var(--text-tertiary);font-family:monospace;" id="expTid">0100F2C0115B6000</div>
+              <div style="font-size:12px;color:var(--ok);margin-top:4px;">✓ 密钥与原件校验通过</div>
+            </div>
+          </div>
+
+          <div class="section-label">
+            <span>出包到哪些平台（支持多选，共用一次解包与 SPIR-V 着色器拆分）</span>
+            <span style="font-size:12px;color:var(--text-tertiary);">三端存档与 romfs.img 100% 互通</span>
+          </div>
+
+          <div class="platform-grid">
+            <div id="card-mac" class="plat-card checked-mac" onclick="toggleTarget('mac')">
+              <div class="plat-top">
+                <div class="plat-name">💻 这台 Mac</div>
+                <div class="check-circle">✓</div>
+              </div>
+              <div class="plat-desc">生成 Apple Silicon 原生 .app 应用，出完直接在游戏库点「开始游戏」畅玩</div>
+              <div class="plat-foot"><span style="color:var(--mac-blue)">Metal 3 直连</span><span>预计约 7 分钟</span></div>
+            </div>
+
+            <div id="card-ios" class="plat-card" onclick="toggleTarget('ios')">
+              <div class="plat-top">
+                <div class="plat-name">📱 iPhone / iPad</div>
+                <div class="check-circle"></div>
+              </div>
+              <div class="plat-desc">编译轻量框架推入 OmniNX 共享壳（不占 3 个签名槽位），或导出独立自签 .ipa</div>
+              <div class="plat-foot"><span style="color:var(--ios-amber)">iOS 16+ 免 JIT</span><span>复用缓存 +3 分钟</span></div>
+            </div>
+
+            <div id="card-android" class="plat-card checked-android" onclick="toggleTarget('android')">
+              <div class="plat-top">
+                <div class="plat-name">🤖 Android 独立 APK</div>
+                <div class="check-circle">✓</div>
+              </div>
+              <div class="plat-desc">免 Android Studio 直编独立桌面游戏 .apk + 外置数据包，永久签名，内置骁龙 Turnip 加载器</div>
+              <div class="plat-foot"><span style="color:var(--android-green)">路线B 纯C Vulkan</span><span>复用缓存 +2 分钟</span></div>
+            </div>
+          </div>
+
+          <!-- Android 动态设备选择条 -->
+          <div id="bar-android" class="device-bar">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="color:var(--android-green);font-weight:800;">🤖 安卓交付方式</span>
+              <span style="color:var(--text-secondary);font-size:12px;">已通过内置 ADB 识别 USB 手机</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <select class="select-pill">
+                <option>⚡ 一键安装 APK 并直推数据包至：Xiaomi 15 Pro (骁龙 8 Elite · 16GB)</option>
+                <option>OnePlus 13 (骁龙 8 Elite · USB 已授权)</option>
+                <option>仅在 Mac 导出 .apk 与数据包文件夹（不连手机）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- iOS 动态设备选择条 -->
+          <div id="bar-ios" class="device-bar" style="display:none;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="color:var(--ios-amber);font-weight:800;">📱 苹果交付方式</span>
+              <span style="color:var(--text-secondary);font-size:12px;">共享壳免重装直推</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <select class="select-pill">
+                <option>USB 直推共享壳：Fulin's iPhone 17 Pro</option>
+                <option>导出自签 .ipa + romfs.img（供 SideStore / AltStore 导入）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- ★ 核心亮点：默认折叠的『引擎与高级调优』抽屉 ★ -->
+          <div id="tuningDrawer" class="tuning-drawer">
+            <div class="drawer-header" onclick="toggleDrawer()">
+              <div class="drawer-title">
+                <span class="chevron">▸</span>
+                <span>引擎与高级调优（默认自动最优，新手无需修改）</span>
+              </div>
+              <div id="drawerSummary" class="drawer-summary">当前自动：Mac 特调引擎 + 安卓预置 Turnip 驱动</div>
+            </div>
+
+            <div class="drawer-body">
+              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-top:8px;">
+                1. Mac / iOS 构建引擎选择（Android 固定走 OmniNX 纯 C Vulkan 直连管线）
+              </div>
+              <div id="engineCards" class="engine-options"></div>
+
+              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin:12px 0 4px;">
+                2. Android 专项调优与苹果兼容开关
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div>随 APK 预置骁龙 Mesa Turnip 推荐驱动包（v25.1.0-R18）</div>
+                  <div class="toggle-sub">骁龙 8 Gen 2 / Gen 3 / 8 Elite 强烈推荐开启，原生硬件解码 BC1-BC7 纹理；天玑机型运行时自动跳过</div>
+                </div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div>将 RomFS 资源打入单个全内置 APK（All-in-One APK）</div>
+                  <div class="toggle-sub">仅建议小于 1.5 GB 的小型独立游戏开启；大型游戏默认外置 romfs.img，更新引擎无需重传十几 GB 数据</div>
+                </div>
+                <div class="switch" onclick="this.classList.toggle('on')"></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div>老款 iPhone 纹理兼容转码（GPU BC → ASTC 4x4）</div>
+                  <div class="toggle-sub">仅在 iPhone 14 / A16 及更早不支持硬件 BC 纹理解码的苹果设备上需要开启</div>
+                </div>
+                <div class="switch" onclick="this.classList.toggle('on')"></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div>保留跨平台构建种子（build-seeds）</div>
+                  <div class="toggle-sub">出包后即使删掉原始 NSP，日后给新手机出包或升级引擎仅需 1 分钟</div>
+                </div>
+                <div class="switch on" onclick="this.classList.toggle('on')"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="export-footer">
+          <div style="font-size:12.5px;color:var(--text-secondary);">
+            输出位置：<code style="color:var(--text-primary);">~/Library/Application Support/OmniNX/exports</code>
+            <button class="pill-btn" style="height:26px;margin-left:8px;font-size:11.5px;">更改目录</button>
+          </div>
+          <div style="display:flex;gap:12px;">
+            <button class="btn-secondary" onclick="switchScreen('home')">取消 <span class="kbd">B</span></button>
+            <button id="startExportBtn" class="btn-primary" onclick="startSimulatedExport()">开始出包 · 2 个平台 <span class="kbd">RT</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 3. 出包实时进度与交付页 SESSION ==================== -->
+      <div id="pane-session" class="view-pane">
+        <div class="session-wrap">
+          <div class="queue-pills">
+            <span class="q-pill done">✓ 1/2 这台 Mac (.app 已就绪 · 6m12s)</span>
+            <span class="q-pill running">⚡ 2/2 Android 独立 APK (复用 SPIR-V 与 romfs.img · 冲刺中)</span>
+          </div>
+
+          <div class="big-progress-card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <div>
+                <div style="font-size:20px;font-weight:800;">正在合成并签名 Android 独立安装包 + ADB 高速推送…</div>
+                <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">
+                  当前速率：84.6 MiB/s · 已自动省去重复解包与着色器提取耗时
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <span style="font-size:28px;font-weight:800;color:var(--android-green);" id="simPct">88%</span>
+                <div style="font-size:12px;color:var(--text-tertiary);">预计还需 25 秒</div>
+              </div>
+            </div>
+
+            <div class="prog-bar-track">
+              <div id="simBar" class="prog-bar-fill" style="width: 88%;"></div>
+            </div>
+
+            <div class="step-list">
+              <div class="step-item"><span>✓ 1. 复用已解包 ExeFS 与共享 romfs.img（16.3 GB 零拷贝克隆）</span><span style="color:var(--ok)">0.4s</span></div>
+              <div class="step-item"><span>✓ 2. ARM64 静态指令改写（目标 ABI: android-arm64 · Bionic TLS 探针 + 屏障加固）</span><span style="color:var(--ok)">4.8s</span></div>
+              <div class="step-item"><span>✓ 3. SPIR-V 着色器 Vulkan 兼容性修正与管线包封装（26,999 支）</span><span style="color:var(--ok)">19.2s</span></div>
+              <div class="step-item"><span>✓ 4. NDK clang/ld.lld 链接 libomninx_game.so + mkapk.py 16KB 对齐 V3 签名</span><span style="color:var(--ok)">6.1s</span></div>
+              <div class="step-item" style="border:1px solid rgba(61,220,132,0.35);">
+                <span style="color:var(--android-green);font-weight:700;">↻ 5. ADB 安装 org.omninx.game.0100f2c0115b6000 并推送 romfs.img 至 Xiaomi 15 Pro</span>
+                <span style="color:var(--android-green)">14.4 / 16.3 GB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-box" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:14px;font-weight:800;color:var(--ok);">🎉 这台 Mac 版本已率先完成，现在就能边玩边等手机推送结束</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">产物：塞尔达传说 王国之泪 (MacNativeGames).app · 独立 APK 将落盘至 exports/android/</div>
+            </div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn-secondary" style="height:38px;font-size:13px;" onclick="switchScreen('home')">返回游戏库</button>
+              <button class="btn-primary" style="height:38px;font-size:13px;" onclick="document.getElementById('simPct').textContent='100%';document.getElementById('simBar').style.width='100%';alert('✓ 已安装至 Xiaomi 15 Pro 并自动在手机端拉起游戏！')">模拟完成并在手机启动</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 4. 单游戏设置 & 三端存档互推 ==================== -->
+      <div id="pane-gamesettings" class="view-pane">
+        <div class="subpage-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div>
+              <h2 style="font-size:22px;font-weight:800;">单游戏设置与三端存档中心 · 塞尔达传说：王国之泪</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">这里的改动在下次启动游戏时立即生效，无需重新出包</p>
+            </div>
+            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">完成</button>
+          </div>
+
+          <div class="card-box">
+            <h3>🔄 三端原生存档互通（Mac ↔ iPhone ↔ Android 零转换直通）</h3>
+            <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
+              因为三端共用纯 C <code>dm/host</code> 文件系统，存档格式 100% 相同；每次互推前自动在本机留存一份时间戳备份防误覆盖
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="pill-btn accent" onclick="alert('已从 Xiaomi 15 Pro (/sdcard/Android/media/org.omninx.game.0100f2c0115b6000/saves) 拉取最新存档到这台 Mac！')">⬅ 从已连安卓手机 (Xiaomi 15 Pro) 拉回存档</button>
+              <button class="pill-btn" onclick="alert('已将这台 Mac 的最新存档推送至 Xiaomi 15 Pro！')">➡ 把这台 Mac 存档推到安卓手机接着玩</button>
+              <button class="pill-btn">📂 打开本机存档与历史备份目录</button>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <h3>🎨 画面、语言与帧率</h3>
+            <div class="toggle-row" style="border-top:none;">
+              <span>游戏内语言</span>
+              <select class="select-pill"><option>跟随设备系统语言（简体中文）</option><option>日文</option><option>English</option></select>
+            </div>
+            <div class="toggle-row">
+              <div><div>解锁 60 帧动态补丁</div><div class="toggle-sub">发热严重时可在手机端四指菜单随时切回 30 帧省电</div></div>
+              <div class="switch on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="toggle-row">
+              <div><div>自适应超宽屏满屏比例（铺满 Mac 刘海屏与手机 20:9 全面屏）</div></div>
+              <div class="switch on" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <h3>✨ 金手指与虚拟 Amiibo（已自动按当前 Build ID 过滤）</h3>
+            <div class="toggle-row" style="border-top:none;">
+              <span>[v1.2.1 匹配] 武器与盾牌耐久度不减</span>
+              <div class="switch on" onclick="this.classList.toggle('on')"></div>
+            </div>
+            <div class="toggle-row">
+              <span>[v1.2.1 匹配] 滑翔伞精力无限</span>
+              <div class="switch" onclick="this.classList.toggle('on')"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 5. 释放空间可视化清理 ==================== -->
+      <div id="pane-freespace" class="view-pane">
+        <div class="subpage-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div>
+              <h2 style="font-size:22px;font-weight:800;">释放空间 · 塞尔达传说：王国之泪</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">本机共占用 21.4 GB（由于 APFS 零拷贝克隆，Mac 包与安卓导出包共用同一份 16.3 GB romfs.img）</p>
+            </div>
+            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">关闭</button>
+          </div>
+
+          <div class="card-box">
+            <div style="display:flex;height:14px;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+              <div style="width:68%;background:var(--mac-blue);" title="共享 romfs.img 16.3GB"></div>
+              <div style="width:16%;background:var(--android-green);" title="构建种子与着色器缓存 3.6GB"></div>
+              <div style="width:12%;background:var(--ios-amber);" title="Android 导出 APK 副本"></div>
+              <div style="width:4%;background:var(--ok);" title="游戏存档 64MB"></div>
+            </div>
+            <div class="toggle-row" style="border-top:none;">
+              <div><div><strong>[可清理]</strong> Android 本地导出暂存包（APK + 独立镜像引用）</div><div class="toggle-sub">已推入手机的游戏不受影响 · 约释放 1.5 GB</div></div>
+              <input type="checkbox" checked style="width:18px;height:18px;" />
+            </div>
+            <div class="toggle-row">
+              <div><div><strong>[可清理]</strong> 离线着色器中间编译缓存</div><div class="toggle-sub">下次重编时需重新跑 SPIR-V 编译 · 约释放 2.1 GB</div></div>
+              <input type="checkbox" style="width:18px;height:18px;" />
+            </div>
+            <div class="toggle-row">
+              <div><div><strong>[建议保留]</strong> 跨平台持久化构建种子（build-seeds）</div><div class="toggle-sub">保留它即可在删掉原版 NSP 后仍保持 1 分钟重编能力 · 1.5 GB</div></div>
+              <input type="checkbox" style="width:18px;height:18px;" />
+            </div>
+            <div class="toggle-row">
+              <div><div style="color:var(--ok);font-weight:700;">🔒 游戏原生存档与自动备份快照（受保护，禁止在此清理）</div><div class="toggle-sub">共 64 MB · 含 3 份历史防丢快照</div></div>
+              <span style="font-size:12px;color:var(--text-tertiary);">永久保护</span>
+            </div>
+          </div>
+          <button class="btn-primary" onclick="alert('已安全清理选中缓存 1.5 GB，游戏存档完好无损！')">清理所选项（释放 1.5 GB）</button>
+        </div>
+      </div>
+
+      <!-- ==================== 6. 编译环境体检 & 首次引导 ==================== -->
+      <div id="pane-env" class="view-pane">
+        <div class="subpage-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div>
+              <h2 style="font-size:22px;font-weight:800;">编译环境自检与独立隔离设置</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">所有工具链均隔离安装在 ~/Library/Application Support/OmniNX/toolchains，绝不污染系统环境或要求安装 Android Studio</p>
+            </div>
+            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">完成</button>
+          </div>
+
+          <div class="card-box">
+            <h3>🩺 全平台工具链一键体检（不做防御拦截，缺什么点一下自动配齐）</h3>
+            <div class="toggle-row" style="border-top:none;"><span>✓ 游戏解密密钥（prod.keys）</span><span style="color:var(--ok);font-weight:700;">已就绪 · 168 项密钥校验通过</span></div>
+            <div class="toggle-row"><span>✓ Apple Silicon Xcode & Metal 着色器工具链</span><span style="color:var(--ok);font-weight:700;">Xcode 27.2 · 就绪</span></div>
+            <div class="toggle-row"><span>✓ .NET 10 SDK & 隔离 Python 运行环境</span><span style="color:var(--ok);font-weight:700;">10.0.403 · 就绪</span></div>
+            <div class="toggle-row">
+              <div>
+                <div>✓ Android NDK 精简交叉工具链（clang + ld.lld + 16KB 页对齐门禁）</div>
+                <div class="toggle-sub">无需 JDK / Gradle / Android Studio，配合纯 Python mkapk.py 秒出独立签名 APK</div>
+              </div>
+              <span style="color:var(--android-green);font-weight:700;">r29-minimal (182 MB) · 就绪</span>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div>✓ Android Platform-Tools（ADB 高速直推）& 骁龙 Turnip 驱动仓库</div>
+                <div class="toggle-sub">内置您的专属持久化签名证书 omninx-user.p12（支持备份，重编升级覆盖安装永不丢存档）</div>
+              </div>
+              <button class="pill-btn" style="height:28px;font-size:12px;">备份安卓签名证书</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 7. 安卓手机端 · 游戏内四指菜单仿真 ==================== -->
+      <div id="pane-androidhud" class="view-pane">
+        <div style="padding:18px 44px 0;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="font-size:19px;font-weight:800;">📱 Android 独立游戏 APK 运行期内置悬浮菜单预览</h2>
+            <p style="font-size:12px;color:var(--text-secondary);">每款编译出的独立 .apk 自带轻量原生悬浮抽屉（手机四指轻点或右上角内滑呼出，免退游戏调驱动/按键/金手指）</p>
+          </div>
+          <button class="btn-secondary" style="height:34px;font-size:12.5px;" onclick="switchScreen('home')">返回桌面端</button>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-game-scene">
+            <div class="hud-pill">OmniNX Native · 60 FPS · PSS 3.6 GB · Adreno 830 (Turnip v25.1)</div>
+            <div style="color:rgba(255,255,255,0.28);font-size:22px;font-weight:800;align-self:center;">[ 手机实机 Vulkan 直连渲染画面区 ]</div>
+            <div class="vpad-mock">
+              <div class="vpad-dpad">十字键 / 摇杆</div>
+              <div class="vpad-dpad">Y · X · B · A</div>
+            </div>
+          </div>
+
+          <div class="phone-overlay-drawer">
+            <div style="font-size:15px;font-weight:800;margin-bottom:4px;">⚙ OmniNX 游戏快捷面板</div>
+            <div style="font-size:11px;color:var(--android-green);margin-bottom:14px;">org.omninx.game.0100f2c0115b6000 · 16KB 页对齐已启用</div>
+
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">骁龙 GPU 驱动热配置（libadrenotools）</div>
+            <select class="select-pill" style="width:100%;margin-bottom:12px;">
+              <option>🚀 Mesa Turnip v25.1.0-R18（随包推荐）</option>
+              <option>📂 从手机本地导入自定义 .adpkg/.zip 驱动…</option>
+              <option>系统原厂 Qualcomm Vulkan 驱动</option>
+            </select>
+
+            <div class="toggle-row"><span>显示触屏虚拟手柄</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+            <div class="toggle-row"><span>原地拖拽 / 缩放虚拟按键布局</span><button class="pill-btn" style="height:26px;font-size:11px;">进入编辑</button></div>
+            <div class="toggle-row"><span>内部分辨率倍率</span><select class="select-pill" style="padding:3px 8px;"><option>1.0x (原生 1080p)</option><option>0.75x (省电降温)</option><option>1.5x (2K 锐利)</option></select></div>
+            <div class="toggle-row"><span>金手指：武器耐久无限（秒级热生效）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
+            <div style="display:flex;gap:8px;margin-top:14px;">
+              <button class="pill-btn" style="flex:1;justify-content:center;font-size:11.5px;">导出存档</button>
+              <button class="pill-btn" style="flex:1;justify-content:center;font-size:11.5px;color:var(--warn);">分享诊断包</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  const GAMES = [
+    {
+      id: '0100F2C0115B6000',
+      title: '塞尔达传说：王国之泪',
+      pinyin: 'seerdachuanshuo wangguozhilei totk',
+      ver: 'v1.2.1 · 本体 + 更新包 · 16.3 GB',
+      ns2: false,
+      macReady: true,
+      iosReady: true,
+      apkReady: true,
+      fav: true,
+      tunedName: 'MacNativeGames 王泪专版特调',
+      tunedDesc: '解锁动态 60 帧、修复阴影与草地回读、优化 Apple Silicon 着色器卡顿',
+      grad: 'linear-gradient(145deg, #134e4a 0%, #0f172a 65%, #1e3a5f 100%)',
+      backdrop: 'radial-gradient(circle at 72% 28%, rgba(45, 168, 130, 0.50), rgba(22, 62, 108, 0.36) 48%, #090b10 85%)'
+    },
+    {
+      id: '0400486024DEC000',
+      title: '塞尔达传说：时之笛 (Switch 2)',
+      pinyin: 'seerdachuanshuo shizhidi oot ns2',
+      ver: 'v1.1.0 · NUP 容器 · 6.8 GB',
+      ns2: true,
+      macReady: true,
+      iosReady: false,
+      apkReady: true,
+      fav: true,
+      tunedName: 'Kid with Sword 时之笛专版引擎',
+      tunedDesc: 'Switch 2 原生 60fps 光流补帧、高清纹理 Mod 与虚拟 Amiibo 深度支持',
+      grad: 'linear-gradient(145deg, #1e4620 0%, #422006 70%, #0c1410 100%)',
+      backdrop: 'radial-gradient(circle at 70% 25%, rgba(180, 130, 40, 0.46), rgba(28, 88, 48, 0.35) 50%, #090b10 85%)'
+    },
+    {
+      id: '0400C3F00006E000',
+      title: '马力欧卡丁车：世界',
+      pinyin: 'maliou kadingche shijie mkw',
+      ver: 'v1.8.0 · Switch 2 导出目录 · 21.2 GB',
+      ns2: true,
+      macReady: true,
+      iosReady: false,
+      apkReady: false,
+      fav: false,
+      tunedName: 'No Lag Kart 多人分屏特调引擎',
+      tunedDesc: '针对 1.8.0 优化 2–4 人本地分屏帧率与 NVN2 稀疏纹理池开销',
+      grad: 'linear-gradient(145deg, #7f1d1d 0%, #1e3a8a 68%, #090d16 100%)',
+      backdrop: 'radial-gradient(circle at 72% 26%, rgba(220, 58, 58, 0.46), rgba(37, 99, 235, 0.32) 50%, #090b10 85%)'
+    },
+    {
+      id: '010013C00E930000',
+      title: '空洞骑士：丝之歌',
+      pinyin: 'kongdongqishi sizhige silksong',
+      ver: 'v1.0.2 · 本体 NSP · 4.2 GB',
+      ns2: false,
+      macReady: false,
+      iosReady: false,
+      apkReady: false,
+      fav: false,
+      tunedName: null,
+      tunedDesc: null,
+      grad: 'linear-gradient(145deg, #881337 0%, #31102f 65%, #09090b 100%)',
+      backdrop: 'radial-gradient(circle at 72% 28%, rgba(190, 24, 60, 0.48), rgba(76, 29, 149, 0.28) 50%, #090b10 85%)'
+    }
+  ];
+
+  let selectedIdx = 0;
+  let currentGroup = 'all';
+  let targets = { mac: true, ios: false, android: true };
+  let chosenEngine = 'tuned';
+
+  function renderShelf() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const shelf = document.getElementById('shelf');
+    shelf.innerHTML = '';
+
+    const visible = GAMES.map((g, idx) => ({ g, idx })).filter(({ g }) => {
+      if (currentGroup === 'mac' && !g.macReady) return false;
+      if (currentGroup === 'apk' && !g.apkReady) return false;
+      if (currentGroup === 'fav' && !g.fav) return false;
+      if (q && !(g.title.toLowerCase().includes(q) || g.pinyin.includes(q) || g.id.toLowerCase().includes(q))) return false;
+      return true;
+    });
+
+    if (visible.length > 0 && !visible.some(x => x.idx === selectedIdx)) {
+      selectedIdx = visible[0].idx;
+    }
+
+    visible.forEach(({ g, idx }) => {
+      const el = document.createElement('div');
+      el.className = 'game-tile' + (idx === selectedIdx ? ' selected' : '');
+      el.onclick = () => { selectedIdx = idx; renderShelf(); };
+      el.innerHTML = `
+        <div class="tile-art" style="background:${g.grad}"></div>
+        ${g.ns2 ? '<span class="tile-ns2">NS2</span>' : ''}
+        <div class="tile-badges">
+          ${g.macReady ? '<span class="p-badge p-mac">Mac</span>' : ''}
+          ${g.iosReady ? '<span class="p-badge p-ios">iOS</span>' : ''}
+          ${g.apkReady ? '<span class="p-badge p-apk">APK</span>' : ''}
+        </div>
+        <div class="tile-title">${g.title}</div>
+      `;
+      shelf.appendChild(el);
+    });
+
+    updateHero();
+  }
+
+  function updateHero() {
+    const g = GAMES[selectedIdx];
+    document.getElementById('backdrop').style.background = g.backdrop;
+    document.getElementById('heroTitle').textContent = g.title;
+    document.getElementById('heroMeta').innerHTML = `
+      <span>${g.ns2 ? 'Switch 2' : 'Switch 1'} · ${g.ver}</span>
+      ${g.tunedName ? `<span class="tuned-chip">★ 特调可用: ${g.tunedName}</span>` : ''}
+    `;
+
+    const btns = document.getElementById('heroButtons');
+    if (g.macReady) {
+      btns.innerHTML = `
+        <button class="btn-primary" onclick="alert('正在直接拉起本机原生游戏：' + '${g.title}')">▶ 开始游戏 (Mac)</button>
+        <button class="btn-secondary" onclick="openExportForSelected()">📤 一键出包 (Mac / iOS / Android)</button>
+        <button class="btn-icon-circle" title="单游戏设置与三端存档互推" onclick="switchScreen('gamesettings')">⚙</button>
+        <button class="btn-icon-circle" title="释放空间" onclick="switchScreen('freespace')">🧹</button>
+      `;
+    } else {
+      btns.innerHTML = `
+        <button class="btn-primary" onclick="openExportForSelected()">📤 一键出包 (首次准备运行包)</button>
+        <button class="btn-icon-circle" title="单游戏设置" onclick="switchScreen('gamesettings')">⚙</button>
+        <button class="btn-icon-circle" title="释放空间" onclick="switchScreen('freespace')">🧹</button>
+      `;
+    }
+  }
+
+  function filterGroup(grp, btn) {
+    currentGroup = grp;
+    document.querySelectorAll('.group-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderShelf();
+  }
+
+  function openExportForSelected() {
+    const g = GAMES[selectedIdx];
+    document.getElementById('expTitle').textContent = g.title;
+    document.getElementById('expSub').textContent = '已自动匹配：' + g.ver + ' · 构建种子与 SPIR-V 缓存三端共享';
+    document.getElementById('expTid').textContent = 'Title ID: ' + g.id;
+    document.getElementById('expCover').style.background = g.grad;
+    chosenEngine = g.tunedName ? 'tuned' : 'nxnative';
+    renderEngineDrawerCards();
+    switchScreen('export');
+  }
+
+  function renderEngineDrawerCards() {
+    const g = GAMES[selectedIdx];
+    const wrap = document.getElementById('engineCards');
+    const summary = document.getElementById('drawerSummary');
+    let html = '';
+    if (g.tunedName) {
+      html += `
+        <div class="eng-opt ${chosenEngine === 'tuned' ? 'selected' : ''}" onclick="chosenEngine='tuned';renderEngineDrawerCards()">
+          <div class="eng-opt-head"><span>🌟 ${g.tunedName}</span><span style="color:#fde68a;font-size:11px;">专版推荐</span></div>
+          <div class="eng-opt-desc">${g.tunedDesc}</div>
+        </div>
+      `;
+    }
+    html += `
+      <div class="eng-opt ${chosenEngine === 'nxnative' ? 'selected' : ''}" onclick="chosenEngine='nxnative';renderEngineDrawerCards()">
+        <div class="eng-opt-head"><span>⚡ OmniNX 通用原生引擎 (nxnative + 增强补丁)</span><span style="color:var(--ok);font-size:11px;">三端同源</span></div>
+        <div class="eng-opt-desc">覆盖 447+ 款游戏 Profile，Mac / iOS / Android 存档与构建种子 100% 互通</div>
+      </div>
+    `;
+    wrap.innerHTML = html;
+    summary.textContent = (chosenEngine === 'tuned' && g.tunedName)
+      ? `当前自动：${g.tunedName} + 安卓预置 Turnip`
+      : `当前自动：通用原生引擎 + 安卓预置 Turnip`;
+  }
+
+  function toggleTarget(k) {
+    targets[k] = !targets[k];
+    const card = document.getElementById('card-' + k);
+    const cls = 'checked-' + k;
+    card.classList.toggle(cls, targets[k]);
+    card.querySelector('.check-circle').textContent = targets[k] ? '✓' : '';
+    document.getElementById('bar-android').style.display = targets.android ? 'flex' : 'none';
+    document.getElementById('bar-ios').style.display = targets.ios ? 'flex' : 'none';
+    const count = Object.values(targets).filter(Boolean).length;
+    const btn = document.getElementById('startExportBtn');
+    btn.disabled = count === 0;
+    btn.style.opacity = count === 0 ? '0.45' : '1';
+    btn.innerHTML = count > 0 ? `开始出包 · ${count} 个平台 <span class="kbd">RT</span>` : '请至少勾选 1 个目标平台';
+  }
+
+  function toggleDrawer() {
+    document.getElementById('tuningDrawer').classList.toggle('open');
+  }
+
+  function startSimulatedExport() {
+    if (!Object.values(targets).some(Boolean)) return;
+    switchScreen('session');
+  }
+
+  function switchScreen(name) {
+    document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('pane-' + name).classList.add('active');
+    const order = ['home', 'export', 'session', 'gamesettings', 'freespace', 'env', 'androidhud'];
+    const tabs = document.querySelectorAll('.review-tab');
+    tabs.forEach((t, i) => t.classList.toggle('active', order[i] === name));
+  }
+
+  // 支持键盘左右键直接体验主机画廊切换
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement.tagName === 'INPUT') return;
+    if (document.getElementById('pane-home').classList.contains('active')) {
+      if (e.key === 'ArrowRight') { selectedIdx = (selectedIdx + 1) % GAMES.length; renderShelf(); }
+      if (e.key === 'ArrowLeft') { selectedIdx = (selectedIdx - 1 + GAMES.length) % GAMES.length; renderShelf(); }
+    } else if (e.key === 'Escape') {
+      switchScreen('home');
+    }
+  });
+
+  renderEngineDrawerCards();
+  renderShelf();
+</script>
+</body>
+</html>

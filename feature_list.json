@@ -1,0 +1,110 @@
+{
+  "project": "OmniNX",
+  "brand": {
+    "name": "OmniNX",
+    "macBundleId": "org.omninx.mac",
+    "iosShellBundleIdPrefix": "org.omninx.ios",
+    "androidGamePackagePrefix": "org.omninx.game",
+    "macDataDirectory": "~/Library/Application Support/OmniNX"
+  },
+  "activePhase": "design-review",
+  "features": [
+    {
+      "id": "DESIGN-00",
+      "phase": "Design & Architecture",
+      "title": "总体架构、路线B安卓直编APK规范、主/子界面设计稿与交互原型审核",
+      "status": "in_review",
+      "deliverables": [
+        "docs/00-master-architecture.md",
+        "docs/01-android-route-b-spec.md",
+        "docs/02-ui-ux-design-spec.md",
+        "docs/ui-preview/index.html",
+        "docs/03-implementation-plan.md"
+      ]
+    },
+    {
+      "id": "F0.1",
+      "phase": "Phase 0",
+      "title": "导入 NX2Apple 基线并完成 OmniNX 品牌、包名与数据目录物理隔离",
+      "status": "pending",
+      "dependsOn": ["DESIGN-00"]
+    },
+    {
+      "id": "F0.2",
+      "phase": "Phase 0",
+      "title": "升级 .upstream-ref 至最新 nxnative (447+ profiles) 并建立 engine-ext/android 挂载机制",
+      "status": "pending",
+      "dependsOn": ["F0.1"]
+    },
+    {
+      "id": "F1.1",
+      "phase": "Phase 1",
+      "title": "落地 LauncherTheme 视觉系统、主机风单页 Home 与全界面手柄焦点导航",
+      "status": "pending",
+      "dependsOn": ["F0.1"]
+    },
+    {
+      "id": "F1.2",
+      "phase": "Phase 1",
+      "title": "实现一键多端出包页 ExportView + 默认折叠『引擎与高级调优』抽屉 + 实时会话页",
+      "status": "pending",
+      "dependsOn": ["F1.1"]
+    },
+    {
+      "id": "F1.3",
+      "phase": "Phase 1",
+      "title": "实现单游戏设置（三端存档互推）、释放空间清理弹窗与编译环境自检面板",
+      "status": "pending",
+      "dependsOn": ["F1.2"]
+    },
+    {
+      "id": "F2.1",
+      "phase": "Phase 2",
+      "title": "实现精简版 Android NDK 与 ADB 自动拉取及 AndroidDeviceStore 设备探测",
+      "status": "pending",
+      "dependsOn": ["F0.2", "F1.3"]
+    },
+    {
+      "id": "F2.2",
+      "phase": "Phase 2",
+      "title": "扩展 ARM64 静态指令改写器支持 android-arm64 (Bionic TLS 双键探针 + 弱内存序加固)",
+      "status": "pending",
+      "dependsOn": ["F2.1"]
+    },
+    {
+      "id": "F2.3",
+      "phase": "Phase 2",
+      "title": "实现 dm/android/compat (39位 VAMM、4K/16K 页兼容、mremap 别名、ART 信号链安全写追踪)",
+      "status": "pending",
+      "dependsOn": ["F2.2"]
+    },
+    {
+      "id": "F3.1",
+      "phase": "Phase 3",
+      "title": "实现 dm/android/gfx_vk (NVN/NVN2 -> Vulkan 直连、SPIR-V 修正与管线缓存预热)",
+      "status": "pending",
+      "dependsOn": ["F2.3"]
+    },
+    {
+      "id": "F3.2",
+      "phase": "Phase 3",
+      "title": "集成 libadrenotools 免 Root 挂载骁龙 Turnip 驱动 + nvn_vk_bcdec Compute 纹理解码兜底",
+      "status": "pending",
+      "dependsOn": ["F3.1"]
+    },
+    {
+      "id": "F4.1",
+      "phase": "Phase 4",
+      "title": "实现 AAudio 音频、AMediaCodec 视频硬解、触屏虚拟手柄编辑与安卓游戏内四指快捷菜单",
+      "status": "pending",
+      "dependsOn": ["F3.2"]
+    },
+    {
+      "id": "F4.2",
+      "phase": "Phase 4",
+      "title": "实现免 Gradle 纯 Python mkapk.py (16KB 对齐 + V2/V3 持久化签名) 与三端全链路验收",
+      "status": "pending",
+      "dependsOn": ["F4.1"]
+    }
+  ]
+}
