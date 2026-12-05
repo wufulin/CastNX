@@ -1,0 +1,515 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CastNX Developer <dev@castnx.local>
+Date: Sat, 5 Dec 2026 22:59:57 +0800
+Subject: [PATCH] build: add shared CastNX build-seeds cache for Mac and
+ Android rebuilds
+
+Upstream-Status: Pending [CastNX P0.1 cross-platform build-seeds]
+Reason: Adds dm/tools/build_seed.py (Schema v1, APFS CoW clones) and integrates seed saving/loading into both Apple and Android build scripts
+
+---
+ dm/tools/build_seed.py            | 323 ++++++++++++++++++++++++++++++
+ scripts/build_android_from_nsp.py |  19 +-
+ scripts/build_ipa_from_nsp.py     |  57 +++++-
+ 3 files changed, 396 insertions(+), 3 deletions(-)
+ create mode 100644 dm/tools/build_seed.py
+
+diff --git a/dm/tools/build_seed.py b/dm/tools/build_seed.py
+new file mode 100644
+index 0000000..1e24215
+--- /dev/null
++++ b/dm/tools/build_seed.py
+@@ -0,0 +1,323 @@
++#!/usr/bin/env python3
++"""Persistent build-seed cache (Schema v1) shared between CastNX Mac/iOS and Android builds.
++
++Persists extracted game assets (ExeFS/, RomFS.img with DMROMFS1 header, control.nacp, icon.jpg,
++and aoc/<index>.img) under `<seed-root>/<TitleID16>/` using APFS copy-on-write clones on macOS
++so rebuilding for another target or refreshing after an engine update works without original
++NSP/NSZ/XCI files or prod.keys.
++"""
++from __future__ import annotations
++
++import argparse
++import datetime
++import json
++import os
++import re
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++SEED_SCHEMA_VERSION = 1
++ROMFS_MAGIC = b"DMROMFS1"
++_TID_RE = re.compile(r"^[0-9A-Fa-f]{16}$")
++_VER_RE = re.compile(r"^v(\d+)$")
++_AOC_RE = re.compile(r"^([1-9][0-9]*)\.img$")
++
++
++class SeedError(RuntimeError):
++    """Raised when a build seed is missing, malformed, or fails integrity checks."""
++
++
++def default_seed_root(env: dict[str, str] | None = None) -> Path:
++    env_map = os.environ if env is None else env
++    override = env_map.get("CASTNX_BUILD_SEEDS_DIR", "").strip()
++    if override:
++        return Path(override).expanduser()
++    data_override = env_map.get("CASTNX_DATA_DIR", "").strip()
++    if data_override:
++        return Path(data_override).expanduser() / "build-seeds"
++    if sys.platform == "darwin":
++        return Path.home() / "Library" / "Application Support" / "CastNX" / "build-seeds"
++    if os.name == "nt" and env_map.get("LOCALAPPDATA"):
++        return Path(env_map["LOCALAPPDATA"]) / "CastNX" / "build-seeds"
++    xdg = env_map.get("XDG_DATA_HOME", "").strip()
++    base = Path(xdg) if sys.platform.startswith("linux") and os.path.isabs(xdg) else Path.home() / ".local" / "share"
++    return base / "CastNX" / "build-seeds"
++
++
++def _clone_file(src: Path, dst: Path) -> None:
++    dst.parent.mkdir(parents=True, exist_ok=True)
++    if dst.exists():
++        dst.unlink()
++    if sys.platform == "darwin":
++        r = subprocess.run(["/bin/cp", "-c", str(src), str(dst)], capture_output=True)
++        if r.returncode == 0:
++            return
++    shutil.copy2(src, dst)
++
++
++def _clone_tree(src: Path, dst: Path) -> None:
++    if dst.exists():
++        shutil.rmtree(dst)
++    dst.parent.mkdir(parents=True, exist_ok=True)
++    if sys.platform == "darwin":
++        r = subprocess.run(["/bin/cp", "-R", "-c", str(src), str(dst)], capture_output=True)
++        if r.returncode == 0:
++            return
++    shutil.copytree(src, dst)
++
++
++def _check_romfs_image(path: Path, expected_bytes: int | None = None) -> int:
++    if not path.is_file():
++        raise SeedError(f"Missing RomFS.img in seed: {path}")
++    size = path.stat().st_size
++    with path.open("rb") as f:
++        magic = f.read(len(ROMFS_MAGIC))
++    if magic != ROMFS_MAGIC:
++        raise SeedError(f"Invalid RomFS.img header in {path} (expected {ROMFS_MAGIC!r}, got {magic!r})")
++    if expected_bytes is not None and size != expected_bytes:
++        raise SeedError(f"RomFS.img size mismatch in {path}: expected {expected_bytes:,} B, got {size:,} B")
++    return size
++
++
++def is_seed_dir(path: Path) -> bool:
++    p = Path(path)
++    manifest = p / "seed.json"
++    if not (p.is_dir() and manifest.is_file()):
++        return False
++    try:
++        meta = json.loads(manifest.read_text(encoding="utf-8"))
++    except (OSError, json.JSONDecodeError):
++        return False
++    return isinstance(meta, dict) and meta.get("schema") == SEED_SCHEMA_VERSION and bool(_TID_RE.fullmatch(str(meta.get("title_id", ""))))
++
++
++def validate_seed(seed_dir: Path) -> dict:
++    root = Path(seed_dir)
++    manifest = root / "seed.json"
++    if not manifest.is_file():
++        raise SeedError(f"Not a build seed (missing seed.json): {root}")
++    try:
++        meta = json.loads(manifest.read_text(encoding="utf-8"))
++    except (OSError, json.JSONDecodeError) as exc:
++        raise SeedError(f"Corrupt seed.json in {root}: {exc}") from exc
++    if meta.get("schema") != SEED_SCHEMA_VERSION:
++        raise SeedError(f"Unsupported build seed schema {meta.get('schema')!r} in {root}")
++    tid = str(meta.get("title_id", "")).upper()
++    if not _TID_RE.fullmatch(tid):
++        raise SeedError(f"Invalid title_id {tid!r} in {manifest}")
++    versions = meta.get("versions") or {}
++    if not isinstance(versions, dict) or not versions:
++        raise SeedError(f"Seed {tid} has no extracted versions recorded in {manifest}")
++    for ver, info in versions.items():
++        if not _VER_RE.fullmatch(ver):
++            raise SeedError(f"Invalid version key {ver!r} in {manifest}")
++        vdir = root / "extract" / ver
++        if not (vdir / "ExeFS" / "main").is_file():
++            raise SeedError(f"Seed {tid} ({ver}) is missing ExeFS/main: {vdir}")
++        _check_romfs_image(vdir / "RomFS.img", expected_bytes=info.get("romfs_bytes"))
++    return meta
++
++
++def scan_seed(seed_dir: Path, want: int | None = None) -> tuple[int, dict]:
++    """Return `(app_int, fam)` matching `build_ipa_from_nsp.py`'s `scan_*` contract."""
++    root = Path(seed_dir).resolve()
++    meta = validate_seed(root)
++    app = int(meta["title_id"], 16)
++    if want is not None and want != app:
++        raise SeedError(f"Seed {root} holds {app:016X}, not requested {want:016X}")
++    base_dir = None
++    updates: list[tuple[int, Path]] = []
++    for ver in sorted(meta["versions"], key=lambda v: int(v[1:])):
++        vdir = root / "extract" / ver
++        vnum = int(ver[1:])
++        if vnum == 0:
++            base_dir = vdir
++        else:
++            updates.append((vnum, vdir))
++    dlc: list[tuple[int, int, Path]] = []
++    aoc_dir = root / "aoc"
++    if aoc_dir.is_dir():
++        for p in sorted(aoc_dir.iterdir()):
++            m = _AOC_RE.fullmatch(p.name)
++            if m and p.is_file():
++                idx = int(m.group(1))
++                dlc.append((app + 0x1000 + idx, 0, p))
++    return app, {"base": base_dir, "updates": updates, "dlc": dlc, "seed": root, "seed_meta": meta}
++
++
++def materialize_version(src_ver_dir: Path, dst_ver_dir: Path) -> Path:
++    """Clone/copy a single version from a build seed into `<work>/extract/<ver>`."""
++    src = Path(src_ver_dir)
++    dst = Path(dst_ver_dir)
++    if (dst / "ExeFS" / "main").is_file() and (dst / "RomFS.img").is_file():
++        if (dst / "RomFS.img").stat().st_size == (src / "RomFS.img").stat().st_size:
++            return dst
++    tmp = dst.with_name(f".{dst.name}.seed-stage-{os.getpid()}")
++    shutil.rmtree(tmp, ignore_errors=True)
++    tmp.mkdir(parents=True, exist_ok=True)
++    try:
++        _clone_tree(src / "ExeFS", tmp / "ExeFS")
++        _clone_file(src / "RomFS.img", tmp / "RomFS.img")
++        for opt in ("control.nacp", "icon.jpg"):
++            if (src / opt).is_file():
++                _clone_file(src / opt, tmp / opt)
++        if dst.exists():
++            shutil.rmtree(dst)
++        tmp.replace(dst)
++    except Exception:
++        shutil.rmtree(tmp, ignore_errors=True)
++        raise
++    return dst
++
++
++def materialize_aoc(seed_dir: Path, dst_aoc: Path) -> Path | None:
++    """Clone/copy DLC `.img` files from a build seed into `<work>/aoc`."""
++    src_aoc = Path(seed_dir) / "aoc"
++    if not src_aoc.is_dir():
++        return None
++    imgs = sorted(p for p in src_aoc.iterdir() if p.is_file() and _AOC_RE.fullmatch(p.name))
++    if not imgs:
++        return None
++    dst_aoc.mkdir(parents=True, exist_ok=True)
++    for img in imgs:
++        target = dst_aoc / img.name
++        if target.is_file() and target.stat().st_size == img.stat().st_size:
++            continue
++        _clone_file(img, target)
++    return dst_aoc
++
++
++def save_seed(
++    title_id: str,
++    pkg_ver: str,
++    game_dir: Path,
++    aoc_dir: Path | None = None,
++    seed_root: Path | None = None,
++    app_name: str = "",
++    app_version: str = "",
++) -> Path:
++    """Atomically save or update `<seed_root>/<TitleID16>/` from an extracted version folder."""
++    tid = title_id.strip().upper()
++    if not _TID_RE.fullmatch(tid):
++        raise SeedError(f"Invalid Title ID: {title_id!r}")
++    if not _VER_RE.fullmatch(pkg_ver):
++        raise SeedError(f"Invalid package version: {pkg_ver!r}")
++    src = Path(game_dir)
++    if not (src / "ExeFS" / "main").is_file():
++        raise SeedError(f"Cannot save seed: missing ExeFS/main in {src}")
++    romfs_size = _check_romfs_image(src / "RomFS.img")
++
++    root = Path(seed_root) if seed_root else default_seed_root()
++    root.mkdir(parents=True, exist_ok=True)
++    final_dir = root / tid
++    stage = root / f".{tid}.staging.{os.getpid()}"
++    shutil.rmtree(stage, ignore_errors=True)
++    try:
++        existing_meta: dict = {}
++        if is_seed_dir(final_dir):
++            existing_meta = validate_seed(final_dir)
++            _clone_tree(final_dir, stage)
++        else:
++            stage.mkdir(parents=True, exist_ok=True)
++
++        dst_ver = stage / "extract" / pkg_ver
++        shutil.rmtree(dst_ver, ignore_errors=True)
++        dst_ver.mkdir(parents=True, exist_ok=True)
++        _clone_tree(src / "ExeFS", dst_ver / "ExeFS")
++        _clone_file(src / "RomFS.img", dst_ver / "RomFS.img")
++        for opt in ("control.nacp", "icon.jpg"):
++            if (src / opt).is_file():
++                _clone_file(src / opt, dst_ver / opt)
++
++        has_aoc = bool(existing_meta.get("has_aoc"))
++        if aoc_dir and Path(aoc_dir).is_dir():
++            imgs = sorted(p for p in Path(aoc_dir).iterdir() if p.is_file() and _AOC_RE.fullmatch(p.name))
++            if imgs:
++                dst_aoc = stage / "aoc"
++                shutil.rmtree(dst_aoc, ignore_errors=True)
++                dst_aoc.mkdir(parents=True, exist_ok=True)
++                for img in imgs:
++                    _clone_file(img, dst_aoc / img.name)
++                has_aoc = True
++
++        versions = dict(existing_meta.get("versions") or {})
++        versions[pkg_ver] = {
++            "romfs_bytes": romfs_size,
++            "has_nacp": (dst_ver / "control.nacp").is_file(),
++            "has_icon": (dst_ver / "icon.jpg").is_file(),
++        }
++        meta = {
++            "schema": SEED_SCHEMA_VERSION,
++            "title_id": tid,
++            "pkg_ver": pkg_ver,
++            "app_name": app_name or existing_meta.get("app_name", ""),
++            "app_version": app_version or existing_meta.get("app_version", ""),
++            "has_aoc": has_aoc,
++            "has_icon": any(v.get("has_icon") for v in versions.values()),
++            "versions": versions,
++            "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
++        }
++        (stage / "seed.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
++
++        backup = root / f".{tid}.old.{os.getpid()}"
++        shutil.rmtree(backup, ignore_errors=True)
++        if final_dir.exists():
++            final_dir.rename(backup)
++        try:
++            stage.rename(final_dir)
++        except Exception:
++            if backup.exists() and not final_dir.exists():
++                backup.rename(final_dir)
++            raise
++        finally:
++            shutil.rmtree(backup, ignore_errors=True)
++    except Exception:
++        shutil.rmtree(stage, ignore_errors=True)
++        raise
++    return final_dir
++
++
++def list_seeds(seed_root: Path | None = None) -> list[dict]:
++    root = Path(seed_root) if seed_root else default_seed_root()
++    if not root.is_dir():
++        return []
++    out: list[dict] = []
++    for p in sorted(root.iterdir()):
++        if is_seed_dir(p):
++            try:
++                out.append(validate_seed(p))
++            except SeedError as exc:
++                out.append({"title_id": p.name, "error": str(exc)})
++    return out
++
++
++def main(argv: list[str] | None = None) -> int:
++    ap = argparse.ArgumentParser(description="CastNX shared build-seed cache manager")
++    ap.add_argument("--seed-root", type=Path, help="Override build-seeds root directory")
++    sub = ap.add_subparsers(dest="cmd", required=True)
++    sub.add_parser("list", help="List persisted build seeds as JSON")
++    p_ins = sub.add_parser("inspect", help="Validate and inspect one seed")
++    p_ins.add_argument("title_id")
++    p_del = sub.add_parser("delete", help="Delete one seed")
++    p_del.add_argument("title_id")
++    args = ap.parse_args(argv)
++    root = args.seed_root or default_seed_root()
++    if args.cmd == "list":
++        print(json.dumps(list_seeds(root), indent=2, ensure_ascii=False))
++        return 0
++    tid = args.title_id.strip().upper()
++    target = root / tid
++    if args.cmd == "inspect":
++        print(json.dumps(validate_seed(target), indent=2, ensure_ascii=False))
++        return 0
++    if args.cmd == "delete":
++        if target.exists():
++            shutil.rmtree(target)
++        return 0
++    return 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/build_android_from_nsp.py b/scripts/build_android_from_nsp.py
+index 04de63e..4361249 100644
+--- a/scripts/build_android_from_nsp.py
++++ b/scripts/build_android_from_nsp.py
+@@ -1818,6 +1818,10 @@ def scan(src, keys, env, nsz=True, want=None):
+         say(f'a NUP: {nup.name}, {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
+         if fam['base'] is None: say(bi.pack_nup.NO_BASE)
+         return folder, app, fam, 'nup'
++    if bi.seed_folder(folder):
++        app, fam = bi.scan_seed(folder, want)
++        say(f'a build seed: {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
++        return folder, app, fam, 'seed'
+     if bi.dump_folder(folder):
+         app, fam = bi.scan_dump(folder, want)
+         say(f'a dump folder: {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
+@@ -1901,6 +1905,8 @@ def main(argv):
+     ap.add_argument('--romfs-beside', action='store_true', help="with --game-apk: the RomFS beside the APK as <name>.romfs whatever the game's size, "
+                                                                  'so the APK stays small; the player puts it anywhere on the device and picks it once')
+     ap.add_argument('--out', help='with --game-apk: the folder for the app (default: the NSP folder)')
++    ap.add_argument('--save-seed', nargs='?', const='', default=None, metavar='DIR',
++                    help='persist extracted ExeFS/RomFS.img/DLC into a reusable CastNX build-seed folder (defaults to CASTNX_BUILD_SEEDS_DIR or CastNX data dir)')
+     ap.add_argument('--setup', action='store_true', help='install what --check finds missing (Windows and x86_64 Linux: the JDK, the .NET SDK and the Android SDK, into your user folders)')
+     ap.add_argument('--accept-android-licenses', action='store_true', help="with --setup: you accept the Android SDK License (https://developer.android.com/studio/terms)")
+     a = ap.parse_args(argv)
+@@ -2046,9 +2052,10 @@ def main(argv):
+         bi.PROG.plan(4 + (not kind) + 2 * bool(sv) + len(set(sv) - {pkg_ver}) + bool(fam['dlc']) + (not a.no_push) + (not a.keep_hosts and not a.game_apk))   # an extraction per other shader version, the DLC's, the other games' hosts
+         nx = None
+         if not kind: bi.PROG.stage('build nx_extract'); nx = build_nx_extract(work, logs, env); bi.PROG.end()   # a NUP or a dump folder is read without it
+-        def extract(v):   # one version into extract/<v>, as build_ipa_from_nsp.py's main does: a NUP's packages, a dump's folders, or the NSPs through nx_extract
++        def extract(v):   # one version into extract/<v>, as build_ipa_from_nsp.py's main does: a NUP's packages, a build seed, a dump's folders, or the NSPs through nx_extract
+             b, u = picks[v]
+             if kind == 'nup': return bi.extract_nup(ex, v, u or b, b, app, fam['nup'])
++            if kind == 'seed': return bi.extract_seed(ex, v, u or b)
+             if kind == 'folder': return bi.extract_dump(ex, v, u or b, app)
+             return bi.extract(nx, keys, ex, v, b, u, None, logs, g, app)
+         game = extract(pkg_ver)
+@@ -2076,6 +2083,16 @@ def main(argv):
+         # the DLC in the folder, as for iOS: <id>_build/aoc/<index>.img, which push_game copies to the game's aoc/ and the host mounts and reports as owned (DM_AOC_DIR).
+         # It was not extracted for Android: The Binding of Isaac's Repentance (DLC 010021C000B6B001) started as Afterbirth+
+         aoc = bi.extract_aoc(nx, keys, REPO, work, app, fam, logs)
++        if kind != 'seed' and (a.save_seed is not None or os.environ.get('CASTNX_BUILD_SEEDS_DIR', '').strip()):
++            sys.path.insert(0, str(REPO / 'dm/tools'))
++            import build_seed   # pyright: ignore[reportMissingImports]
++            seed_root = Path(a.save_seed).expanduser() if a.save_seed else None
++            seed_out = build_seed.save_seed(
++                g.id, pkg_ver, game, aoc_dir=aoc, seed_root=seed_root,
++                app_name=nacp.name(game / 'control.nacp') or g.get('name', ''),
++                app_version=nacp.version(game / 'control.nacp') or '',
++            )
++            say(f'build seed saved: {seed_out}')
+         if prov and serial: pull_captures(serial, g.id, capture_dir, logs)
+         dlc_roms = sorted(p for p in aoc.iterdir() if p.is_dir() or p.suffix == '.img') if aoc else []
+         sdirs = {v: (game if v == pkg_ver else extract(v)) for v in sv}
+diff --git a/scripts/build_ipa_from_nsp.py b/scripts/build_ipa_from_nsp.py
+index 0be8242..34d2db5 100755
+--- a/scripts/build_ipa_from_nsp.py
++++ b/scripts/build_ipa_from_nsp.py
+@@ -743,6 +743,7 @@ def code_modules(fam, k, dst):   # the ExeFS of a NUP package or a dump's versio
+ 
+ 
+ def package_size(fam, k):   # (name, bytes) of a package for the survey report: an NSP file, a NUP package (its files' size), or a dump's folder (its code and RomFS: the folder of a flat dump also holds the build)
++    if fam.get('seed'): return k.name, (k / 'RomFS.img').stat().st_size if (k / 'RomFS.img').is_file() else 0
+     if fam.get('nup'): return k.name, fam['nup'].tree_bytes(k.root)
+     if fam.get('dump'): return k.name, sum(tree_size(d)[1] for d in (k / 'exefs', k / 'romfs')) or tree_size(k)[1]
+     return k.name, k.stat().st_size
+@@ -1260,6 +1261,36 @@ def extract_html(nx, keys, dst, base, upd, logs, app):
+     swap_in(tmp, out)
+ 
+ 
++def seed_folder(folder):   # a CastNX build-seed directory (dm/tools/build_seed.py), with no game packages beside it
++    try:
++        sys.path.insert(0, str(find_repo(Path(__file__).resolve()) / 'dm/tools'))
++        import build_seed   # pyright: ignore[reportMissingImports]
++        return build_seed.is_seed_dir(folder) and not files_with_suffix(folder, *PACKAGE_SUFFIXES)
++    except Exception:
++        return False
++
++
++def scan_seed(folder, want=None):
++    sys.path.insert(0, str(find_repo(Path(__file__).resolve()) / 'dm/tools'))
++    import build_seed   # pyright: ignore[reportMissingImports]
++    try:
++        return build_seed.scan_seed(folder, want)
++    except build_seed.SeedError as e:
++        raise BuildError(str(e)) from e
++
++
++def extract_seed(ex, name, src):
++    sys.path.insert(0, str(find_repo(Path(__file__).resolve()) / 'dm/tools'))
++    import build_seed   # pyright: ignore[reportMissingImports]
++    PROG.stage(f'load seed {name}', step='cloning extracted files')
++    try:
++        dst = build_seed.materialize_version(src, ex / name)
++    except (build_seed.SeedError, OSError) as e:
++        raise BuildError(str(e)) from e
++    PROG.end(amount((dst / 'RomFS.img').stat().st_size, 'B') + ', from build seed')
++    return dst
++
++
+ def dump_folder(folder):   # a folder of the game's files (pack_dump.py), with no game package beside them: NSPs in the folder are what the player asked for
+     return pack_dump.is_dump(folder) and not files_with_suffix(folder, *PACKAGE_SUFFIXES)
+ 
+@@ -1345,6 +1376,13 @@ def extract_aoc(nx, keys, repo, work, app, fam, logs):
+     Returns None without DLC. Reused when the DLC NSPs (names, sizes and times) and nx_extract's sources are as at the last extraction (Monster Hunter Rise: 250 DLC, 30 s),
+     and aoc/ holds the files that extraction wrote (names, sizes and times): a NUP or a dump folder packs its DLC into the same aoc/"""
+     if not fam['dlc']: return None
++    if fam.get('seed'):
++        sys.path.insert(0, str(repo / 'dm/tools'))
++        import build_seed   # pyright: ignore[reportMissingImports]
++        PROG.stage('load seed DLC', step='cloning DLC images')
++        dst = build_seed.materialize_aoc(fam['seed'], work / 'aoc')
++        PROG.end(f'{len(fam["dlc"])} DLC, from build seed')
++        return dst
+     if fam.get('nup'):
+         PROG.stage('unpack DLC', step='unpacking')
+         try: pack_nup.pack_dlc(fam['nup'], app, {tid: k for tid, _, k in fam['dlc']}, work / 'aoc', say=lambda s: None)
+@@ -2878,6 +2916,8 @@ def parse_args(argv):
+     ap.add_argument('--profile-out', help='where the provisional profile goes (default: <build folder>/profile: <NSP folder>/<title ID>_build/profile, or under --work-dir)')
+     ap.add_argument('--provisional', action='store_true', help='build from a provisional profile even when dm/games has one for the game (tests the guesses)')
+     ap.add_argument('--no-heap-check', action='store_true', help='a provisional profile: skip the heap check and the address region check on the Mac (the alias / heap split stays a guess); a derived profile: skip the address region check')
++    ap.add_argument('--save-seed', nargs='?', const='', default=None, metavar='DIR',
++                    help='persist extracted ExeFS/RomFS.img/DLC into a reusable CastNX build-seed folder (defaults to CASTNX_BUILD_SEEDS_DIR or ~/Library/Application Support/CastNX/build-seeds)')
+     ap.add_argument('--progress', choices=('auto', 'bar', 'lines', 'json', 'off'), help='stage lines on the console: bar = one line per stage, redrawn in place; lines = a plain line every BEAT seconds; json = newline-delimited JSON events (no prompts); off = only each stage\'s start and end '
+                     '(default: the PROGRESS setting; auto = bar in a terminal or Spyder, lines when the output goes to a file or a pipe)')
+     return ap.parse_args(argv)
+@@ -2993,7 +3033,7 @@ def main(args=None):
+     nup = nup_file(nsp_dir)   # a NUP file given in place of the folder: its folder is the NSP folder (the build folder and the IPA go there)
+     if nsp_dir.is_file(): nsp_dir = nsp_dir.parent
+     global NSP_FOLDER; NSP_FOLDER = nsp_dir
+-    dump = 'nup' if nup else 'folder' if dump_folder(nsp_dir) else None   # their files are not encrypted, so they need no keys
++    dump = 'nup' if nup else 'seed' if seed_folder(nsp_dir) else 'folder' if dump_folder(nsp_dir) else None   # their files are not encrypted, so they need no keys
+     keys = None if dump else Path(os.path.expanduser(args.keys or PROD_KEYS or ask('path of prod.keys: ', 'prod.keys (-k)'))).resolve()
+     if keys and not keys.is_file(): raise BuildError(f'no such file: {keys}')
+     user_icon = Path(os.path.expanduser(args.icon or ICON)).resolve() if args.icon or ICON else None   # checked now, not after the extraction: build_ipa.sh would only log a missing one
+@@ -3017,6 +3057,9 @@ def main(args=None):
+         app, fam = scan_nup(nup, int(want, 16) if want else None)
+         say(f'a NUP: {nup.name}, {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
+         if fam['base'] is None: say(pack_nup.NO_BASE)
++    elif dump == 'seed':
++        app, fam = scan_seed(nsp_dir, int(want, 16) if want else None)
++        say(f'a build seed: {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
+     elif dump:
+         app, fam = scan_dump(nsp_dir, int(want, 16) if want else None)
+         say(f'a dump folder: {app:016X}, {len(fam["updates"])} update(s), {len(fam["dlc"])} DLC')
+@@ -3108,7 +3151,7 @@ def main(args=None):
+     dirs = {}
+     for ver in versions:   # each merged version streams directly into its own image
+         b, u = picks[ver]
+-        dirs[ver] = extract_nup(ex, ver, u or b, b, app, fam['nup']) if nup else extract_dump(ex, ver, u or b, app) if dump else extract(nx, keys, ex, ver, b, u, None, logs, g, app)
++        dirs[ver] = extract_nup(ex, ver, u or b, b, app, fam['nup']) if nup else extract_seed(ex, ver, u or b) if dump == 'seed' else extract_dump(ex, ver, u or b, app) if dump else extract(nx, keys, ex, ver, b, u, None, logs, g, app)
+         if not nup and not dump: extract_html(nx, keys, dirs[ver], b, u, logs, app)
+     check_formats(dirs)
+     check_versions_aarch64(dirs, logs, g, nacp.name(dirs[versions[0]] / 'control.nacp') or f'{app:016X}')   # before build_mismatch, derive_profile and build_sources read the modules
+@@ -3143,6 +3186,16 @@ def main(args=None):
+         if on: say(src[k][1])
+     PROG.add(glslc + vkcap + glcap + uedec + (gfx == 'nvn'))
+     aoc = extract_aoc(nx, keys, repo, work, app, fam, logs)
++    if dump != 'seed' and (args.save_seed is not None or os.environ.get('CASTNX_BUILD_SEEDS_DIR', '').strip()):
++        sys.path.insert(0, str(repo / 'dm/tools'))
++        import build_seed   # pyright: ignore[reportMissingImports]
++        seed_root = Path(args.save_seed).expanduser() if args.save_seed else None
++        seed_out = build_seed.save_seed(
++            f'{app:016X}', pkg_ver, game, aoc_dir=aoc, seed_root=seed_root,
++            app_name=nacp.name(game / 'control.nacp') or g.get('name', ''),
++            app_version=nacp.version(game / 'control.nacp') or '',
++        )
++        say(f'build seed saved: {seed_out}')
+     dlc_roms = sorted(p for p in aoc.iterdir() if p.is_dir() or p.suffix == '.img') if aoc else []
+     base = next((dirs[v] for v in versions if picks[v][1] is None), dirs[versions[0]])   # the folder the base game was extracted to alone
+     # the app name and bundle ID both come from the base NSP: the game name in its control data, and a bundle ID from its title ID; a setting / the command line overrides them

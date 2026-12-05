@@ -65,10 +65,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check engine patch queue (when initialized in P0)
+      - name: Check engine patch queue and golden tests (P0+)
         run: |
           if [ -f "tools/engine.py" ]; then
             python3 -B tools/engine.py check
+            python3 -B tools/engine.py sync
+            python3 -B -m unittest discover -s tools/tests -v
           else
             echo "tools/engine.py not initialized yet (P0) — skipping engine patch check."
           fi
