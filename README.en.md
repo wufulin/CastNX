@@ -9,6 +9,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml/badge.svg" alt="OmniNX CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Host-macOS_15%2B_(Apple_Silicon)-7cc4fa?style=flat-square" alt="macOS Host" />
   <img src="https://img.shields.io/badge/Targets-macOS_%C2%B7_iOS_16%2B_%C2%B7_Android_14%2B-3ddc84?style=flat-square" alt="Targets" />
@@ -45,6 +46,14 @@ OmniNX unifies three pillars into a single isolated macOS workbench:
 - **Turnip + Compute BC Fallback**: Hardware-native `BC1–BC7` texture support on Snapdragon Adreno GPUs via rootless Mesa Turnip `.adpkg`/`.zip` drivers, with automatic Vulkan Compute Shader `nvn_vk_bcdec` fallback for stock drivers and MediaTek Dimensity (Mali/Immortalis) GPUs.
 - **In-Game 4-Finger Android HUD**: Every standalone game `.apk` includes a sleek translucent overlay drawer for live FPS/PSS memory stats, drag-and-pinch touch gamepad editing, Turnip driver switching, and hot-reloaded cheats.
 - **Strict Brand & Data Isolation**: Uses `org.omninx.*` bundle/package identifiers and `~/Library/Application Support/OmniNX/`, coexisting cleanly alongside `NX2Apple` and `S2Arm` with zero configuration collisions.
+
+---
+
+## Architecture Overview
+
+<p align="center">
+  <img src="docs/images/architecture-en.jpg" alt="OmniNX Architecture Overview" width="100%" />
+</p>
 
 ---
 

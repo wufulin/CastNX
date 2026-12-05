@@ -9,6 +9,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml/badge.svg" alt="OmniNX CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Host-macOS_15%2B_(Apple_Silicon)-7cc4fa?style=flat-square" alt="macOS Host" />
   <img src="https://img.shields.io/badge/Targets-macOS_%C2%B7_iOS_16%2B_%C2%B7_Android_14%2B-3ddc84?style=flat-square" alt="Targets" />
@@ -74,40 +75,9 @@
 
 ## 四、总体架构全景
 
-```mermaid
-flowchart TB
-    subgraph Frontend["1. macOS 极简主机风启动器 (SwiftPM 四层隔离架构)"]
-        App["OmniNX (应用层): 主机风 Home · 一键多端出包页 · 默认折叠调优抽屉 · 实时会话页"]
-        UI["OmniUI (组件层): LauncherTheme 毛玻璃规范 · 平台多选卡 · 全界面手柄焦点导航"]
-        Model["OmniModel (状态层): LibraryStore · ExportQueueStore · AppleDeviceStore · AndroidDeviceStore"]
-        Core["OmniCore (核心层): BrandConfig · TitleID · SpaceSurvey · AdbClient · NdkProvisioner"]
-        App --> UI --> Model --> Core
-    end
-
-    subgraph Pipeline["2. 跨平台共享解包与双路打包管线"]
-        Extract["一次解包与种子归档: nx_extract -> 共享 romfs.img + build-seeds + dmsh_xlate (SPIR-V)"]
-        AppleBuild["Apple 构建链: SPIRV-Cross -> MSL -> Metal 离线库 -> macOS .app / iOS 共享壳或 .ipa"]
-        AndroidBuild["Android 构建链: spv_android_fixup + NDK clang/ld.lld (16KB 对齐) -> 纯 Python mkapk.py 签名独立 .apk"]
-        Tuned["按需特调引擎仓 (抽屉可选): MacNativeGames · Kid with Sword · No Lag Kart · nxkit"]
-    end
-
-    subgraph Host["3. 纯 C 原生执行与图形直连宿主 (dm/)"]
-        Rewriter["ARM64 静态指令改写器: darwin-arm64 / ios-arm64 / android-arm64 (Bionic TLS 双键探针 + 内存屏障加固)"]
-        HLE["跨平台共用 Horizon HLE: hle_svc · hle_fs · hle_thread · hle_hid · hle_cheats · 三端互通存档"]
-        MetalBe["Apple 后端: NVN/NVN2 -> Metal 3 · CoreAudio · VideoToolbox · GameController"]
-        VulkanBe["Android 后端 (dm/android/): 39位 VAMM + mremap + ART 信号链写追踪 · NVN/NVN2 -> Vulkan + Turnip · AAudio · AMediaCodec"]
-    end
-
-    Core --> Extract
-    Core --> Tuned
-    Extract --> AppleBuild
-    Extract --> AndroidBuild
-    AppleBuild --> Rewriter
-    AndroidBuild --> Rewriter
-    Rewriter --> HLE
-    HLE --> MetalBe
-    HLE --> VulkanBe
-```
+<p align="center">
+  <img src="docs/images/architecture-zh.jpg" alt="OmniNX 总体架构全景图" width="100%" />
+</p>
 
 ---
 

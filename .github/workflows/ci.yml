@@ -1,0 +1,93 @@
+name: OmniNX CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  repo-gate:
+    name: Repo Hygiene, Isolation & Docs Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unified OmniNX repository gate
+        run: python3 tools/ci_check.py
+
+      - name: Validate HTML interactive UI prototype
+        run: |
+          python3 -c '
+          from html.parser import HTMLParser
+          from pathlib import Path
+          p = Path("docs/ui-preview/index.html")
+          assert p.is_file() and p.stat().st_size > 1000, "UI preview missing"
+          HTMLParser().feed(p.read_text(encoding="utf-8"))
+          print("UI prototype HTML parsed cleanly.")
+          '
+
+  macos-swift:
+    name: macOS SwiftPM Build & Tests
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Swift frontend presence
+        id: swift_check
+        run: |
+          if [ -f "frontend/Package.swift" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "frontend/Package.swift not initialized yet (Design phase) — skipping Swift build."
+          fi
+
+      - name: Build and test macOS frontend (SwiftPM)
+        if: steps.swift_check.outputs.present == 'true'
+        run: |
+          swift build --package-path frontend
+          swift test --package-path frontend
+
+  engine-and-android-gate:
+    name: Engine Patch & Android Native Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check engine patch queue (when present)
+        run: |
+          if [ -f "tools/engine.py" ]; then
+            python3 tools/engine.py check
+          else
+            echo "tools/engine.py not initialized yet (Phase 0) — skipping engine patch check."
+          fi
+
+      - name: Run Android native & 16KB alignment gate (when present)
+        run: |
+          if [ -f "tools/android_gate.py" ]; then
+            python3 tools/android_gate.py --verify-symbols --verify-16k-align
+          else
+            echo "tools/android_gate.py not initialized yet (Phase 2) — skipping Android native gate."
+          fi

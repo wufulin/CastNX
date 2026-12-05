@@ -27,7 +27,7 @@
 
 ## 3. 验证门禁命令（声称完成前必须跑绿）
 
-- 设计与进度账本一致性检查：`python3 -m json.tool feature_list.json > /dev/null`
+- 统一仓内与 CI 门禁（合规文件、JSON、防泄露、品牌隔离、Swift 800行红线、文档断链、Python 语法）：`python3 tools/ci_check.py`
 - （Phase 0+ 接入源码后）引擎补丁与生成文件门禁：`python3 tools/engine.py check`
 - （Phase 1+ 接入前端后）Swift 单元与行数门禁：`swift test --package-path frontend`
 - （Phase 2+ 接入安卓宿主后）Android NDK 链接与符号门禁：`python3 tools/android_gate.py --verify-symbols --verify-16k-align`
