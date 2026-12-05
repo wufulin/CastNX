@@ -28,7 +28,10 @@ let package = Package(
         .target(
             name: "CastNXLauncher",
             dependencies: ["CastNXModel", "CastNXCore"],
-            path: "Sources/CastNXLauncher"
+            path: "Sources/CastNXLauncher",
+            resources: [
+                .process("Resources"),
+            ]
         ),
         .executableTarget(
             name: "CastNXApp",
@@ -44,6 +47,11 @@ let package = Package(
             name: "CastNXModelTests",
             dependencies: ["CastNXModel", "CastNXCore"],
             path: "Tests/CastNXModelTests"
+        ),
+        .testTarget(
+            name: "CastNXLauncherTests",
+            dependencies: ["CastNXLauncher", "CastNXModel", "CastNXCore"],
+            path: "Tests/CastNXLauncherTests"
         ),
     ]
 )
