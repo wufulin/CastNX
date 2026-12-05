@@ -199,14 +199,12 @@ public struct ExportSessionView: View {
     }
 
     private func platformCardsSection(game: GameCatalogEntry) -> some View {
-        let columns = session.platformQueue.count <= 1
-            ? [GridItem(.flexible())]
-            : [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             ForEach(session.platformQueue) { plat in
                 SessionPlatformCardView(platform: plat, game: game, appStore: appStore)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var androidCompletionNotices: some View {

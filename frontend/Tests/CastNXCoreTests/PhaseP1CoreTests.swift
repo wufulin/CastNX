@@ -99,6 +99,15 @@ final class PhaseP1CoreTests: XCTestCase {
         XCTAssertFalse(orphan.hasBase)
         XCTAssertTrue(orphan.hasUpdate)
         XCTAssertEqual(orphan.warnings.first?.kind, .updateOnlyWithoutBase)
+
+        // Base filename with only bracket tags falls back to update filename (real P剑 layout)
+        let swordDir = tmp.appendingPathComponent("P剑", isDirectory: true)
+        try FileManager.default.createDirectory(at: swordDir, withIntermediateDirectories: true)
+        try Data("base".utf8).write(to: swordDir.appendingPathComponent("[0100ABF008968000][v0].xci"))
+        try Data("upd".utf8).write(to: swordDir.appendingPathComponent("Pokemon Sword [0100ABF008968800][v458752].nsp"))
+        let swordGroups = GameInputClassifier.groupDroppedURLs([swordDir])
+        XCTAssertEqual(swordGroups.count, 1)
+        XCTAssertEqual(swordGroups[0].displayName, "Pokemon Sword")
     }
 
     // MARK: - P1.3 Engine Catalog & Accurate Save Interoperability

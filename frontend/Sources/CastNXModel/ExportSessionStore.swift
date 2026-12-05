@@ -688,4 +688,29 @@ public final class ExportSessionStore: ObservableObject {
         timerTask?.cancel()
         timerTask = nil
     }
+
+    /// Deterministic state injection for unit tests and visual layout verification.
+    public func applySimulatedSession(
+        game: GameCatalogEntry,
+        phase: ExportSessionPhase,
+        platforms: [PlatformTarget],
+        currentPlatform: PlatformTarget?,
+        milestones: [PlatformTarget: [ExportMilestoneKind: MilestoneRunState]],
+        artifacts: [PlatformTarget: ExportPlatformArtifacts] = [:],
+        reusedSeedForAndroid: Bool = false,
+        elapsedSeconds: Int = 0,
+        transferSpeedMiBPerSec: Double? = nil,
+        logs: [String] = []
+    ) {
+        self.activeGame = game
+        self.phase = phase
+        self.platformQueue = platforms
+        self.currentPlatform = currentPlatform
+        self.milestoneStates = milestones
+        self.artifactsByPlatform = artifacts
+        self.reusedSeedForAndroid = reusedSeedForAndroid
+        self.elapsedSeconds = elapsedSeconds
+        self.transferSpeedMiBPerSec = transferSpeedMiBPerSec
+        self.logs = logs
+    }
 }

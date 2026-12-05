@@ -462,7 +462,7 @@ public struct HomeEmptyStateView: View {
                 footer()
             }
             .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 186, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 196, maxHeight: 196, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.white.opacity(0.02))

@@ -90,7 +90,8 @@ public struct TopBarView: View {
             }
             .buttonStyle(CastNXPillButtonStyle(highlighted: true))
         }
-        .padding(.horizontal, 18)
+        .padding(.leading, 82)
+        .padding(.trailing, 18)
         .frame(height: CastNXTheme.Metrics.topBarHeight)
         .background(CastNXTheme.canvas.opacity(0.55))
         .overlay(alignment: .bottom) {
