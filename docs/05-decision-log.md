@@ -1,0 +1,73 @@
+# 05 · 决策记录（Decision Log）
+
+> 每条决策写明：背景、选项、结论、依据和日期。后续推翻某条决策时**追加新条目**，不改旧条目。
+
+---
+
+## D-001 · 引擎路线：以 droidplay-core 为 ARM64 引擎家族的底座（2026-12-05）
+
+- **背景**：原方案打算「路线 B 从零移植 nxnative 到 Android」。审核时发现 [`enjoyerofslop/droidplay-core`](https://github.com/enjoyerofslop/droidplay-core)（MIT）已经是「nxnative + Android 移植」，并保留了 Apple 后端，还会定期合并 seedds/nxnative 上游（详见 [reviews/2026-12-05-plan-review.md](reviews/2026-12-05-plan-review.md)）。
+- **选项**：A. 锁定 droidplay-core 作为引擎；B. 把 UI 贡献给 droidplay；C. 从零重写。
+- **结论**：选 **A**。Mac / iOS / Android 共用 droidplay-core 这一棵引擎树，OmniNX 专注启动器体验、三端编排和打包体验。底层修复优先回馈上游。
+- **依据**：最快在真机上闭环；三端真正同源（同一套 HLE、Profile 和存档格式）；避免人年级的重复投入。
+
+## D-002 · 四端定位：加入 Windows 11 作为差异化（2026-12-05）
+
+- **结论**：产品目标是 **macOS + iOS + Android + Windows 11** 四端。
+- **关键技术事实**：x86-64 处理器**无法直接执行** Switch 的 ARM64 代码，所以 Windows x64 端只能走「重编译」：要么运行时 JIT，要么构建期 AOT 静态重编译。这和 ARM64 三端的「原地改写、原生执行」是**两个不同的 CPU 引擎家族**。因此「四端」指的是**一个产品、一套资产管线和存档互通、两大引擎家族**，不是一个二进制引擎跑四端。
+- **Windows 端引擎候选**见 [04-windows-spec.md](04-windows-spec.md)：kirikae（AOT，MIT 或 Apache-2.0）、droidplay-core 规划中的 x64 宿主（dynarmic JIT，0BSD），以及若干单作特调（MIT）。
+
+## D-003 · Windows 产物在 Windows 上构建，并单独做 Windows 版启动器（2026-12-05）
+
+- **结论**：以后单独做 Windows 版启动器，Windows 用户不需要 Mac。Windows 启动器负责出 **Windows `.exe`**，也能出 **Android APK**（droidplay-core 的打包脚本本来就能在 Windows 上运行）。
+- **影响**：Mac 启动器的 MVP 不包含 Windows 目标。出包页上 Windows 卡片显示为「Windows 版启动器提供」。
+
+## D-004 · Android 产物：每款游戏一个独立 APK（2026-12-05）
+
+- **结论**：采用每款游戏一个 APK（对应 droidplay-core 的 Game apps 模式，包名格式 `io.github.wufulin.castnx.game.t<titleid>`）。
+- **配套约束**（必须做到）：
+  1. 主安装路径用 **adb**（USB 或无线调试）。Google 开发者验证 2027 年全球推开后，adb 安装永久豁免，手动侧载会受限。
+  2. **存档放在 App 内部存储**，同时提供 App 内的导出/导入功能和桌面端的备份入口。卸载 App 会删掉存档，必须在 UI 里提前提醒。
+  3. 首次出 Android 包时，必须引导用户**生成并备份签名密钥**。
+  4. `mkapk` 改包名时，要同步改写 permission、authority 等所有和包名派生的字段，避免两款游戏装在同一台手机上时互相冲突。
+
+## D-005 · MVP 范围（2026-12-05）
+
+- **只做**：Home、出包页（Mac + Android）、出包进度页、adb 安装（含设备连接状态）。
+- **不做**（推迟到后续版本）：iOS 出包、Windows、三端存档互推、金手指、全局设置面板、空间清理、手机端浮层菜单的定制，以及拼音首字母搜索。
+- **MVP 内必须保留的最小能力**：首次导入 `prod.keys`（放在 Home 的空状态卡片里，不单独做向导），出包前的环境自检（放在出包页的预检里）。
+
+## D-006 · 测试设备（2026-12-05）
+
+| 设备 | 关键参数 | 影响 |
+|---|---|---|
+| **OPPO Find X10**（2026-09 发布） | 联发科**天玑 9600** 系列，**Arm Mali / Immortalis 系 GPU**，ColorOS | **不能用 Turnip**（Turnip 只支持 Adreno）。Android 首发验证走 **Mali + 系统驱动**这条路径，也就是 droidplay-core 里「较新、测得较少」的那条，风险较高。具体 GPU 型号、页大小和 Vulkan 版本以 `adb shell getprop`、`getconf PAGE_SIZE` 和 `vulkaninfo` 实测为准 |
+| **NVIDIA RTX 4060 游戏本** | x86-64，Windows 11，Vulkan 1.3 | Windows x64 引擎的唯一验证机；BC 纹理原生支持 |
+| 开发 Mac | Apple Silicon | 构建主机，同时是 Mac 端验证机 |
+
+> 缺口：目前没有 Adreno（骁龙）测试机，Turnip 相关功能无法自测，只能依赖 droidplay-core 社区的反馈。
+
+## D-007 · 品牌改名为 CastNX（2026-12-05）
+
+- **背景**：`OmniNX` 和 NiklasCFW 的 Switch 自制系统整合包重名，而且那个整合包有 Light / Standard / OC 变体。
+- **评估过的候选**：
+  - OmniNXS、OmniNSX：字形和 OmniNX 很接近，可能被当作它的变体（用户曾一度选定 OmniNSX，随后改选）；
+  - OminiNS：硬性查重通过，但有拼写歧义；
+  - Omninative、Tetraport、Everport、Panport：GitHub 上都很干净。
+- **结论**：用户最终选定 **CastNX**，取意「把游戏投送（cast）到各个平台」。
+- **查重结果**：
+  - GitHub 上没有完全同名的仓库，只有拼法相近、和游戏无关的人才试镜应用 CastNXT；
+  - 网上有一家同名的印度电力电子公司 CastNX Private Limited（castnx.com），行业完全不同，混淆风险低；
+  - 和 OmniNX 整合包字形差异明显。
+- **注意事项**：
+  - `castnx.com` 域名被那家公司占用，项目不使用这个域名；
+  - 由于曾用名是 OmniNX，README 顶部仍然写明「和 NiklasCFW 的 OmniNX 整合包无关」。
+- **标识**：
+  - 反向域名 `io.github.wufulin.castnx`；
+  - 数据目录 `~/Library/Application Support/CastNX/`；
+  - GitHub 仓库 `wufulin/CastNX`（从 `wufulin/OmniNX` 改名，旧地址自动跳转）。
+
+## D-008 · Windows 只支持 x64，不支持 Windows on Arm（2026-12-05）
+
+- **结论**：Windows 端只做 **Windows 11 x64**。Windows on Arm（Snapdragon X 等设备）不在范围内。
+- **影响**：Windows 端只走 x86-64 引擎家族（kirikae、droidplay-core x64 宿主、单作特调），不移植 droidplay-core 的 Windows on Arm 方案。

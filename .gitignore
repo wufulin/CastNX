@@ -37,3 +37,7 @@ title.keys
 *_build/
 *-data/
 build-seeds/
+
+# Python caches
+__pycache__/
+*.pyc

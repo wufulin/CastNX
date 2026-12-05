@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OmniNX repository hygiene, isolation, documentation, and build invariant checks.
+"""CastNX repository hygiene, isolation, documentation, and build invariant checks.
 
 Runs identically on developer machines (`python3 tools/ci_check.py`) and GitHub Actions CI.
 Zero third-party Python dependencies required.
@@ -188,12 +188,12 @@ def main() -> int:
     check_android_16k_alignment_flag(errors)
 
     if errors:
-        print(f"OmniNX CI check FAILED ({len(errors)} issue(s)):", file=sys.stderr)
+        print(f"CastNX CI check FAILED ({len(errors)} issue(s)):", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print("OmniNX CI check PASSED (all gates green).")
+    print("CastNX CI check PASSED (all gates green).")
     return 0
 
 
