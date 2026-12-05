@@ -395,15 +395,40 @@ public enum GameInputClassifier {
            !appName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return appName
         }
-        let primary = items.first(where: { $0.role == .base }) ?? items.first
-        guard let rawName = primary?.url.deletingPathExtension().lastPathComponent else {
-            return baseTitleID
+
+        // Prefer base item name, then update/other items, then parent folder name.
+        let ordered = items.sorted { lhs, rhs in
+            let rank: (GameContentRole) -> Int = { role in
+                switch role {
+                case .base, .seedOrContainer: return 0
+                case .update: return 1
+                case .dlc: return 2
+                }
+            }
+            return rank(lhs.role) < rank(rhs.role)
         }
-        let cleaned = rawName
+        for item in ordered {
+            let rawName = item.url.deletingPathExtension().lastPathComponent
+            let cleaned = cleanGameName(rawName)
+            if !cleaned.isEmpty {
+                return cleaned
+            }
+        }
+        if let parent = ordered.first?.url.deletingLastPathComponent().lastPathComponent {
+            let cleanedParent = cleanGameName(parent)
+            if !cleanedParent.isEmpty && cleanedParent.lowercased() != "downloads" {
+                return cleanedParent
+            }
+        }
+        return baseTitleID
+    }
+
+    private static func cleanGameName(_ raw: String) -> String {
+        raw
             .replacingOccurrences(of: #"\[[^\]]*\]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\([^)]*\)"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? baseTitleID : cleaned
     }
 
     private static func fileSize(at url: URL, fileManager: FileManager) -> UInt64 {

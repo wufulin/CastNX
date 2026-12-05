@@ -31,6 +31,7 @@ public struct CastNXRootView: View {
                 activeScreenView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .ignoresSafeArea(.container, edges: .top)
 
             if exportSession.showSigningKeyModal {
                 SigningKeyModalView(session: exportSession, engineStatus: engineStatus)
