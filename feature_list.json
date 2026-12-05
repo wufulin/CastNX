@@ -16,8 +16,8 @@
         {
           "id": "D2",
           "title": "全仓替换品牌并改名 GitHub 仓库",
-          "status": "in_progress",
-          "verify": "python3 tools/ci_check.py 通过；旧地址跳转到新仓库"
+          "status": "done",
+          "verify": "python3 tools/ci_check.py 通过；wufulin/CastNX 改名生效"
         }
       ]
     },
@@ -35,13 +35,13 @@
           "id": "S2",
           "title": "droidplay-core --game-apk 出一款 2D 游戏的 APK",
           "status": "todo",
-          "verify": "APK 产出"
+          "verify": "APK（及需要时的 .romfs）成功产出"
         },
         {
           "id": "S3",
-          "title": "ColorOS 上 adb 安装",
+          "title": "ColorOS 上 adb 安装与 .romfs 寻址验证",
           "status": "todo",
-          "verify": "安装成功，记录手机端确认步骤"
+          "verify": "安装成功，记录手机端确认步骤与外置数据加载流程"
         },
         {
           "id": "S4",
@@ -63,7 +63,7 @@
         },
         {
           "id": "S7",
-          "title": "Mac 与手机存档往返",
+          "title": "Mac 与手机独立 APK 存档往返",
           "status": "todo",
           "verify": "两边都能读档"
         },
@@ -77,31 +77,31 @@
     },
     {
       "id": "P0",
-      "title": "工程基线",
+      "title": "引擎与前端基线",
       "features": [
         {
           "id": "P0.1",
-          "title": "engine.py 指向 droidplay-core + 补丁队列",
+          "title": "engine.py 指向 droidplay-core + build-seeds 补丁",
           "status": "todo",
           "verify": "engine.py sync / check 通过"
         },
         {
           "id": "P0.2",
-          "title": "品牌补丁：包名、数据目录、DM_SAVE",
+          "title": "品牌与包名隔离补丁：io.github.wufulin.castnx.*、私有密钥、DM_SAVE",
           "status": "todo",
-          "verify": "本机 NX2Apple / DroidPlay 数据不受影响"
+          "verify": "本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 同机共存且 16KB 对齐"
         },
         {
           "id": "P0.3",
-          "title": "BrandConfig 单点配置",
+          "title": "独立 APK 闭环补丁：--game-apk 自动装机与 .romfs 免手选寻址、暂停菜单存档导出/导入",
           "status": "todo",
-          "verify": "代码中无散落品牌字符串"
+          "verify": "超 2GB 游戏推入后免手选 .romfs；手机存档可导出至 Android/media/<pkg>/export/ 并拉回 Mac"
         },
         {
           "id": "P0.4",
-          "title": "以 NX2Apple frontend 为底座的四层 SwiftPM",
+          "title": "BrandConfig 单点配置与 NX2Apple frontend 四层 SwiftPM 底座迁移",
           "status": "todo",
-          "verify": "swift test 通过，无超过 800 行的文件"
+          "verify": "swift test 通过，单文件均 < 800 行"
         }
       ]
     },
@@ -111,69 +111,63 @@
       "features": [
         {
           "id": "P1.1",
-          "title": "设计 Token 与主题",
+          "title": "设计 Token 与主题（客户端内嵌 Manrope）",
           "status": "todo",
-          "verify": "design/tokens.json 生成 Swift 常量"
+          "verify": "design/tokens.json 生成 Swift 常量；保留 S2Arm Apache-2.0 头"
         },
         {
           "id": "P1.2",
-          "title": "Home",
+          "title": "Home：封面画廊、搜索、拖入归组、非阻断空状态引导（Switch 2 免密钥）",
           "status": "todo",
-          "verify": "拖入混合目录合并为单张游戏卡；空状态可导入 prod.keys"
+          "verify": "拖入混合目录合并为单张游戏卡；NS2 .nup 无 prod.keys 也可直接入库"
         },
         {
           "id": "P1.3",
-          "title": "出包页 + 按平台引擎抽屉 + 预检",
+          "title": "出包页 + 按平台引擎抽屉 + 工具链自动就绪",
           "status": "todo",
-          "verify": "特调只对匹配的游戏显示；多平台默认通用引擎"
+          "verify": "特调只对匹配游戏显示；存档互通标签与 EngineUpstream 一致；多平台默认通用引擎"
         },
         {
           "id": "P1.4",
-          "title": "adb 设备层全部状态",
+          "title": "adb 设备层、手机剩余空间预检与桌面端备份手机存档",
           "status": "todo",
-          "verify": "Find X10 上每种状态可识别，含 ColorOS 安装确认"
+          "verify": "Find X10 上各连接态与 df /data 空间不足预检均可识别"
         },
         {
           "id": "P1.5",
-          "title": "签名密钥生成与强制备份",
+          "title": "签名密钥生成/导入与强制备份确认",
           "status": "todo",
-          "verify": "未备份无法继续"
+          "verify": "新建或导入密钥均须确认备份后方可继续出包"
         },
         {
           "id": "P1.6",
-          "title": "进度页：里程碑、失败状态、完成卡片",
+          "title": "进度页：里程碑（含步骤 ⑤ ColorOS 确认等待与同哈希跳过）、失败恢复与完成卡片",
           "status": "todo",
-          "verify": "列出的失败情形都有修复动作"
+          "verify": "列出的失败情形都有对应修复动作"
         }
       ]
     },
     {
       "id": "P2",
-      "title": "Android 体验补强",
+      "title": "打包精简与体验扩展",
       "features": [
         {
           "id": "P2.1",
-          "title": "游戏 APK 存档导出与导入",
+          "title": "免 JDK / 免 build-tools 精简打包（DEX 模板 + mkapk/apksign）",
           "status": "todo",
-          "verify": "导出后桌面可拉取，导入后可读档"
+          "verify": "未安装 JDK 的 Mac 上成功打包并安装独立 APK"
         },
         {
           "id": "P2.2",
-          "title": "免 JDK 打包（DEX 模板 + mkapk/apksign）",
+          "title": "跨端存档互推中心界面与空间清理（FreeSpaceView，存档行加锁）",
           "status": "todo",
-          "verify": "无 JDK 的 Mac 上出包并安装成功"
+          "verify": "Mac 与手机双向互推存档读档成功；清理页存档不可勾选"
         },
         {
           "id": "P2.3",
-          "title": "安装前空间检查与相同数据跳过推送",
+          "title": "Mali 路径问题上游 PR",
           "status": "todo",
-          "verify": "空间不足时具名提示"
-        },
-        {
-          "id": "P2.4",
-          "title": "Mali 问题上游 PR",
-          "status": "todo",
-          "verify": "PR 已提交"
+          "verify": "最小复现与修复 PR 已提交 droidplay-core"
         }
       ]
     },

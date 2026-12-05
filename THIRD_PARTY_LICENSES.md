@@ -2,22 +2,26 @@
 
 The project is licensed under the [MIT License](LICENSE). The table below lists every upstream it integrates, ports from, or references, with the license and how it may be used. Copyright holders are taken from each project's LICENSE file (checked 2026-12-05); see [NOTICE](NOTICE).
 
-## 1. May be included (permissive)
+## 1. May be included or fetched on demand (permissive)
 
 | Component | Repository | License | Use |
 |---|---|---|---|
 | droidplay-core | [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) | MIT | ARM64 engine base (pinned commit + patch queue) |
 | nxnative | [seedds/nxnative](https://github.com/seedds/nxnative) | MIT | Upstream of droidplay-core |
 | NX2Apple | [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) | MIT | Launcher base, `engine.py` patch queue, Apple patches |
+| MacNativeGames | [ly05010419/MacNativeGames](https://github.com/ly05010419/MacNativeGames) | MIT | Optional on-demand Mac tuned engine (12 titles) |
+| kid-with-sword-remake | [cheemu21/kid-with-sword-remake](https://github.com/cheemu21/kid-with-sword-remake) | MIT | Optional on-demand OoT (Switch 2) tuned engine |
+| no-lag-kart | [kingbumi31/no-lag-kart](https://github.com/kingbumi31/no-lag-kart) | MIT | Optional on-demand Mario Kart World tuned engine |
 | S2Arm | [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) | **Apache-2.0** | Launcher views ported with headers kept and changes marked |
 | Swap2-Native / BananaNative | [mamcjr/Swap2-Native](https://github.com/mamcjr/Swap2-Native), [Raphix91/BananaNative](https://github.com/Raphix91/BananaNative) | MIT | Switch 2 on Android reference |
-| nx2android (`nxnative/` subtree only) | [shirai91/nx2android](https://github.com/shirai91/nx2android) | MIT (subtree) | `mkapk.py`, `apksign.py` for JDK-free packaging. **The rest of the repo has no license and is not used** |
-| libadrenotools, liblinkernsbypass | [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools) | BSD-2-Clause | Custom Vulkan driver loading on Adreno (via droidplay-core) |
+| nx2android (`nxnative/` subtree only) | [shirai91/nx2android](https://github.com/shirai91/nx2android) | MIT (subtree) | `mkapk.py`, `apksign.py` for JDK-free packaging (P2). **The rest of the repo has no license and is not used** |
+| libadrenotools | [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools) | BSD-2-Clause | Custom Vulkan driver loading on Adreno (via droidplay-core) |
+| liblinkernsbypass | [bylaws/liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass) | BSD-2-Clause | Android Bionic linker namespace bypass (via libadrenotools) |
 | kirikae | [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae) | MIT OR Apache-2.0 | Windows x64 generic engine candidate |
 | totk-pc-recomp | [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) | MIT | Windows per-game engine |
 | mkw-recomp | [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) | MIT | Windows per-game engine (downloads NVIDIA `nvdisasm`/`ptxas` under NVIDIA's license on the user's machine) |
-| dynarmic | — | 0BSD | Planned droidplay-core x64 host |
-| Manrope | — | SIL OFL 1.1 | UI typeface |
+| dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Planned droidplay-core x64 host |
+| Manrope | [sharanda/manrope](https://github.com/sharanda/manrope) | SIL OFL 1.1 | UI typeface (bundled in desktop client) |
 
 ## 2. Must NOT be copied into this repository
 

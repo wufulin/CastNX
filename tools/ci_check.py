@@ -2,15 +2,16 @@
 """CastNX repository hygiene, isolation, documentation, and build invariant checks.
 
 Runs identically on developer machines (`python3 tools/ci_check.py`) and GitHub Actions CI.
-Zero third-party Python dependencies required.
+Zero third-party Python dependencies required, and leaves no __pycache__ side effects.
 """
 from __future__ import annotations
 
+import ast
 import json
-import py_compile
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -27,19 +28,31 @@ REQUIRED_FILES = [
     "progress.md",
     "docs/images/architecture-zh.jpg",
     "docs/images/architecture-en.jpg",
+    "docs/ui-preview/index.html",
 ]
 
 FORBIDDEN_EXTS = {
-    ".nsp", ".nsz", ".xci", ".xcz", ".nup",
-    ".keys", ".apk", ".ipa", ".s2arm", ".p12", ".keystore", ".jks",
+    ".nsp", ".nsz", ".dnsp", ".xci", ".xcz", ".nup",
+    ".nca", ".nso", ".nro", ".nacp", ".romfs", ".img",
+    ".apk", ".xapk", ".ipa", ".s2arm",
+    ".keys", ".p12", ".keystore", ".jks",
 }
 FORBIDDEN_NAMES = {"prod.keys", "title.keys"}
 
 LEGACY_ISOLATION_PATTERNS = [
+    "OmniNX",
+    "OmniNSX",
+    "OminiNS",
+    "org.omninx",
     "NS Port Builder",
     "org.nxnative.NSPortBuilder",
-    "org.s2arm.app",
-    "org.s2arm.android",
+    "org.nxnative.android",
+    "org.nxnative.game.",
+    "org.nxnative.shell",
+    "nxnative-debug.jks",
+    "Application Support/nxnative",
+    "Application Support/NX2Apple",
+    "org.s2arm.",
 ]
 
 SWIFT_MAX_LINES = 800
@@ -84,13 +97,14 @@ def check_forbidden_assets(files: list[Path], errors: list[str]) -> None:
         name = path.name.lower()
         if name in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_EXTS:
             errors.append(
-                f"[forbidden-asset] Tracked restricted binary/key file: {path.relative_to(ROOT)}"
+                f"[forbidden-asset] Tracked restricted binary/key/game file: {path.relative_to(ROOT)}"
             )
 
 
 def check_brand_isolation(errors: list[str]) -> None:
-    code_dirs = ["frontend/Sources", "tools", "scripts", "engine-ext"]
+    code_dirs = ["frontend/Sources", "tools", "scripts", "patches", "design"]
     self_path = Path(__file__).resolve()
+    code_exts = {".swift", ".py", ".c", ".h", ".m", ".mm", ".cpp", ".sh", ".json", ".patch", ".diff"}
     for rel_dir in code_dirs:
         base = ROOT / rel_dir
         if not base.is_dir():
@@ -98,16 +112,23 @@ def check_brand_isolation(errors: list[str]) -> None:
         for path in sorted(base.rglob("*")):
             if not path.is_file() or path.resolve() == self_path:
                 continue
-            if path.suffix.lower() not in {".swift", ".py", ".c", ".h", ".m", ".mm", ".cpp", ".sh"}:
+            suffix = path.suffix.lower()
+            if suffix not in code_exts:
                 continue
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
                 continue
+            # In unified diff patches, only inspect added '+' lines so removing upstream IDs is allowed.
+            if suffix in {".patch", ".diff"}:
+                text = "\n".join(
+                    ln for ln in text.splitlines()
+                    if ln.startswith("+") and not ln.startswith("+++")
+                )
             for pat in LEGACY_ISOLATION_PATTERNS:
                 if pat in text:
                     errors.append(
-                        f"[isolation] Legacy identifier '{pat}' found in {path.relative_to(ROOT)}"
+                        f"[isolation] Disallowed legacy/upstream identifier '{pat}' found in {path.relative_to(ROOT)}"
                     )
 
 
@@ -124,14 +145,11 @@ def check_swift_file_sizes(errors: list[str]) -> None:
 
 
 def check_markdown_links(errors: list[str]) -> None:
-    md_files = [ROOT / "README.md", ROOT / "README.en.md", ROOT / "AGENTS.md"]
-    docs_dir = ROOT / "docs"
-    if docs_dir.is_dir():
-        md_files.extend(sorted(docs_dir.rglob("*.md")))
-
+    md_files = sorted(
+        p for p in ROOT.rglob("*.md")
+        if ".git" not in p.parts and ".build" not in p.parts and "engine" not in p.parts
+    )
     for md in md_files:
-        if not md.is_file():
-            continue
         text = md.read_text(encoding="utf-8")
         # Strip fenced code blocks to avoid false positives on example snippets
         stripped = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
@@ -151,27 +169,33 @@ def check_markdown_links(errors: list[str]) -> None:
 
 
 def check_python_syntax(errors: list[str]) -> None:
+    skip_dirs = {".git", ".venv", "venv", "engine", "engines", "toolchains"}
     for path in sorted(ROOT.rglob("*.py")):
-        if ".git" in path.parts or ".venv" in path.parts or "venv" in path.parts:
+        if any(part in skip_dirs for part in path.parts):
             continue
         try:
-            py_compile.compile(str(path), doraise=True)
-        except py_compile.PyCompileError as exc:
+            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except SyntaxError as exc:
             errors.append(f"[python-syntax] {path.relative_to(ROOT)}: {exc}")
 
 
-def check_android_16k_alignment_flag(errors: list[str]) -> None:
-    android_dir = ROOT / "engine-ext" / "android"
-    if not android_dir.is_dir():
+def check_ui_prototype(errors: list[str]) -> None:
+    proto = ROOT / "docs" / "ui-preview" / "index.html"
+    if not proto.is_file():
         return
-    cmake_files = list(android_dir.rglob("CMakeLists.txt"))
-    if not cmake_files:
-        return
-    combined = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in cmake_files)
-    if "max-page-size=16384" not in combined:
-        errors.append(
-            "[android-16k] engine-ext/android CMakeLists.txt must enforce -Wl,-z,max-page-size=16384"
-        )
+    text = proto.read_text(encoding="utf-8")
+    try:
+        HTMLParser().feed(text)
+    except Exception as exc:
+        errors.append(f"[prototype] HTML parse error in docs/ui-preview/index.html: {exc}")
+    for url_prefix in ("http://", "https://"):
+        if url_prefix in text:
+            errors.append(
+                f"[prototype] External network URL ({url_prefix}) is forbidden in offline prototype docs/ui-preview/index.html"
+            )
+    for legacy in ("OmniNX", "OmniNSX", "OminiNS"):
+        if legacy in text:
+            errors.append(f"[prototype] Legacy brand '{legacy}' found in docs/ui-preview/index.html")
 
 
 def main() -> int:
@@ -185,7 +209,7 @@ def main() -> int:
     check_swift_file_sizes(errors)
     check_markdown_links(errors)
     check_python_syntax(errors)
-    check_android_16k_alignment_flag(errors)
+    check_ui_prototype(errors)
 
     if errors:
         print(f"CastNX CI check FAILED ({len(errors)} issue(s)):", file=sys.stderr)

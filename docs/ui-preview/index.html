@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MVP 交互原型</title>
-<!-- 对应 docs/02-ui-ux-design-spec.md（MVP 版）。单文件、无外部依赖。品牌名只在脚本里的 BRAND 常量定义一次 -->
+<!-- 对应 docs/02-ui-ux-design-spec.md（MVP 版）。单文件、零外部网络依赖。品牌名只在脚本里的 BRAND 常量定义一次 -->
 <style>
 :root{
   --canvas:#0B0D12; --surface:rgba(255,255,255,.055); --surface-h:rgba(255,255,255,.085); --surface-s:rgba(255,255,255,.11);
@@ -42,8 +42,8 @@ button:disabled{cursor:not-allowed}
 .brand{font-size:16px;font-weight:800;letter-spacing:-.02em;cursor:pointer;display:flex;align-items:baseline;gap:7px}
 .brand small{font-size:11px;color:var(--t3);font-weight:600}
 .sp{flex:1}
-.search{height:32px;width:220px;border-radius:999px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 11px;font-size:12.5px;color:var(--t3);transition:width .24s,border-color .2s}
-.search:focus-within{width:280px;border-color:var(--focus)}
+.search{height:32px;width:230px;border-radius:999px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 11px;font-size:12.5px;color:var(--t3);transition:width .24s,border-color .2s}
+.search:focus-within{width:290px;border-color:var(--focus)}
 .search input{background:none;border:0;outline:0;color:var(--t1);font:inherit;width:100%}
 .search input::placeholder{color:var(--t3)}
 .pill{height:32px;padding:0 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
@@ -52,13 +52,14 @@ button:disabled{cursor:not-allowed}
 .pill-wrap{position:relative}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex-shrink:0;display:inline-block}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
-.pop{position:absolute;top:40px;right:0;width:420px;z-index:30;background:rgba(22,25,33,.98);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none;font-size:12.5px}
+.pop{position:absolute;top:40px;right:0;width:430px;z-index:30;background:rgba(22,25,33,.98);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none;font-size:12.5px}
 .pop.open{display:block}
 .pop h4{font-size:13px;font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between}
 .pop h4 span{color:var(--t3);font-weight:600}
 .pop .dmsg{display:flex;align-items:center;gap:8px;line-height:1.6}
 .pop .dmsg>span:not(.dot):not(.wait){flex:1;min-width:0}
-.pop .fine{color:var(--t3);margin-top:10px;font-size:11.5px}
+.pop .pacts{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.pop .fine{color:var(--t3);margin-top:8px;font-size:11.5px}
 .view{position:relative;z-index:5;flex:1;display:none;flex-direction:column;min-height:0}
 .view.on{display:flex}
 .col{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -71,7 +72,7 @@ button:disabled{cursor:not-allowed}
 .btn:disabled{opacity:.38}
 .btn.sm{height:30px;padding:0 12px;font-size:12.5px;border-radius:9px;font-weight:700}
 .btn.md{height:38px;padding:0 16px;font-size:13px;border-radius:10px}
-.link{background:none;border:0;color:var(--mac);font-size:12.5px;font-weight:700}
+.link{background:none;border:0;color:var(--mac);font-size:12.5px;font-weight:700;white-space:nowrap}
 .chip{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--t2);white-space:nowrap}
 .chip.ok{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
 .chip.tuned{color:#fde68a;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.12)}
@@ -91,12 +92,13 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
 .tab.on{background:var(--surface-s);border-color:rgba(255,255,255,.16);color:#fff}
 .tab b{color:var(--t3);font-weight:700;margin-left:3px}
 .hint{margin-left:auto;font-size:11.5px;color:var(--t3);display:flex;gap:6px;align-items:center}
-.shelf{display:flex;gap:20px;padding:30px 40px 20px;align-items:center;min-height:236px}
-.tile{width:150px;height:150px;flex-shrink:0;border-radius:18px;position:relative;overflow:hidden;border:2px solid rgba(255,255,255,.1);cursor:pointer;transition:transform .24s cubic-bezier(.2,.9,.2,1),border-color .2s,box-shadow .24s;display:flex;align-items:flex-end;padding:12px;text-align:left}
-.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.8))}
+.shelf{display:flex;gap:18px;padding:30px 40px 20px;align-items:center;min-height:236px;overflow-x:auto}
+.shelf::-webkit-scrollbar{height:0}
+.tile{width:162px;height:154px;flex-shrink:0;border-radius:18px;position:relative;overflow:hidden;border:2px solid rgba(255,255,255,.1);cursor:pointer;transition:transform .24s cubic-bezier(.2,.9,.2,1),border-color .2s,box-shadow .24s;display:flex;align-items:flex-end;padding:12px;text-align:left}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.82))}
 .tile:hover{border-color:rgba(255,255,255,.28)}
-.tile.sel{transform:scale(1.14);border-color:var(--primary);box-shadow:0 18px 42px rgba(0,0,0,.65),0 0 0 3px rgba(243,239,230,.2);margin:0 10px}
-.tile .tt{position:relative;z-index:2;font-size:13px;font-weight:700;line-height:1.3;text-shadow:0 2px 6px #000}
+.tile.sel{transform:scale(1.12);border-color:var(--primary);box-shadow:0 18px 42px rgba(0,0,0,.65),0 0 0 3px rgba(243,239,230,.2);margin:0 10px}
+.tile .tt{position:relative;z-index:2;font-size:12.5px;font-weight:700;line-height:1.32;text-shadow:0 2px 6px #000}
 .tile .ns2{position:absolute;z-index:2;top:9px;left:9px;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:rgba(230,0,18,.85)}
 .badges{position:absolute;z-index:2;top:9px;right:9px;display:flex;gap:4px}
 .pb{font-size:9.5px;font-weight:800;padding:2px 5px;border-radius:5px;border:1px solid}
@@ -112,14 +114,13 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
 .side .row b{color:var(--t1);font-weight:700;text-align:right}
 .side .row b.ok{color:var(--ok)}
 .empty-wrap{flex:1;display:flex;align-items:center;justify-content:center}
-.empty{width:780px;padding:30px 34px;border-radius:20px;background:var(--surface);border:1px solid var(--border);backdrop-filter:blur(20px)}
+.empty{width:800px;padding:30px 34px;border-radius:20px;background:var(--surface);border:1px solid var(--border);backdrop-filter:blur(20px)}
 .empty h2{font-size:24px;font-weight:800;margin-bottom:6px}
 .empty .sub{color:var(--t2);font-size:13.5px;margin-bottom:22px}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.step{border:1.5px dashed rgba(255,255,255,.2);border-radius:16px;padding:20px;min-height:180px;display:flex;flex-direction:column;gap:8px;cursor:pointer;background:none;text-align:left;transition:border-color .2s,background .2s}
+.step{border:1.5px dashed rgba(255,255,255,.2);border-radius:16px;padding:20px;min-height:186px;display:flex;flex-direction:column;gap:8px;cursor:pointer;background:none;text-align:left;transition:border-color .2s,background .2s}
 .step:hover{border-color:var(--focus);background:rgba(255,255,255,.03)}
 .step.done{border-style:solid;border-color:rgba(52,211,153,.5)}
-.step.locked{opacity:.5}
 .step .n{width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--primary-ink);font-weight:800;display:grid;place-items:center;font-size:13px}
 .step.done .n{background:var(--ok)}
 .step h3{font-size:16px;font-weight:800}
@@ -174,12 +175,13 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
 .radio.on i{border:4px solid var(--primary)}
 .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(251,191,36,.14);color:#fde68a}
 .tag.rec{background:rgba(52,211,153,.14);color:var(--ok)}
+.tag.share{background:rgba(124,196,250,.14);color:#bfe3fd}
 .note{color:var(--t3);font-size:12px}
 .warnline{margin:8px 0 2px;padding:8px 12px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);color:#fde68a;font-size:12.5px}
 .opt{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px}
 .opt input{accent-color:#F3EFE6;width:15px;height:15px}
 .opt.dis{color:var(--t3)}
-.pre{position:absolute;right:40px;bottom:78px;width:480px;z-index:15;background:rgba(22,25,33,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none}
+.pre{position:absolute;right:40px;bottom:78px;width:490px;z-index:15;background:rgba(22,25,33,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none}
 .pre.on{display:block}
 .pre h4{font-size:13px;font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
 .pitem{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0}
@@ -196,14 +198,16 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
 /* ===== 弹窗 ===== */
 .mask{position:absolute;inset:0;z-index:50;background:rgba(5,6,9,.66);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center}
 .mask.on{display:flex}
-.modal{width:540px;padding:26px 28px;border-radius:18px;background:#161922;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.modal{width:560px;padding:26px 28px;border-radius:18px;background:#161922;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.7)}
 .modal h3{font-size:19px;font-weight:800;margin-bottom:10px}
 .modal p{font-size:13.5px;color:var(--t2);line-height:1.7}
 .modal p b{color:#fecaca}
 .locs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--t1);cursor:pointer}
+.chk input{accent-color:#F3EFE6;width:15px;height:15px}
 .okline{margin-top:12px;font-size:12.5px;color:var(--ok)}
 .mfoot{display:flex;gap:10px;margin-top:22px;align-items:center}
-.lock{font-size:12px;color:var(--t3);margin-left:auto}
+.lock{font-size:12px;color:var(--t3);white-space:nowrap}
 
 /* ===== 进度页 ===== */
 .shead{display:flex;align-items:center;gap:14px;margin-bottom:16px}
@@ -266,7 +270,7 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
     <button class="rv-btn" data-a="rvView" data-v="session">进度页</button>
   </div>
   <label><input type="checkbox" id="rvEmpty">Home 空状态</label>
-  <div class="rv-g"><span>adb 状态</span><select id="rvAdb"></select></div>
+  <div class="rv-g"><span>adb 连接态</span><select id="rvAdb"></select></div>
   <label><input type="checkbox" id="rvPreFail">预检失败</label>
   <label><input type="checkbox" id="rvFirstKey">首次出 Android 包</label>
   <div class="rv-g"><span>进度</span>
@@ -303,17 +307,17 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
     <div class="empty-wrap" id="homeEmpty">
       <div class="empty">
         <h2>欢迎使用 <span data-brand></span></h2>
-        <p class="sub">两步开始：导入密钥，再拖入游戏</p>
+        <p class="sub">导入 Switch 1 密钥或直接拖入游戏即可开始（Switch 2 .nup / 导出目录无需密钥）</p>
         <div class="steps">
           <button class="step" id="stepKeys" data-a="importKeys">
-            <span class="n">1</span><h3>导入 prod.keys</h3>
-            <p>把 prod.keys 拖到这里，或点击选择文件。导入后当场校验</p>
+            <span class="n">1</span><h3>导入 prod.keys（Switch 1 必需）</h3>
+            <p>把 prod.keys 拖到这里，或点击选择文件。Switch 2 游戏可跳过此步</p>
             <span class="fmt" id="keysState"></span>
           </button>
           <button class="step" id="stepGame" data-a="firstGame">
             <span class="n">2</span><h3>拖入第一款游戏</h3>
-            <p>按 TitleID 自动合并本体、最新更新和 DLC</p>
-            <span class="fmt"><span>文件夹</span><span>NSP</span><span>XCI</span><span>NSZ</span><span>XCZ</span><span>Switch 2 NUP / 导出目录</span></span>
+            <p>按 TitleID 自动合并本体、最新更新和 DLC，先入库再按需出包</p>
+            <span class="fmt"><span>文件夹</span><span>NSP / XCI</span><span>NSZ / XCZ</span><span>Switch 2 NUP / 导出目录</span></span>
           </button>
         </div>
         <p class="legal">只支持你自己合法提取的游戏和密钥 · <span data-brand></span> 不提供任何游戏、密钥或固件</p>
@@ -372,22 +376,30 @@ const BRAND = 'CastNX'; // 品牌名只在这里定义
 
 const $ = id => document.getElementById(id);
 
+// 存档互通标志严格对齐 NX2Apple EngineUpstream.swift:
+// - Kid with Sword / No Lag Kart / MacNativeGames 5款统一构建(含王国之泪): sharesSave = true
+// - MacNativeGames 7款独立移植(如密特罗德 生存恐惧) / nxkit: sharesSave = false
 const GAMES = [
-  { name: '塞尔达传说：王国之泪', en: 'The Legend of Zelda: Tears of the Kingdom', py: 'saierdachuanshuowangguozhilei', tid: '0100F2C0115B6000', sw: 1,
+  { name: '塞尔达传说：王国之泪', en: 'The Legend of Zelda: Tears of the Kingdom', py: 'saierdachuanshuowangguozhilei seerdachuanshuowangguozhilei', tid: '0100F2C0115B6000', sw: 1,
     base: 'v1.0.0', upd: 'v1.2.1', dlc: 0, big: true, android: { t: '未验证', c: '' }, built: { mac: true, apk: false },
-    tuned: { name: 'MacNativeGames 特调', label: 'MacNativeGames 特调 · 王国之泪专版', compat: '存档仅部分互通' },
+    tuned: { name: 'MacNativeGames 特调', label: 'MacNativeGames 特调 · 王泪专版', compat: '统一构建 · 存档互通', sharesSave: true },
     art: 'linear-gradient(145deg,#134e4a 0%,#0f172a 65%,#1e3a5f 100%)',
     bg: 'radial-gradient(circle at 72% 28%,rgba(45,168,130,.5),rgba(22,62,108,.36) 48%,#0B0D12 85%)' },
-  { name: '塞尔达传说：时之笛', en: 'The Legend of Zelda: Ocarina of Time', py: 'saierdachuanshuoshizhidi', tid: '0400486024DEC000', sw: 2,
+  { name: '塞尔达传说：时之笛', en: 'The Legend of Zelda: Ocarina of Time', py: 'saierdachuanshuoshizhidi seerdachuanshuoshizhidi', tid: '0400486024DEC000', sw: 2,
     base: 'v1.0.0', upd: '', dlc: 0, big: false, android: { t: '已在 Find X10 进局', c: 'ok' }, built: { mac: true, apk: true },
-    tuned: { name: 'Kid with Sword 特调', label: 'Kid with Sword 特调 · 仅 Mac', compat: '存档可能不互通' },
+    tuned: { name: 'Kid with Sword 特调', label: 'Kid with Sword 特调', compat: '存档互通', sharesSave: true },
     art: 'linear-gradient(145deg,#1e4620 0%,#422006 70%,#0c1410 100%)',
     bg: 'radial-gradient(circle at 70% 25%,rgba(180,130,40,.46),rgba(28,88,48,.35) 50%,#0B0D12 85%)' },
-  { name: '马力欧卡丁车 世界', en: 'Mario Kart World', py: 'maliouakadingcheshijie', tid: '0400C3F00006E000', sw: 2,
+  { name: '马力欧卡丁车 世界', en: 'Mario Kart World', py: 'malioukadingcheshijie', tid: '0400C3F00006E000', sw: 2,
     base: 'v1.0.0', upd: 'v1.9.0', dlc: 0, big: true, android: { t: '未验证', c: '' }, built: { mac: false, apk: false },
-    tuned: { name: 'No Lag Kart 特调', label: 'No Lag Kart 特调 · 仅 Mac', compat: '存档可能不互通' },
+    tuned: { name: 'No Lag Kart 特调', label: 'No Lag Kart 特调 · 仅 Mac', compat: '存档互通', sharesSave: true },
     art: 'linear-gradient(145deg,#7f1d1d 0%,#1e3a8a 68%,#090d16 100%)',
     bg: 'radial-gradient(circle at 72% 26%,rgba(220,58,58,.46),rgba(37,99,235,.32) 50%,#0B0D12 85%)' },
+  { name: '密特罗德 生存恐惧', en: 'Metroid Dread', py: 'miteluodeshengcunkongju', tid: '010093801237C000', sw: 1,
+    base: 'v1.0.0', upd: 'v2.1.0', dlc: 0, big: true, android: { t: '可玩', c: 'ok' }, built: { mac: false, apk: false },
+    tuned: { name: 'MacNativeGames 独立版', label: 'MacNativeGames 独立移植 · 仅 Mac', compat: '独立存档 · 不互通', sharesSave: false },
+    art: 'linear-gradient(145deg,#312e81 0%,#0f172a 65%,#7c2d12 100%)',
+    bg: 'radial-gradient(circle at 72% 28%,rgba(99,102,241,.42),rgba(194,65,12,.30) 50%,#0B0D12 85%)' },
   { name: '空洞骑士：丝之歌', en: 'Hollow Knight: Silksong', py: 'kongdongqishisizhige', tid: '010013C00E930000', sw: 1,
     base: 'v1.0.0', upd: 'v1.0.2', dlc: 0, big: false, android: { t: '可玩', c: 'ok' }, built: { mac: false, apk: false },
     tuned: null,
@@ -400,7 +412,7 @@ const DEVICES = [
   { name: 'Pixel 9 Pro XL', short: 'Pixel 9 Pro XL', soc: 'Tensor G4', os: 'Android 16', free: '88 GB', gpu: 'Mali' },
 ];
 
-// 规范 §4.4：顶栏胶囊和出包页设备栏共用
+// 规范 §4.4：仅包含空闲/连接发现态（「等待手机确认安装」属于进度页里程碑 ⑤）
 const ADB = {
   noadb:    { label: '未安装 adb', pill: '需要连接工具', dot: 'warn', msg: '需要安装 Android 连接工具（约 X MB）', act: '安装' },
   none:     { label: '没有设备', pill: '没有设备', dot: '', msg: '用数据线连接手机，或使用无线调试', act: '如何开启 USB 调试' },
@@ -408,20 +420,19 @@ const ADB = {
   offline:  { label: '离线', pill: '连接不稳定', dot: 'err', msg: '连接不稳定，请重新插拔', act: '重试' },
   multi:    { label: '多台设备', pill: '2 台设备', dot: 'ok', ready: true },
   ready:    { label: '就绪', pill: '已连接', dot: 'ok', ready: true },
-  confirm:  { label: '等待手机确认安装', pill: '等待手机确认', dot: 'warn', msg: '请在手机上确认安装（ColorOS 可能要求输入账号密码）', wait: '自动等待中', ready: true },
   wireless: { label: '无线调试配对', pill: '无线调试', dot: '', msg: '使用无线调试连接手机', act: '配对…' },
 };
 
-// 规范 §4.5 失败状态
+// 规范 §4.5 失败状态（noprofile 在步骤 ① 解包前即拦截）
 const FAILS = {
   space:     { label: '手机空间不足', p: 'android', ms: 4, t: '手机剩余空间不足：还差 8.4 GB', d: '清理手机后重试，已完成的步骤不会重做', act: '空间够了，重试' },
   denied:    { label: '拒绝安装', p: 'android', ms: 4, t: '安装被拒绝：手机上点了「取消安装」', d: '重新安装时，请在手机上点「继续安装」', act: '重新安装' },
-  download:  { label: '工具下载失败', p: 'android', ms: 1, t: 'Android 组件下载失败：网络连接中断', d: '已下载的部分会保留', act: '重试' },
-  noprofile: { label: '没有 Profile', p: 'mac', ms: 1, t: '这款游戏还没有 Profile', d: '可以尝试实验构建，不保证能进入游戏', act: '尝试实验构建' },
+  download:  { label: '工具下载失败', p: 'android', ms: 0, t: 'Android 构建组件下载失败：网络连接中断', d: '已下载的分片会保留', act: '重试' },
+  noprofile: { label: '没有 Profile', p: 'mac', ms: 0, t: '这款游戏还没有现成 Profile', d: '可以尝试自动分析生成实验构建，不保证能进入游戏', act: '尝试实验构建' },
   build:     { label: '构建失败', p: 'mac', ms: 3, t: '构建失败：链接与打包阶段出错', d: '保存完整报告后，可以附在问题反馈里', act: '保存完整报告' },
 };
 
-const MS = ['解包', '改写游戏代码', '翻译着色器', '链接与打包', '安装与推送数据'];
+const MS = ['检查 Profile 与解包', '改写游戏代码', '翻译着色器', '链接与封装签名包', '安装与推送数据'];
 const NUM = ['①', '②', '③', '④', '⑤'];
 const PLAT = {
   mac: { name: '这台 Mac', icon: '💻', color: 'var(--mac)' },
@@ -429,10 +440,10 @@ const PLAT = {
 };
 
 const S = {
-  view: 'home', gi: 0, group: 'all', q: '', empty: false, keysOk: false,
+  view: 'home', gi: 0, group: 'all', q: '', empty: false, keysOk: true,
   adb: 'ready', dev: 0, pairOpen: false, exportOnly: false,
   plat: { mac: true, android: true }, macEng: null, drawer: false, forcePre: false, keyDone: false,
-  pre: null, keyStep: 'choose', keyLoc: '',
+  pre: null, keyStep: 'choose', keyLoc: '', keyImpFile: false, keyImpAck: false,
   sess: { state: 'run', fail: 'space', plats: [], prog: {}, t: 0, speed: 0, timer: null, logs: [], logOpen: false, lastMs: {} },
 };
 
@@ -471,8 +482,11 @@ function renderDevice() {
   const a = ADB[S.adb];
   const text = S.adb === 'ready' ? `${DEVICES[S.dev].short} · 已连接` : a.pill;
   $('devPill').innerHTML = `📱 <span class="dot ${a.dot}"></span>${text}`;
-  $('pop').innerHTML = `<h4>Android 设备<span>${a.label}</span></h4><div class="dmsg">${devMsg()}</div>
-    <p class="fine">与出包页的设备栏共用同一状态 · 支持 USB 和无线调试</p>`;
+  const backupRow = a.ready
+    ? `<div class="pacts"><span style="color:var(--t2)">支持拉取游戏暂停菜单导出的存档副本</span><button class="btn sm" data-a="backupSave">备份手机存档到 Mac</button></div>`
+    : '';
+  $('pop').innerHTML = `<h4>Android 设备<span>${a.label}</span></h4><div class="dmsg">${devMsg()}</div>${backupRow}
+    <p class="fine">与出包页设备栏共用同一状态 · 支持 USB 和无线调试</p>`;
 }
 
 function setAdb(k) {
@@ -488,7 +502,7 @@ function visibleGames() {
     if (S.group === 'mac' && !g.built.mac) return false;
     if (S.group === 'apk' && !g.built.apk) return false;
     if (!q) return true;
-    return [g.name, g.en.toLowerCase(), g.py, g.tid.toLowerCase()].some(s => s.includes(q));
+    return [g.name.toLowerCase(), g.en.toLowerCase(), g.py, g.tid.toLowerCase()].some(s => s.includes(q));
   });
 }
 
@@ -504,8 +518,9 @@ function renderHome() {
   $('homeLib').style.display = S.empty ? 'none' : '';
   $('homeEmpty').style.display = S.empty ? '' : 'none';
   $('stepKeys').classList.toggle('done', S.keysOk);
-  $('stepGame').classList.toggle('locked', !S.keysOk);
-  $('keysState').innerHTML = S.keysOk ? '<span class="ok">✓ 已校验，可以解开本体与更新</span>' : '<span>未导入</span>';
+  $('keysState').innerHTML = S.keysOk
+    ? '<span class="ok">✓ 已校验，可解开 Switch 1 本体与更新</span>'
+    : '<span>未导入（Switch 2 游戏无需导入）</span>';
   if (S.empty) { setBackdrop('radial-gradient(circle at 70% 20%,rgba(80,90,120,.35),#0B0D12 70%)'); return; }
 
   const counts = { all: GAMES.length, mac: GAMES.filter(g => g.built.mac).length, apk: GAMES.filter(g => g.built.apk).length };
@@ -545,7 +560,11 @@ function renderHome() {
 
 /* ===== 出包页 ===== */
 const macDefault = g => (S.plat.mac && !S.plat.android && g.tuned) ? 'tuned' : 'generic';
-const macEngine = g => g.tuned ? (S.macEng || macDefault(g)) : 'generic';
+const macEngine = g => {
+  if (S.macEng === 'nxkit') return 'nxkit';
+  if (g.tuned && (S.macEng || macDefault(g)) === 'tuned') return 'tuned';
+  return 'generic';
+};
 const platCount = () => (S.plat.mac ? 1 : 0) + (S.plat.android ? 1 : 0);
 
 function radio(on, label, action, value, tags) {
@@ -557,7 +576,7 @@ function renderExport() {
   $('exHead').innerHTML = `
     <div class="ecover" style="background:${g.art}"></div>
     <div><h2>${g.name}<span class="tid">${g.tid}</span></h2>
-      <p>本体 ${g.base}${g.upd ? ` + 更新 ${g.upd}` : ''} + ${g.dlc} 项 DLC · Switch ${g.sw}</p></div>
+      <p>本体 ${g.base}${g.upd ? ` + 更新 ${g.upd}` : ''} + ${g.dlc} 项 DLC · Switch ${g.sw}${g.sw === 2 ? '（免 prod.keys）' : ''}</p></div>
     <button class="btn sm" data-a="goHome">← 返回</button>`;
 
   $('exPlats').innerHTML = `
@@ -586,21 +605,25 @@ function renderExport() {
 
   // 引擎与高级调优抽屉
   const eng = macEngine(g), def = macDefault(g);
+  const macLabel = eng === 'tuned' ? g.tuned.name : eng === 'nxkit' ? 'nxkit 引擎' : '通用引擎';
   const sum = [];
-  if (S.plat.mac) sum.push(`Mac ${eng === 'tuned' ? g.tuned.name : '通用引擎'}`);
+  if (S.plat.mac) sum.push(`Mac ${macLabel}`);
   if (S.plat.android) sum.push('Android 通用引擎');
   let body = '<div class="dsub">引擎（按平台分别显示）</div>';
   if (S.plat.mac) {
     const rec = '<span class="tag rec">推荐</span>';
+    const tunedTag = g.tuned ? `<span class="tag ${g.tuned.sharesSave ? 'share' : ''}">${g.tuned.compat}</span>${def === 'tuned' ? rec : ''}` : '';
     body += `<div class="erow"><span class="pl" style="color:var(--mac)">Mac</span>
-      ${radio(eng === 'generic', '通用引擎', 'macEng', 'generic', g.tuned && def === 'generic' ? rec : '')}
-      ${g.tuned ? radio(eng === 'tuned', g.tuned.label, 'macEng', 'tuned', `<span class="tag">${g.tuned.compat}</span>${def === 'tuned' ? rec : ''}`) : '<span class="note">这款游戏没有匹配的特调引擎</span>'}</div>`;
+      ${radio(eng === 'generic', '通用引擎', 'macEng', 'generic', `<span class="tag share">存档互通</span>${g.tuned && def === 'generic' ? rec : ''}`)}
+      ${g.tuned ? radio(eng === 'tuned', g.tuned.label, 'macEng', 'tuned', tunedTag) : ''}
+      ${radio(eng === 'nxkit', 'nxkit 引擎 · 仅 Mac', 'macEng', 'nxkit', '<span class="tag">独立存档 · 不互通</span>')}</div>`;
   }
   if (S.plat.android) {
-    body += `<div class="erow"><span class="pl" style="color:var(--android)">Android</span>${radio(true, '通用引擎（droidplay-core）', 'noop', '', '')}</div>`;
+    body += `<div class="erow"><span class="pl" style="color:var(--android)">Android</span>${radio(true, '通用引擎（droidplay-core）', 'noop', '', '<span class="tag share">存档互通</span>')}</div>`;
   }
-  if (S.plat.mac && eng === 'tuned') {
-    body += `<div class="warnline">⚠ 选择特调引擎后，Mac 与 Android 的存档可能不互通 · ${g.tuned.label}：${g.tuned.compat}</div>`;
+  const sharesWithAndroid = eng === 'generic' || (eng === 'tuned' && g.tuned && g.tuned.sharesSave);
+  if (S.plat.mac && !sharesWithAndroid && (S.plat.android || g.built.apk)) {
+    body += `<div class="warnline">⚠ 当前所选 Mac 引擎（${macLabel}）使用独立存档结构，无法与 Android 版直接互通存档</div>`;
   }
   if (S.plat.android) {
     const known = ADB[S.adb].ready;
@@ -621,18 +644,19 @@ function renderExport() {
   renderPre();
 }
 
-/* ===== 预检 ===== */
+/* ===== 预检（Switch 2 免密钥，Switch 1 检查 prod.keys） ===== */
 function preItems() {
+  const g = game();
   const phone = S.plat.android && !S.exportOnly;
   const items = [{ k: 'tools', label: '工具链' }];
   if (phone) items.push({ k: 'dev', label: '设备授权' });
   items.push({ k: 'space', label: phone ? '手机剩余空间' : '这台 Mac 剩余空间' });
-  items.push({ k: 'keys', label: 'prod.keys' });
+  items.push({ k: 'keys', label: g.sw === 2 ? 'Switch 2 解包检查' : 'prod.keys' });
   return items.map(it => {
     let fail = null, ok = '';
     if (it.k === 'tools') {
       if (S.plat.android && S.adb === 'noadb') fail = { msg: ADB.noadb.msg, act: '安装', fix: 'installAdb' };
-      ok = S.plat.android ? 'Mac 与 Android 组件已就绪' : 'Mac 组件已就绪';
+      ok = S.plat.android ? '.NET 10 与 Android 组件已就绪' : 'Mac 构建组件已就绪';
     } else if (it.k === 'dev') {
       const a = ADB[S.adb];
       if (!a.ready) fail = { msg: a.msg, act: a.act || '我已操作，重新检查', fix: 'devFix', alt: true };
@@ -641,7 +665,8 @@ function preItems() {
       if (S.forcePre) fail = { msg: `${phone ? '手机' : '这台 Mac '}剩余空间不足：还差 8.4 GB`, act: '空间够了，重试', fix: 'spaceFix' };
       ok = phone ? `剩余 ${DEVICES[S.dev].free}` : '空间足够';
     } else {
-      ok = '可以解开本体与更新';
+      if (g.sw === 1 && !S.keysOk) fail = { msg: 'Switch 1 游戏需要导入 prod.keys 才能解密', act: '导入 prod.keys', fix: 'keysFix' };
+      ok = g.sw === 2 ? '免密钥（.nup / 导出目录）' : '可以解开本体与更新';
     }
     return { ...it, fail, ok };
   });
@@ -670,7 +695,7 @@ function stepPre() {
         if (S.plat.android && !S.keyDone) { renderExport(); openKeyModal(); } else goSession(false);
       }, 450);
     } else { renderExport(); stepPre(); }
-  }, 300);
+  }, 280);
 }
 
 function renderPre() {
@@ -696,29 +721,37 @@ function renderPre() {
   el.innerHTML = `<h4>${title}</h4>${rows}${prob}`;
 }
 
-/* ===== 签名密钥弹窗（规范 §4.3） ===== */
-function openKeyModal() { S.keyStep = 'choose'; S.keyLoc = ''; renderModal(); $('mask').classList.add('on'); }
+/* ===== 签名密钥弹窗（规范 §4.3：新建与导入两条路径均要求确认备份，单行底栏不挤压） ===== */
+function openKeyModal() { S.keyStep = 'choose'; S.keyLoc = ''; S.keyImpFile = false; S.keyImpAck = false; renderModal(); $('mask').classList.add('on'); }
 function closeKeyModal() { $('mask').classList.remove('on'); }
 
 function renderModal() {
   const file = `${BRAND.toLowerCase()}-user.p12`;
-  let mid = '', foot;
-  if (S.keyStep === 'loc') {
-    mid = `<div class="locs">${['iCloud 云盘', '外置硬盘 · T7', '选择其他位置…'].map(l =>
-      `<button class="radio${S.keyLoc === l ? ' on' : ''}" data-a="keyLoc" data-v="${l}"><i></i>${l}</button>`).join('')}</div>` +
-      (S.keyLoc ? `<p class="okline">✓ 已生成 ${file}，并备份到「${S.keyLoc}」</p>` : '');
-  }
-  if (S.keyStep === 'import') mid = `<p class="okline">✓ 已导入现有密钥 ${file}</p>`;
-  const ready = (S.keyStep === 'loc' && S.keyLoc) || S.keyStep === 'import';
+  let mid = '', foot = '', hint = '';
   if (S.keyStep === 'choose') {
-    foot = '<button class="btn pri md" data-a="keyGen">生成并备份到…</button><button class="btn md" data-a="keyImport">我已有密钥，导入…</button>';
-  } else {
-    foot = `<button class="btn pri md" data-a="keyDone"${ready ? '' : ' disabled'}>继续出包</button>`;
+    foot = `<button class="btn pri md" data-a="keyGen">生成并备份到…</button>
+      <button class="btn md" data-a="keyImport">我已有密钥，导入…</button>
+      <span class="sp"></span><button class="link" data-a="keyBack">取消</button>`;
+  } else if (S.keyStep === 'loc') {
+    mid = `<div class="locs">${['iCloud 云盘', '外置硬盘 · T7', '选择其他目录…'].map(l =>
+      `<button class="radio${S.keyLoc === l ? ' on' : ''}" data-a="keyLoc" data-v="${l}"><i></i>${l}</button>`).join('')}</div>` +
+      (S.keyLoc ? `<p class="okline">✓ 已生成 ${file}，并写入备份副本到「${S.keyLoc}」</p>` : '');
+    hint = S.keyLoc ? '' : '<span class="lock">先选择备份位置</span>';
+    foot = `<button class="btn pri md" data-a="keyDone"${S.keyLoc ? '' : ' disabled'}>继续出包</button>
+      <button class="btn md" data-a="keyReset">上一步</button>
+      <span class="sp"></span>${hint}<button class="link" data-a="keyBack">取消</button>`;
+  } else if (S.keyStep === 'import') {
+    mid = `<div class="locs"><button class="radio${S.keyImpFile ? ' on' : ''}" data-a="keyPickFile"><i></i>${S.keyImpFile ? `已选择：${file}` : '点击选择已有的 .p12 / .jks 密钥文件…'}</button></div>` +
+      (S.keyImpFile ? `<label class="chk"><input type="checkbox" id="impAck"${S.keyImpAck ? ' checked' : ''}>我确认该密钥在安全位置留有备份</label>` : '');
+    const ok = S.keyImpFile && S.keyImpAck;
+    hint = ok ? '' : '<span class="lock">选好文件并确认备份</span>';
+    foot = `<button class="btn pri md" data-a="keyDone"${ok ? '' : ' disabled'}>继续出包</button>
+      <button class="btn md" data-a="keyReset">上一步</button>
+      <span class="sp"></span>${hint}<button class="link" data-a="keyBack">取消</button>`;
   }
-  $('modal').innerHTML = `<h3>为你的 Android 游戏生成专属签名</h3>
-    <p>之后每次更新游戏都靠它覆盖安装。丢失后只能卸载重装，<b>卸载会删除游戏存档</b></p>${mid}
-    <div class="mfoot">${foot}<button class="link" data-a="keyBack">返回出包页</button>
-    ${ready ? '' : '<span class="lock">选好备份位置后才能继续</span>'}</div>`;
+  $('modal').innerHTML = `<h3>为你的 Android 游戏准备专属签名</h3>
+    <p>之后每次更新游戏都靠同一个签名覆盖安装。丢失后只能卸载重装，<b>卸载会删除游戏存档</b></p>${mid}
+    <div class="mfoot">${foot}</div>`;
 }
 
 /* ===== 进度页 ===== */
@@ -726,8 +759,8 @@ const msOf = p => (p === 'android' ? MS : MS.slice(0, 4));
 const nOf = p => msOf(p).length;
 
 const LOGS = {
-  mac: ['nx_extract --romfs-image → build-seeds/<tid>/', 'patch_nso.py DM_TARGET=apple', 'dmsh_xlate → SPIR-V → MSL', 'link + codesign → exports/mac/<name>.app'],
-  android: ['nx_extract → RomFS.img', 'patch_nso.py DM_TARGET=android', 'spv_build.py · spv_android.py', 'mkapk：包名改写 · 16 KB 对齐 · 签名', 'adb install -r · 推送数据'],
+  mac: ['profile 校验通过 · nx_extract --romfs-image → build-seeds/<tid>/', 'patch_nso.py DM_TARGET=apple', 'dmsh_xlate → SPIR-V → MSL', 'link + codesign → exports/mac/<name>.app'],
+  android: ['profile 校验通过 · 准备 RomFS.img', 'patch_nso.py DM_TARGET=android', 'spv_build.py · spv_android.py', '封装独立 APK · 注入 CastNX 包名 · 16 KB 对齐 · 专属密钥签名', 'adb install -r（等待手机确认）· 按需推送 .romfs'],
 };
 
 function initSess() {
@@ -750,7 +783,7 @@ function tick() {
   if (!p) { setSess('done', true); return; }
   if (p === 'android' && s.reuse && s.prog.android < 1) {
     s.prog.android = 1; s.lastMs.android = 0;
-    log('[android] ① 解包：已复用 Mac 的解包结果');
+    log('[android] ① 检查 Profile 与解包：已复用 Mac 阶段的解包结果');
   }
   s.prog[p] = Math.min(nOf(p), s.prog[p] + 0.07);
   const mi = Math.floor(s.prog[p]);
@@ -759,7 +792,8 @@ function tick() {
     log(`[${p}] ${NUM[mi]} ${MS[mi]}：${LOGS[p][mi].replace('<tid>', game().tid).replace('<name>', game().name)}`);
   }
   s.t += 2;
-  s.speed = (p === 'android' && mi === 4 && !S.exportOnly) ? 30 + Math.random() * 12 : 0;
+  const sub = s.prog[p] - 4;
+  s.speed = (p === 'android' && mi === 4 && !S.exportOnly && sub >= 0.35 && game().big) ? 32 + Math.random() * 14 : 0;
   renderSession();
 }
 
@@ -784,7 +818,7 @@ function setSess(state, natural) {
     if (s.t < 40) s.t = 192;
     s.speed = 0;
     log('[done] 全部平台已完成');
-    if (natural) { // 只有真正跑完的模拟才更新游戏库里的出包状态
+    if (natural) {
       const g = game();
       if (s.plats.includes('mac')) g.built.mac = true;
       if (s.plats.includes('android')) g.built.apk = true;
@@ -849,7 +883,7 @@ function renderSession() {
 
   const andDone = s.state === 'done' && s.plats.includes('android');
   $('ssNotice').innerHTML = andDone ? `
-    <div class="nline">卸载游戏会删除存档 · 产物包含游戏内容，仅限自用，请勿分享</div>
+    <div class="nline">卸载游戏会删除内部存档（可在游戏暂停菜单 ≡ 导出存档备份）· 产物包含游戏内容，仅限自用，请勿分享</div>
     <div class="nline info">第一次在手机上打开会编译着色器，需要等待一会儿</div>` : '';
 
   $('ssLogBody').textContent = s.logs.slice(-40).join('\n');
@@ -862,23 +896,26 @@ function renderSession() {
 
 function platCard(p, g) {
   const s = S.sess, st = platState(p);
-  const aPri = s.plats.includes('mac') ? '' : 'pri '; // 每屏只有一个主按钮
+  const aPri = s.plats.includes('mac') ? '' : 'pri ';
   const stTxt = { run: '进行中', done: '已完成', fail: '失败', wait: '等待' }[st];
   const head = `<div class="pch"><span class="pmark" style="background:${PLAT[p].color}"></span>${PLAT[p].icon} ${p === 'mac' ? '这台 Mac' : 'Android 独立 APK'}<span class="st">${stTxt}</span></div>`;
   if (st === 'done' && s.state === 'done') {
     if (p === 'mac') {
-      return `<div class="pcard done">${head}<p class="dline">已生成 <b>${g.name}.app</b> · ${macEngine(g) === 'tuned' ? g.tuned.name : '通用引擎'}</p>
+      const eng = macEngine(g);
+      const eName = eng === 'tuned' ? g.tuned.name : eng === 'nxkit' ? 'nxkit 引擎' : '通用引擎';
+      return `<div class="pcard done">${head}<p class="dline">已生成 <b>${g.name}.app</b> · ${eName}</p>
         <div class="files">exports/mac/${g.name}.app</div>
         <div class="dacts"><button class="btn pri md" data-a="play">▶ 开始游戏</button><button class="btn md" data-a="finder">在访达中显示</button></div></div>`;
     }
     if (S.exportOnly) {
-      return `<div class="pcard done">${head}<p class="dline">已导出 APK 和数据文件</p>
-        <div class="files">exports/android/${g.tid}/${g.name}.apk<br>exports/android/${g.tid}/RomFS.img</div>
+      const romLine = g.big ? `<br>exports/android/${g.tid}/${g.name}.romfs` : '（小于 2 GB，资源已内嵌进 APK）';
+      return `<div class="pcard done">${head}<p class="dline">已导出独立 APK${g.big ? ' 与外置 .romfs 数据包' : ''}</p>
+        <div class="files">exports/android/${g.tid}/${g.name}.apk${romLine}</div>
         <div class="dacts"><button class="btn md" data-a="finder">在访达中显示</button><button class="btn ${aPri}md" data-a="installLater">连接手机后安装</button></div></div>`;
     }
-    return `<div class="pcard done">${head}<p class="dline">已安装到 <b>${DEVICES[S.dev].name}</b></p>
+    return `<div class="pcard done">${head}<p class="dline">已安装到 <b>${DEVICES[S.dev].name}</b>${g.big ? '（外置 .romfs 已推入 Android/media 自动挂载）' : ''}</p>
       <div class="files">io.github.wufulin.${BRAND.toLowerCase()}.game.t${g.tid.toLowerCase()}</div>
-      <div class="dacts"><button class="btn ${aPri}md" data-a="openPhone">在手机上打开</button></div></div>`;
+      <div class="dacts"><button class="btn ${aPri}md" data-a="openPhone">在手机上打开</button><button class="btn md" data-a="backupSave">备份手机存档</button></div></div>`;
   }
   const rows = msOf(p).map((m, i) => {
     const v = s.prog[p];
@@ -886,10 +923,16 @@ function platCard(p, g) {
     if (v >= i + 1) { cls = 'ok'; ic = '✓'; r = (p === 'android' && i === 0 && s.reuse) ? '已复用' : '完成'; }
     else if (Math.floor(v) === i && st === 'fail') { cls = 'bad'; ic = '✕'; r = '失败'; }
     else if (Math.floor(v) === i && st === 'run') {
-      cls = 'run'; r = `${Math.round((v - i) * 100)}%`;
-      if (i === 4) r = S.exportOnly ? '只导出文件，跳过安装' : `推送 ${s.speed.toFixed(1)} MiB/s · 相同哈希的数据已跳过`;
+      cls = 'run';
+      const sub = v - i;
+      r = `${Math.round(sub * 100)}%`;
+      if (i === 4) {
+        if (S.exportOnly) r = '只导出文件，跳过安装';
+        else if (sub < 0.35) r = '请在手机上确认安装（ColorOS 可能需验证密码）';
+        else r = g.big ? `推送 .romfs ${s.speed.toFixed(1)} MiB/s（同哈希自动跳过）` : '数据已内嵌，正在完成安装';
+      }
     }
-    const label = (p === 'android' && i === 0 && s.reuse) ? '解包（复用 Mac 的结果）' : m;
+    const label = (p === 'android' && i === 0 && s.reuse) ? '检查 Profile 与解包（复用 Mac 阶段结果）' : m;
     return `<div class="ms ${cls}"><span class="ic">${cls === 'run' ? '<span class="spin"></span>' : ic}</span>${label}<span class="r">${r}</span></div>`;
   }).join('');
   return `<div class="pcard ${st === 'fail' ? 'fail' : ''}">${head}${rows}</div>`;
@@ -935,13 +978,14 @@ const A = {
   pick: el => { S.gi = +el.dataset.v; renderHome(); },
   play: () => toast(`正在启动 ${game().name}（Mac）`),
   importKeys: () => {
-    if (S.keysOk) return;
+    if (S.keysOk) { toast('prod.keys 已就绪'); return; }
     toast('正在校验 prod.keys');
-    setTimeout(() => { S.keysOk = true; renderHome(); toast('prod.keys 校验通过'); }, 700);
+    setTimeout(() => { S.keysOk = true; renderHome(); toast('prod.keys 校验通过'); }, 500);
   },
   firstGame: () => {
-    if (!S.keysOk) { toast('请先完成第 1 步：导入 prod.keys'); return; }
-    S.empty = false; renderAll(); toast('已按 TitleID 归组：本体 + 更新');
+    S.empty = false;
+    renderAll();
+    toast(S.keysOk ? '已按 TitleID 归组入库' : '已入库（Switch 2 游戏可直接出包；Switch 1 出包前会提示补 prod.keys）');
   },
   adbAct: el => {
     const inPop = !!el.closest('.pop');
@@ -950,7 +994,8 @@ const A = {
     else if (S.adb === 'offline') { toast('正在重新连接'); setTimeout(() => setAdb('ready'), 600); }
     else if (S.adb === 'wireless') { S.pairOpen = true; renderAll(); if (inPop) $('pop').classList.add('open'); }
   },
-  installAdb: () => { toast('正在安装 Android 连接工具'); setTimeout(() => { setAdb('ready'); toast('已安装，检测到 OPPO Find X10'); }, 800); },
+  installAdb: () => { toast('正在安装 Android 连接工具'); setTimeout(() => { setAdb('ready'); toast('已安装，检测到 OPPO Find X10'); }, 700); },
+  backupSave: () => toast(`已从 ${DEVICES[S.dev].short} 拉取导出的存档快照到 ~/…/${BRAND}/saves/`),
   pairGo: () => { toast('配对成功'); setAdb('ready'); },
   pairCancel: () => { S.pairOpen = false; renderAll(); },
   togglePlat: el => { const k = el.dataset.v; S.plat[k] = !S.plat[k]; S.macEng = null; S.pre = null; renderExport(); },
@@ -965,6 +1010,7 @@ const A = {
     if (f === 'spaceFix') S.forcePre = false;
     if (f === 'installAdb') { S.adb = 'ready'; toast('已安装 Android 连接工具'); }
     if (f === 'devFix') { S.adb = 'ready'; S.pairOpen = false; }
+    if (f === 'keysFix') { S.keysOk = true; toast('已导入并校验 prod.keys'); }
     renderDevice(); syncReview();
     startPreflight();
   },
@@ -972,7 +1018,9 @@ const A = {
   preClose: () => { S.pre = null; renderExport(); },
   keyGen: () => { S.keyStep = 'loc'; renderModal(); },
   keyImport: () => { S.keyStep = 'import'; renderModal(); },
+  keyReset: () => { S.keyStep = 'choose'; S.keyLoc = ''; S.keyImpFile = false; S.keyImpAck = false; renderModal(); },
   keyLoc: el => { S.keyLoc = el.dataset.v; renderModal(); },
+  keyPickFile: () => { S.keyImpFile = true; renderModal(); },
   keyDone: () => { S.keyDone = true; closeKeyModal(); goSession(false); },
   keyBack: () => { closeKeyModal(); renderExport(); syncReview(); },
   toggleLog: () => { S.sess.logOpen = !S.sess.logOpen; renderSession(); },
@@ -984,7 +1032,7 @@ const A = {
   failFix: () => {
     const k = S.sess.fail;
     if (k === 'build') { toast('已保存完整报告'); return; }
-    toast({ space: '重新推送数据', denied: '请在手机上确认安装', download: '重新下载 Android 组件', noprofile: '开始实验构建' }[k]);
+    toast({ space: '重新推送数据', denied: '请在手机上确认安装', download: '重新下载构建组件', noprofile: '开始实验构建' }[k]);
     setSess('run');
   },
   failRetry: () => setSess('run'),
@@ -1007,18 +1055,18 @@ const A = {
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
-  if (!el) {
-    if (!e.target.closest('.pop')) $('pop').classList.remove('open');
-    return;
+  if (!e.target.closest('.pop') && (!el || el.dataset.a !== 'pop')) $('pop').classList.remove('open');
+  if (S.pre && !S.pre.running && !e.target.closest('.pre') && (!el || el.dataset.a !== 'startExport')) {
+    S.pre = null; renderPre();
   }
-  if (el.disabled) return;
-  if (el.dataset.a !== 'pop' && !el.closest('.pop')) $('pop').classList.remove('open');
+  if (!el || el.disabled) return;
   (A[el.dataset.a] || A.noop)(el);
 });
 
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.c === 'dev') { S.dev = +t.value; renderAll(); }
+  if (t.id === 'impAck') { S.keyImpAck = t.checked; renderModal(); }
   if (t.id === 'rvAdb') setAdb(t.value);
   if (t.id === 'rvFail') { S.sess.fail = t.value; if (S.view === 'session' && S.sess.state === 'fail') setSess('fail'); }
   if (t.id === 'rvEmpty') { S.empty = t.checked; S.keysOk = false; goView('home'); }
@@ -1030,7 +1078,12 @@ $('search').addEventListener('input', e => { S.q = e.target.value; if (S.view !=
 
 document.addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if (e.key === 'Escape') { if (S.view === 'export' && !$('mask').classList.contains('on')) goView('home'); return; }
+  if (e.key === 'Escape') {
+    if ($('mask').classList.contains('on')) { closeKeyModal(); return; }
+    if (S.pre) { S.pre = null; renderPre(); return; }
+    if (S.view === 'export') goView('home');
+    return;
+  }
   if (S.view !== 'home' || S.empty) return;
   const vis = visibleGames();
   const pos = vis.findIndex(v => v.i === S.gi);

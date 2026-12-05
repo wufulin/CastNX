@@ -5,7 +5,7 @@ This project is licensed under the MIT License (see LICENSE). It builds on,
 integrates, or ports code from the following projects. Copyright lines below
 are copied from each project's LICENSE file (checked 2026-12-05).
 
-ARM64 engine family (macOS / iOS / Android)
+ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
   - droidplay-core — https://github.com/enjoyerofslop/droidplay-core
     MIT License, Copyright (c) 2026 seedds
   - nxnative — https://github.com/seedds/nxnative
@@ -13,13 +13,21 @@ ARM64 engine family (macOS / iOS / Android)
   - NX2Apple — https://github.com/LNPANDY/NX2Apple
     MIT License, Copyright (c) 2026 seedds; Copyright (c) 2026 jhaizhou;
     Copyright (c) 2026 LNPANDY and NX2Apple contributors
+  - MacNativeGames (optional Mac per-game engine) — https://github.com/ly05010419/MacNativeGames
+    MIT License, Copyright (c) 2026 MacNativeGames contributors
+  - kid-with-sword-remake (optional OoT NS2 engine) — https://github.com/cheemu21/kid-with-sword-remake
+    MIT License, Copyright (c) 2026 seedds
+  - no-lag-kart (optional Mario Kart World engine) — https://github.com/kingbumi31/no-lag-kart
+    MIT License, Copyright (c) 2026 seedds
   - Swap2-Native — https://github.com/mamcjr/Swap2-Native
     MIT License, Copyright (c) 2026 Swap2-Native contributors;
     Copyright (c) 2026 moceure (Banana Native); Copyright (c) 2026 seedds
   - nx2android, nxnative/ subtree only (mkapk.py, apksign.py) — https://github.com/shirai91/nx2android
     MIT License (nxnative/LICENSE), Copyright (c) 2026 seedds.
     The rest of the nx2android repository has no license and is NOT used.
-  - libadrenotools & liblinkernsbypass — https://github.com/bylaws/libadrenotools
+  - libadrenotools — https://github.com/bylaws/libadrenotools
+    BSD-2-Clause, Copyright (c) 2021, Billy Laws
+  - liblinkernsbypass — https://github.com/bylaws/liblinkernsbypass
     BSD-2-Clause, Copyright (c) 2021, Billy Laws
 
 Launcher UI
@@ -38,7 +46,8 @@ x86-64 engine family (Windows 11 x64)
     MIT License, Copyright (c) 2026 Valiantsin Dzerakh
   - mkw-recomp — https://github.com/adriadam10/mkw-recomp
     MIT License, Copyright (c) 2026 Adrià
-  - dynarmic (planned, via droidplay-core x64 host) — 0BSD
+  - dynarmic (planned, via droidplay-core x64 host) — https://github.com/lioncash/dynarmic
+    0BSD License
 
 GPL / AGPL / unlicensed projects (e.g. nx2androidX/nx2arm, Hokkaido,
 dkb-pc-recomp, ssbu-recomp, smo-recomp, switch2-recomp, Switch2RECOMP,
