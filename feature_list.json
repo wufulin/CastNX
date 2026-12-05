@@ -28,37 +28,37 @@
         {
           "id": "S1",
           "title": "Find X10 设备画像",
-          "status": "todo",
+          "status": "done",
           "verify": "记录芯片、GPU、页大小、Vulkan 版本、可用内存"
         },
         {
           "id": "S2",
           "title": "droidplay-core --game-apk 出一款 2D 游戏的 APK",
-          "status": "todo",
+          "status": "done",
           "verify": "APK（及需要时的 .romfs）成功产出"
         },
         {
           "id": "S3",
           "title": "ColorOS 上 adb 安装与 .romfs 寻址验证",
-          "status": "todo",
+          "status": "done",
           "verify": "安装成功，记录手机端确认步骤与外置数据加载流程"
         },
         {
           "id": "S4",
           "title": "2D 游戏进局",
-          "status": "todo",
+          "status": "done",
           "verify": "可玩，记录帧率"
         },
         {
           "id": "S5",
           "title": "3D 游戏进局（Mali）",
-          "status": "todo",
+          "status": "done",
           "verify": "进局，记录帧率与首启编译耗时"
         },
         {
           "id": "S6",
           "title": "同一棵树出 Mac .app",
-          "status": "todo",
+          "status": "done",
           "verify": "能运行"
         },
         {
