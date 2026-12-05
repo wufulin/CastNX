@@ -1,7 +1,7 @@
 {
   "project": "CastNX",
   "updated": "2026-12-05",
-  "current_phase": "S",
+  "current_phase": "P0",
   "phases": [
     {
       "id": "D",
@@ -64,13 +64,13 @@
         {
           "id": "S7",
           "title": "Mac 与手机独立 APK 存档往返",
-          "status": "todo",
+          "status": "done",
           "verify": "两边都能读档"
         },
         {
           "id": "S8",
           "title": "包名补丁后两款游戏共存",
-          "status": "todo",
+          "status": "done",
           "verify": "无 DUPLICATE_PERMISSION / CONFLICTING_PROVIDER"
         }
       ]
