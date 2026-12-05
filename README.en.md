@@ -1,90 +1,73 @@
 <div align="center">
 
-# OmniNX
+# CastNX
 
-**Bring Your Own Switch 1 & Switch 2 Games Natively to macOS, iPhone/iPad, and Android in One Click**
+**Turn the Switch 1 / Switch 2 games you own into native programs for Mac, iPhone/iPad, Android and Windows 11**
 
 <p>
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="docs/00-master-architecture.md">Architecture</a> · <a href="docs/01-android-route-b-spec.md">Android Spec</a> · <a href="docs/02-ui-ux-design-spec.md">UI/UX Spec</a> · <a href="docs/03-implementation-plan.md">Roadmap</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="docs/00-master-architecture.md">Architecture</a> · <a href="docs/01-android-spec.md">Android</a> · <a href="docs/04-windows-spec.md">Windows</a> · <a href="docs/02-ui-ux-design-spec.md">UI spec</a> · <a href="docs/03-implementation-plan.md">Plan</a>
 </p>
 
 <p>
-  <a href="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/OmniNX/actions/workflows/ci.yml/badge.svg" alt="OmniNX CI" /></a>
+  <a href="https://github.com/wufulin/CastNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/CastNX/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Host-macOS_15%2B_(Apple_Silicon)-7cc4fa?style=flat-square" alt="macOS Host" />
-  <img src="https://img.shields.io/badge/Targets-macOS_%C2%B7_iOS_16%2B_%C2%B7_Android_14%2B-3ddc84?style=flat-square" alt="Targets" />
-  <img src="https://img.shields.io/badge/Execution-Static_ARM64_(Zero_JIT)-ff9e64?style=flat-square" alt="Zero JIT" />
-  <img src="https://img.shields.io/badge/Graphics-Direct_Metal_%26_Vulkan_(Turnip)-34d399?style=flat-square" alt="Graphics" />
+  <img src="https://img.shields.io/badge/Status-Design_phase-fbbf24?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/Targets-macOS_·_Android_(MVP)_·_iOS_·_Windows_11-3ddc84?style=flat-square" alt="Targets" />
 </p>
 
 </div>
 
----
+> [!WARNING]
+> **Design phase: there is no runnable code in this repository yet.** Everything below describes plans, not existing features. This project is not related to **OmniNX**, the NiklasCFW Switch custom firmware pack (see [decision D-007](docs/05-decision-log.md)).
 
 > [!IMPORTANT]
-> **Legal & Bring-Your-Own-Game Notice**:
-> **OmniNX** is a clean-room open-source porting toolchain and native host compatibility layer. It **does NOT include, distribute, or facilitate downloading any copyrighted games (NSP / XCI / NSZ / NUP), console firmware, or cryptographic keys (`prod.keys`)**. You must dump your own legally owned games and keys from your physical hardware. OmniNX is not affiliated with, endorsed by, or sponsored by Nintendo Co., Ltd.
+> **Bring your own game.** This project ships, downloads and decrypts no games, firmware or keys. Use games and `prod.keys` dumped from your own console. **Built APKs / EXEs / apps contain the game: they are for your own use only, never share them.** Not affiliated with Nintendo.
 
 ---
 
-## Overview
+## What it is
 
-Instead of relying on traditional CPU emulation or runtime JIT compilation, **OmniNX** (*Omni-Platform NX Native Workbench*) statically rewrites 64-bit (AArch64) Switch 1 & Switch 2 `.nso` binaries ahead-of-time to run directly on target ARM64 silicon, backed by a lightweight pure-C Horizon OS service layer and direct graphics replay onto **Apple Metal** and **Android Vulkan**.
+A **four-platform** native porting workbench: one game library that builds **macOS `.app`, standalone Android APKs, iPhone/iPad (shared shell) and Windows 11 `.exe`**, with an S2Arm-style zero-configuration UI.
 
-OmniNX unifies three pillars into a single isolated macOS workbench:
+Instead of rewriting engines, it integrates the best existing open-source work into one consistent product:
 
-1. **Console-Grade Zero-Config UX (Inspired by S2Arm)**: Single-page immersive cover shelf with dynamic artwork backdrops, drag-and-drop automatic Base + Update + DLC grouping, 1-click multi-platform export cards, full controller navigation, and plain-language self-healing diagnostics.
-2. **Collapsible Engine & Pro-Tuning Drawer (Preserving NX2Apple's Strengths)**: Zero configuration by default for newcomers, with an expandable bottom drawer on the Export screen to switch into game-tuned engines (`MacNativeGames`, `Kid with Sword`, `No Lag Kart`, `nxkit`), legacy iPhone GPU BC-to-ASTC transcoding, and Android driver presets.
-3. **Pure-C Gradle-Free Standalone Android `.apk` Pipeline**: Compiles and packages per-game **standalone signed `.apk`** files + external `romfs.img` on macOS **without Android Studio, JDK, or Gradle**—using an auto-provisioned minimal Android NDK (`clang` + `ld.lld`), pure-Python `mkapk.py` (16KB page-aligned + persistent V2/V3 signing), and built-in `libadrenotools` **Mesa Turnip** custom driver loading for Qualcomm Snapdragon devices.
+| Engine family | Platforms | Base |
+|---|---|---|
+| **ARM64**: the game's own code runs natively; only a few instructions are rewritten at build time | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT, nxnative + Android port) |
+| **x86-64**: x86 CPUs cannot execute ARM64, so the code is recompiled | Windows 11 x64 | [kirikae](https://github.com/Cor3Duo/kirikae) (AOT, MIT OR Apache-2.0); droidplay-core x64 host (planned); per-game totk-pc-recomp, mkw-recomp (MIT) |
 
----
+**What sets it apart:** droidplay and S2Arm cover Mac / iOS / Android, and kirikae covers Windows / Linux. This project is the only one covering all four, with the Mac launcher and the later Windows launcher sharing one interaction and design system.
 
-## Key Highlights
-
-- **Build Once, Play Everywhere**: Share a single extraction pass, `romfs.img` archive, SPIR-V shader intermediate cache, persistent `build-seeds`, and identical `dm/host` native save directory layout across **macOS (`.app`)**, **iOS/iPadOS (shared shell `.framework` or standalone `.ipa`)**, and **Android (standalone `.apk`)**.
-- **Android 14–16 & 16KB Page Size Ready**: Enforces `-Wl,-z,max-page-size=16384` and 16KB uncompressed `.so` ZIP alignment out of the box, paired with runtime-probed Bionic TLS slots, `memfd` + `mremap` shared-memory aliases, and ART `libsigchain`-safe `SIGSEGV` GPU write tracking.
-- **Turnip + Compute BC Fallback**: Hardware-native `BC1–BC7` texture support on Snapdragon Adreno GPUs via rootless Mesa Turnip `.adpkg`/`.zip` drivers, with automatic Vulkan Compute Shader `nvn_vk_bcdec` fallback for stock drivers and MediaTek Dimensity (Mali/Immortalis) GPUs.
-- **In-Game 4-Finger Android HUD**: Every standalone game `.apk` includes a sleek translucent overlay drawer for live FPS/PSS memory stats, drag-and-pinch touch gamepad editing, Turnip driver switching, and hot-reloaded cheats.
-- **Strict Brand & Data Isolation**: Uses `org.omninx.*` bundle/package identifiers and `~/Library/Application Support/OmniNX/`, coexisting cleanly alongside `NX2Apple` and `S2Arm` with zero configuration collisions.
-
----
-
-## Architecture Overview
+## Architecture
 
 <p align="center">
-  <img src="docs/images/architecture-en.jpg" alt="OmniNX Architecture Overview" width="100%" />
+  <img src="docs/images/architecture-en.jpg" alt="Architecture overview" width="100%" />
 </p>
 
----
+See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese).
 
-## Preview the Interactive UI Prototype
+## MVP scope (target v0.1.0)
+
+- macOS launcher: Home, export page (**Mac + Android**), export progress, adb install
+- Android: one APK per game, installed over adb; the signing key must be backed up when it is first created; saves stay in internal storage
+- Devices to verify on: Apple Silicon Mac, OPPO Find X10 (Dimensity 9600, Mali GPU)
+
+iOS and Windows are not in the MVP. Windows will come with a **separate Windows launcher** that needs no Mac; see [docs/04-windows-spec.md](docs/04-windows-spec.md).
+
+## UI prototype
 
 ```bash
-git clone git@github.com:wufulin/OmniNX.git
-cd OmniNX
-
-# Open the interactive desktop + Android in-game HUD visual prototype in your browser
 open docs/ui-preview/index.html
 ```
 
----
+## Documents
 
-## Documentation Index
-
-- **[docs/00-master-architecture.md](docs/00-master-architecture.md)** — System topology, brand/path isolation matrix, cross-platform `romfs.img` / `build-seeds` / save sharing, and `engine-ext/android/` conflict-free layout
-- **[docs/01-android-route-b-spec.md](docs/01-android-route-b-spec.md)** — Pure-C Android NDK host, Bionic TLS probing, 4KB/16KB VAMM, NVN/NVN2-to-Vulkan backend, Turnip loader, Python `mkapk.py`, and Top 12 pitfall mitigations
-- **[docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md)** — Complete UI/UX specification for the Console Home + 7 sub-interfaces
-- **[docs/ui-preview/index.html](docs/ui-preview/index.html)** — Interactive clickable HTML/CSS/JS prototype
-- **[docs/03-implementation-plan.md](docs/03-implementation-plan.md)** — Phased engineering roadmap (Phase 0 – Phase 4) and verification gates
-
----
+[00 architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI spec](docs/02-ui-ux-design-spec.md) · [03 plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 decisions](docs/05-decision-log.md) · [plan review](docs/reviews/2026-12-05-plan-review.md) (all in Chinese)
 
 ## Acknowledgements
 
-OmniNX builds upon and draws inspiration from remarkable open-source work across the native porting community, including **[seedds/nxnative](https://github.com/seedds/nxnative)**, **[LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple)**, **[jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm)**, **[enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core)**, **[shirai91/nx2android](https://github.com/shirai91/nx2android)**, **[Raphix91/BananaNative](https://github.com/Raphix91/BananaNative)** / **[mamcjr/Swap2-Native](https://github.com/mamcjr/Swap2-Native)**, and **[bylaws/libadrenotools](https://github.com/bylaws/libadrenotools)**. See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for full details.
-
----
+[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) · [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## License
 
-Licensed under the **[MIT License](LICENSE)**.
+[MIT](LICENSE). Files ported from S2Arm keep their Apache-2.0 license and headers.

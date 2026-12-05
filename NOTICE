@@ -1,23 +1,50 @@
-OmniNX Third-Party & Upstream Attribution Notice
-================================================
+CastNX — Third-Party & Upstream Attribution Notice
+==================================================================
 
-OmniNX is an independent multi-platform native porting workbench derived from
-open-source foundations under permissive licenses (MIT / Apache-2.0 / BSD).
+This project is licensed under the MIT License (see LICENSE). It builds on,
+integrates, or ports code from the following projects. Copyright lines below
+are copied from each project's LICENSE file (checked 2026-12-05).
 
-1. Core Execution & Apple Graphics Upstream:
-   - nxnative (https://github.com/seedds/nxnative) — MIT License, Copyright (c) 2026 seedds.
-   - NX2Apple (https://github.com/LNPANDY/NX2Apple) — MIT License, Copyright (c) 2026 LNPANDY and contributors.
+ARM64 engine family (macOS / iOS / Android)
+  - droidplay-core — https://github.com/enjoyerofslop/droidplay-core
+    MIT License, Copyright (c) 2026 seedds
+  - nxnative — https://github.com/seedds/nxnative
+    MIT License, Copyright (c) 2026 seedds
+  - NX2Apple — https://github.com/LNPANDY/NX2Apple
+    MIT License, Copyright (c) 2026 seedds; Copyright (c) 2026 jhaizhou;
+    Copyright (c) 2026 LNPANDY and NX2Apple contributors
+  - Swap2-Native — https://github.com/mamcjr/Swap2-Native
+    MIT License, Copyright (c) 2026 Swap2-Native contributors;
+    Copyright (c) 2026 moceure (Banana Native); Copyright (c) 2026 seedds
+  - nx2android, nxnative/ subtree only (mkapk.py, apksign.py) — https://github.com/shirai91/nx2android
+    MIT License (nxnative/LICENSE), Copyright (c) 2026 seedds.
+    The rest of the nx2android repository has no license and is NOT used.
+  - libadrenotools & liblinkernsbypass — https://github.com/bylaws/libadrenotools
+    BSD-2-Clause, Copyright (c) 2021, Billy Laws
 
-2. Console-Style UI & Design System Inspiration / MIT Components:
-   - S2Arm macOS Frontend (https://github.com/jhaizhou-ops/S2Arm/tree/main/launchers/macos/frontend) — MIT License (derived from NX2Apple / LumaDock / LumaNX).
-   - Manrope Typeface — SIL Open Font License 1.1.
+Launcher UI
+  - S2Arm — https://github.com/jhaizhou-ops/S2Arm
+    Apache License 2.0. Launcher files written by S2Arm (LauncherTheme,
+    LauncherView+Home, HomeBackdrop, PadControls, HomeLibraryState, ExportView,
+    ExportSessionView, FreeSpaceView and others) remain under Apache-2.0 when
+    ported; their headers are kept and modifications are marked. Files that
+    S2Arm itself derived from NX2Apple are MIT (see above).
+  - Manrope typeface — SIL Open Font License 1.1
 
-3. Android Native Runtime, Vulkan Direct & Custom Driver Ecosystem References:
-   - droidplay-core / droidnative (https://github.com/enjoyerofslop/droidplay-core) — nxnative-derived Android Vulkan host architecture reference.
-   - nx2android (https://github.com/shirai91/nx2android) — Java-free APK packaging (`mkapk.py`) & NDK build pipeline reference.
-   - BananaNative / Swap2-Native (https://github.com/mamcjr/Swap2-Native) — Switch 2 NVN2 SPIR-V & Adreno compatibility reference (MIT).
-   - S2Arm Android Native Modules (https://github.com/jhaizhou-ops/S2Arm/tree/main/android) — Apache License 2.0, Copyright 2026 S2Arm contributors.
-   - libadrenotools & liblinkernsbypass (https://github.com/bylaws/libadrenotools) — BSD-2-Clause License, Copyright (c) 2021 Billy Laws.
+x86-64 engine family (Windows 11 x64)
+  - kirikae — https://github.com/Cor3Duo/kirikae
+    MIT OR Apache-2.0, Copyright (c) 2026 The Kirikae authors
+  - totk-pc-recomp — https://github.com/valentderah/totk-pc-recomp
+    MIT License, Copyright (c) 2026 Valiantsin Dzerakh
+  - mkw-recomp — https://github.com/adriadam10/mkw-recomp
+    MIT License, Copyright (c) 2026 Adrià
+  - dynarmic (planned, via droidplay-core x64 host) — 0BSD
 
-OmniNX does NOT include, distribute, or endorse any copyrighted Nintendo games,
-firmware, cryptographic keys, or proprietary SDK binaries.
+GPL / AGPL / unlicensed projects (e.g. nx2androidX/nx2arm, Hokkaido,
+dkb-pc-recomp, ssbu-recomp, smo-recomp, switch2-recomp, Switch2RECOMP,
+LASRecomp) are NOT included in this repository. Where supported at all, they
+are external programs the user obtains and runs separately.
+
+This project does not include or distribute any Nintendo games, firmware,
+cryptographic keys or proprietary SDK binaries. Builds produced by users
+contain game content and are for their own use only.

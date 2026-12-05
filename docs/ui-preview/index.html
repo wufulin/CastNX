@@ -1,1320 +1,1050 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>OmniNX · 主界面与全套子界面高保真交互原型（待审核）</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MVP 交互原型</title>
+<!-- 对应 docs/02-ui-ux-design-spec.md（MVP 版）。单文件、无外部依赖。品牌名只在脚本里的 BRAND 常量定义一次 -->
 <style>
-  :root {
-    --bg-deep: #090b10;
-    --window-bg: rgba(14, 17, 24, 0.86);
-    --surface: rgba(255, 255, 255, 0.055);
-    --surface-hover: rgba(255, 255, 255, 0.09);
-    --surface-active: rgba(255, 255, 255, 0.13);
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(243, 239, 230, 0.45);
-    --cream: #f3efe6;
-    --cream-ink: #101217;
-    --text-primary: #f5f6f8;
-    --text-secondary: rgba(235, 238, 245, 0.66);
-    --text-tertiary: rgba(235, 238, 245, 0.42);
-    --mac-blue: #7cc4fa;
-    --ios-amber: #ff9e64;
-    --android-green: #3ddc84;
-    --ok: #34d399;
-    --warn: #fbbf24;
-    --danger: #f87171;
-    --font: 'Manrope', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
-  }
+:root{
+  --canvas:#0B0D12; --surface:rgba(255,255,255,.055); --surface-h:rgba(255,255,255,.085); --surface-s:rgba(255,255,255,.11);
+  --border:rgba(255,255,255,.09); --focus:rgba(243,239,230,.42);
+  --primary:#F3EFE6; --primary-ink:#111318; --secondary:rgba(255,255,255,.10);
+  --mac:#7CC4FA; --ios:#FF9E64; --android:#3DDC84; --win:#60A5FA;
+  --ok:#34D399; --warn:#FBBF24; --err:#F87171;
+  --t1:#F5F6F8; --t2:rgba(235,238,245,.66); --t3:rgba(235,238,245,.42);
+  --font:Manrope,-apple-system,"PingFang SC",sans-serif; --mono:"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:radial-gradient(circle at 20% 0%,#1a2234 0%,#07090d 65%) fixed;color:var(--t1);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:0 24px 24px;font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer;color:inherit}
+button:disabled{cursor:not-allowed}
+.mono{font-family:var(--mono)}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  body {
-    font-family: var(--font);
-    background: radial-gradient(circle at 20% 0%, #1a2234 0%, #07090d 65%);
-    color: var(--text-primary);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 20px 24px 36px;
-    font-variant-numeric: tabular-nums;
-  }
+/* ===== 审阅面板（不属于产品界面） ===== */
+.review{position:sticky;top:0;z-index:100;width:1200px;margin-bottom:14px;padding:8px 14px;background:rgba(32,27,52,.94);border:1px dashed rgba(196,181,253,.5);border-top:0;border-radius:0 0 12px 12px;display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;font-size:12px;color:#ddd6fe;backdrop-filter:blur(12px)}
+.rv-tag{font-weight:800;color:#c4b5fd;letter-spacing:.03em}
+.rv-tag small{font-weight:600;color:rgba(221,214,254,.6);margin-left:4px}
+.rv-g{display:flex;align-items:center;gap:4px}
+.rv-g>span{color:rgba(221,214,254,.6);margin-right:2px}
+.rv-btn{background:transparent;border:1px solid rgba(196,181,253,.28);color:#ddd6fe;padding:3px 9px;border-radius:6px;font-size:12px}
+.rv-btn.on{background:#c4b5fd;color:#1e1b2e;font-weight:800}
+.review select{background:#1e1b2e;color:#ddd6fe;border:1px solid rgba(196,181,253,.3);border-radius:6px;padding:3px 6px;font:inherit}
+.review label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.review input{accent-color:#c4b5fd}
 
-  /* 顶部评审切换器（原型导览栏，非软件内部 UI） */
-  .review-switcher {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-    padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    backdrop-filter: blur(20px);
-  }
-  .review-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-secondary);
-    padding: 0 8px;
-    letter-spacing: 0.03em;
-  }
-  .review-tab {
-    background: transparent;
-    color: var(--text-secondary);
-    border: 1px solid transparent;
-    padding: 6px 13px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.18s ease;
-    font-family: inherit;
-  }
-  .review-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.06); }
-  .review-tab.active {
-    background: var(--cream);
-    color: var(--cream-ink);
-    font-weight: 700;
-  }
+/* ===== 窗口 ===== */
+.win{width:1200px;height:750px;flex-shrink:0;border-radius:16px;background:var(--canvas);border:1px solid rgba(255,255,255,.14);box-shadow:0 36px 90px rgba(0,0,0,.7);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.backdrop{position:absolute;inset:0;transition:opacity .28s ease;pointer-events:none}
+.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,13,18,.7) 0%,rgba(11,13,18,.35) 38%,rgba(11,13,18,.88) 76%,rgba(11,13,18,.97) 100%),linear-gradient(90deg,rgba(11,13,18,.85) 0%,rgba(11,13,18,.2) 60%,rgba(11,13,18,.7) 100%)}
+.top{position:relative;z-index:20;height:52px;flex-shrink:0;padding:0 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.06);backdrop-filter:blur(24px)}
+.lights{display:flex;gap:8px;margin-right:6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.brand{font-size:16px;font-weight:800;letter-spacing:-.02em;cursor:pointer;display:flex;align-items:baseline;gap:7px}
+.brand small{font-size:11px;color:var(--t3);font-weight:600}
+.sp{flex:1}
+.search{height:32px;width:220px;border-radius:999px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 11px;font-size:12.5px;color:var(--t3);transition:width .24s,border-color .2s}
+.search:focus-within{width:280px;border-color:var(--focus)}
+.search input{background:none;border:0;outline:0;color:var(--t1);font:inherit;width:100%}
+.search input::placeholder{color:var(--t3)}
+.pill{height:32px;padding:0 12px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.pill:hover{background:var(--surface-h)}
+.pill.accent{background:rgba(243,239,230,.14);border-color:rgba(243,239,230,.28)}
+.pill-wrap{position:relative}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex-shrink:0;display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+.pop{position:absolute;top:40px;right:0;width:420px;z-index:30;background:rgba(22,25,33,.98);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none;font-size:12.5px}
+.pop.open{display:block}
+.pop h4{font-size:13px;font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between}
+.pop h4 span{color:var(--t3);font-weight:600}
+.pop .dmsg{display:flex;align-items:center;gap:8px;line-height:1.6}
+.pop .dmsg>span:not(.dot):not(.wait){flex:1;min-width:0}
+.pop .fine{color:var(--t3);margin-top:10px;font-size:11.5px}
+.view{position:relative;z-index:5;flex:1;display:none;flex-direction:column;min-height:0}
+.view.on{display:flex}
+.col{display:flex;flex-direction:column;flex:1;min-height:0}
 
-  /* macOS 仿真主窗口 */
-  .mac-window {
-    width: 1180px;
-    max-width: 96vw;
-    height: 740px;
-    border-radius: 18px;
-    background: var(--window-bg);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 36px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0,0,0,0.6);
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
+/* ===== 通用控件 ===== */
+.btn{height:44px;padding:0 22px;border-radius:12px;font-size:14px;font-weight:800;display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.16);background:var(--secondary);transition:transform .12s,background .16s;white-space:nowrap}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.16)}
+.btn.pri{background:var(--primary);color:var(--primary-ink);border-color:transparent}
+.btn.pri:hover:not(:disabled){background:#fff;transform:translateY(-1px)}
+.btn:disabled{opacity:.38}
+.btn.sm{height:30px;padding:0 12px;font-size:12.5px;border-radius:9px;font-weight:700}
+.btn.md{height:38px;padding:0 16px;font-size:13px;border-radius:10px}
+.link{background:none;border:0;color:var(--mac);font-size:12.5px;font-weight:700}
+.chip{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--t2);white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
+.chip.tuned{color:#fde68a;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.12)}
+.kbd{padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:10.5px;font-weight:700;color:var(--t2)}
+.spin{width:11px;height:11px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wait{display:inline-flex;align-items:center;gap:6px;color:var(--t3);font-size:12px}
+.pin{height:28px;border-radius:7px;border:1px solid var(--border);background:rgba(0,0,0,.25);color:var(--t1);padding:0 8px;font:inherit;font-size:12px;width:100px;outline:0}
+.pin.wide{width:150px}
+.pin:focus{border-color:var(--focus)}
+select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--border);border-radius:8px;padding:5px 8px;font:inherit;font-size:12.5px;max-width:100%}
 
-  /* 全窗口动态背景海报层 */
-  .backdrop-layer {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    transition: background 0.4s ease;
-    pointer-events: none;
-  }
-  .backdrop-scrim {
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(180deg, rgba(11,13,18,0.72) 0%, rgba(11,13,18,0.38) 38%, rgba(11,13,18,0.88) 76%, rgba(11,13,18,0.97) 100%),
-      linear-gradient(90deg, rgba(11,13,18,0.86) 0%, rgba(11,13,18,0.25) 60%, rgba(11,13,18,0.72) 100%);
-  }
+/* ===== Home ===== */
+.tabs{display:flex;gap:6px;padding:18px 40px 4px;align-items:center}
+.tab{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--t2);background:none;border:1px solid transparent}
+.tab:hover{color:var(--t1);background:rgba(255,255,255,.05)}
+.tab.on{background:var(--surface-s);border-color:rgba(255,255,255,.16);color:#fff}
+.tab b{color:var(--t3);font-weight:700;margin-left:3px}
+.hint{margin-left:auto;font-size:11.5px;color:var(--t3);display:flex;gap:6px;align-items:center}
+.shelf{display:flex;gap:20px;padding:30px 40px 20px;align-items:center;min-height:236px}
+.tile{width:150px;height:150px;flex-shrink:0;border-radius:18px;position:relative;overflow:hidden;border:2px solid rgba(255,255,255,.1);cursor:pointer;transition:transform .24s cubic-bezier(.2,.9,.2,1),border-color .2s,box-shadow .24s;display:flex;align-items:flex-end;padding:12px;text-align:left}
+.tile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.8))}
+.tile:hover{border-color:rgba(255,255,255,.28)}
+.tile.sel{transform:scale(1.14);border-color:var(--primary);box-shadow:0 18px 42px rgba(0,0,0,.65),0 0 0 3px rgba(243,239,230,.2);margin:0 10px}
+.tile .tt{position:relative;z-index:2;font-size:13px;font-weight:700;line-height:1.3;text-shadow:0 2px 6px #000}
+.tile .ns2{position:absolute;z-index:2;top:9px;left:9px;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:rgba(230,0,18,.85)}
+.badges{position:absolute;z-index:2;top:9px;right:9px;display:flex;gap:4px}
+.pb{font-size:9.5px;font-weight:800;padding:2px 5px;border-radius:5px;border:1px solid}
+.pb.mac{color:var(--mac);background:rgba(124,196,250,.2);border-color:rgba(124,196,250,.4)}
+.pb.apk{color:var(--android);background:rgba(61,220,132,.2);border-color:rgba(61,220,132,.42)}
+.shelf-none{color:var(--t3);font-size:13px}
+.hero{margin-top:auto;padding:0 40px 34px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--t2);margin-bottom:8px}
+.htitle{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:20px;line-height:1.15}
+.acts{display:flex;gap:12px}
+.side{width:300px;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--border);backdrop-filter:blur(18px);font-size:12.5px}
+.side .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;color:var(--t2)}
+.side .row b{color:var(--t1);font-weight:700;text-align:right}
+.side .row b.ok{color:var(--ok)}
+.empty-wrap{flex:1;display:flex;align-items:center;justify-content:center}
+.empty{width:780px;padding:30px 34px;border-radius:20px;background:var(--surface);border:1px solid var(--border);backdrop-filter:blur(20px)}
+.empty h2{font-size:24px;font-weight:800;margin-bottom:6px}
+.empty .sub{color:var(--t2);font-size:13.5px;margin-bottom:22px}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.step{border:1.5px dashed rgba(255,255,255,.2);border-radius:16px;padding:20px;min-height:180px;display:flex;flex-direction:column;gap:8px;cursor:pointer;background:none;text-align:left;transition:border-color .2s,background .2s}
+.step:hover{border-color:var(--focus);background:rgba(255,255,255,.03)}
+.step.done{border-style:solid;border-color:rgba(52,211,153,.5)}
+.step.locked{opacity:.5}
+.step .n{width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--primary-ink);font-weight:800;display:grid;place-items:center;font-size:13px}
+.step.done .n{background:var(--ok)}
+.step h3{font-size:16px;font-weight:800}
+.step p{font-size:12.5px;color:var(--t2);line-height:1.6}
+.fmt{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.fmt span{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--t2)}
+.fmt span.ok{color:var(--ok);background:rgba(52,211,153,.1)}
+.legal{margin-top:18px;font-size:12px;color:var(--t3)}
 
-  /* 1. 统一顶栏 */
-  .topbar {
-    position: relative;
-    z-index: 10;
-    height: 54px;
-    padding: 0 22px 0 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
-    backdrop-filter: blur(24px);
-  }
-  .topbar-left { display: flex; align-items: center; gap: 16px; }
-  .traffic-lights { display: flex; gap: 8px; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; }
-  .dot.r { background: #ff5f57; }
-  .dot.y { background: #febc2e; }
-  .dot.g { background: #28c840; }
-  .brand-line { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
-  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
-  .brand-ver { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary); }
+/* ===== 出包页 ===== */
+.scroll{flex:1;overflow-y:auto;padding:20px 40px 16px;min-height:0}
+.scroll::-webkit-scrollbar{width:8px}.scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
+.ehead{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.ecover{width:64px;height:64px;border-radius:14px;flex-shrink:0;border:1px solid rgba(255,255,255,.14)}
+.ehead h2{font-size:22px;font-weight:800;display:flex;align-items:baseline;gap:12px}
+.tid{font-family:var(--mono);font-size:12.5px;color:var(--t3);font-weight:500}
+.ehead p{font-size:13px;color:var(--t2);margin-top:4px}
+.ehead .btn{margin-left:auto}
+.sec{font-size:12px;font-weight:800;color:var(--t3);letter-spacing:.04em;margin:0 0 10px}
+.plats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.plat{text-align:left;padding:14px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);display:flex;flex-direction:column;gap:6px;min-height:100px}
+.plat:hover:not(:disabled){background:var(--surface-h)}
+.plat.on{background:var(--surface-s)}
+.plat.on.mac{border-color:var(--mac)}.plat.on.android{border-color:var(--android)}
+.plat:disabled{opacity:.5}
+.plat .pt{font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px;width:100%}
+.plat .ps{font-size:12px;color:var(--t2);line-height:1.5}
+.box{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(255,255,255,.3);display:grid;place-items:center;font-size:12px;margin-left:auto;font-weight:900;flex-shrink:0}
+.plat.on .box{background:var(--primary);color:var(--primary-ink);border-color:transparent}
+.soon{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--t2);align-self:flex-start;margin-top:auto}
+.pmark{width:4px;height:14px;border-radius:2px;flex-shrink:0}
+.dev{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:rgba(61,220,132,.06);border:1px solid rgba(61,220,132,.24);margin-bottom:14px;font-size:13px;min-height:52px}
+.dev .lbl{font-weight:800;color:var(--android);white-space:nowrap}
+.dev .dmsg{flex:1;display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.seg{display:inline-flex;background:rgba(255,255,255,.06);border-radius:9px;padding:2px;flex-shrink:0}
+.seg button{border:0;background:none;padding:5px 11px;font-size:12px;border-radius:7px;color:var(--t2);font-weight:700}
+.seg button.on{background:var(--surface-s);color:#fff}
+.drawer{border-radius:14px;background:var(--surface);border:1px solid var(--border);margin-bottom:12px}
+.dhead{width:100%;display:flex;align-items:center;gap:10px;padding:13px 16px;background:none;border:0;font-size:13.5px;font-weight:800;text-align:left}
+.car{transition:transform .2s;color:var(--t3);display:inline-block}
+.drawer.open .car{transform:rotate(90deg)}
+.dsum{margin-left:auto;font-size:12.5px;color:var(--t2);font-weight:600}
+.dbody{display:none;padding:4px 16px 14px;border-top:1px solid var(--border)}
+.drawer.open .dbody{display:block}
+.dsub{font-size:11.5px;font-weight:800;color:var(--t3);margin:12px 0 4px}
+.erow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px;flex-wrap:wrap}
+.erow .pl{width:72px;font-weight:800}
+.radio{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:9px;border:1px solid var(--border);background:rgba(255,255,255,.03);font-size:12.5px;font-weight:600}
+.radio:hover{background:var(--surface-h)}
+.radio.on{border-color:var(--focus);background:var(--surface-s)}
+.radio i{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);flex-shrink:0}
+.radio.on i{border:4px solid var(--primary)}
+.tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:rgba(251,191,36,.14);color:#fde68a}
+.tag.rec{background:rgba(52,211,153,.14);color:var(--ok)}
+.note{color:var(--t3);font-size:12px}
+.warnline{margin:8px 0 2px;padding:8px 12px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);color:#fde68a;font-size:12.5px}
+.opt{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.opt input{accent-color:#F3EFE6;width:15px;height:15px}
+.opt.dis{color:var(--t3)}
+.pre{position:absolute;right:40px;bottom:78px;width:480px;z-index:15;background:rgba(22,25,33,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6);display:none}
+.pre.on{display:block}
+.pre h4{font-size:13px;font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.pitem{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0}
+.pitem .st{width:16px;display:grid;place-items:center;font-weight:800}
+.pitem .d{margin-left:auto;color:var(--t3);font-size:12px;text-align:right}
+.pitem.ok .st{color:var(--ok)}.pitem.bad .st,.pitem.bad .d{color:var(--err)}
+.prob{margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.38);font-size:13px}
+.prob b{color:#fecaca;display:block;margin-bottom:8px}
+.prob .acts{gap:8px}
+.bar{display:flex;align-items:center;gap:12px;padding:14px 40px;border-top:1px solid rgba(255,255,255,.07);background:rgba(11,13,18,.6);backdrop-filter:blur(20px);font-size:12.5px;color:var(--t2);flex-shrink:0;position:relative;z-index:6}
+.bar .path{font-family:var(--mono);color:var(--t1);font-size:12px}
+.why{color:var(--warn);font-size:12px}
 
-  .topbar-right { display: flex; align-items: center; gap: 9px; }
-  .pill-btn {
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text-primary);
-    font-size: 12.5px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    transition: all 0.16s ease;
-    font-family: inherit;
-  }
-  .pill-btn:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.18); }
-  .pill-btn.accent { background: rgba(243, 239, 230, 0.14); border-color: rgba(243, 239, 230, 0.28); }
-  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+/* ===== 弹窗 ===== */
+.mask{position:absolute;inset:0;z-index:50;background:rgba(5,6,9,.66);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center}
+.mask.on{display:flex}
+.modal{width:540px;padding:26px 28px;border-radius:18px;background:#161922;border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.modal h3{font-size:19px;font-weight:800;margin-bottom:10px}
+.modal p{font-size:13.5px;color:var(--t2);line-height:1.7}
+.modal p b{color:#fecaca}
+.locs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.okline{margin-top:12px;font-size:12.5px;color:var(--ok)}
+.mfoot{display:flex;gap:10px;margin-top:22px;align-items:center}
+.lock{font-size:12px;color:var(--t3);margin-left:auto}
 
-  /* 内联伸缩搜索框 */
-  .search-box {
-    height: 32px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    padding: 0 11px;
-    gap: 6px;
-    width: 190px;
-    transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s;
-  }
-  .search-box:focus-within {
-    width: 260px;
-    border-color: var(--border-strong);
-    background: rgba(255,255,255,0.09);
-  }
-  .search-box input {
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--text-primary);
-    font-size: 12.5px;
-    width: 100%;
-    font-family: inherit;
-  }
-  .search-box input::placeholder { color: var(--text-tertiary); }
+/* ===== 进度页 ===== */
+.shead{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.shead h2{font-size:20px;font-weight:800}
+.shead p{font-size:12.5px;color:var(--t2);margin-top:3px}
+.queue{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
+.q{padding:5px 11px;border-radius:999px;background:var(--surface);border:1px solid var(--border);display:flex;gap:6px;align-items:center;color:var(--t2)}
+.q.run{border-color:var(--focus);color:var(--t1)}.q.done{color:var(--ok)}.q.fail{color:var(--err);border-color:rgba(248,113,113,.4)}
+.overall{display:flex;align-items:flex-end;gap:36px;margin-bottom:10px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.kv{font-size:12px;color:var(--t3)}.kv b{display:block;font-size:15px;color:var(--t1);font-weight:700;margin-top:3px}
+.obar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:16px}
+.obar i{display:block;height:100%;background:linear-gradient(90deg,var(--mac),var(--android));transition:width .3s}
+.obar.fail i{background:var(--err)}
+.failcard{padding:14px 16px;border-radius:14px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.45);display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.failcard .t{font-size:14px;font-weight:800;color:#fecaca}.failcard .d{font-size:12.5px;color:var(--t2);margin-top:3px}
+.failcard .acts{margin-left:auto;gap:8px}
+.pcards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.pcards.one{grid-template-columns:1fr}
+.pcard{padding:14px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.pcard.fail{border-color:rgba(248,113,113,.45)}.pcard.done{border-color:rgba(52,211,153,.4)}
+.pch{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;margin-bottom:6px}
+.pch .st{margin-left:auto;font-size:12px;font-weight:700;color:var(--t2)}
+.pcard.done .pch .st{color:var(--ok)}.pcard.fail .pch .st{color:var(--err)}
+.ms{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0;color:var(--t3)}
+.ms.run{color:var(--t1)}.ms.ok{color:var(--t2)}.ms.bad{color:var(--err)}
+.ms .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:800;border:1.5px solid rgba(255,255,255,.2);flex-shrink:0}
+.ms.ok .ic{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.5);color:var(--ok)}
+.ms.run .ic{border-color:var(--primary)}
+.ms.bad .ic{border-color:var(--err);background:rgba(248,113,113,.16)}
+.ms .r{margin-left:auto;font-size:12px}
+.dline{font-size:13px;color:var(--t2);margin:2px 0 8px}
+.dline b{color:var(--t1)}
+.files{font-family:var(--mono);font-size:12px;color:var(--t2);padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.28);margin:6px 0 10px;line-height:1.7;word-break:break-all}
+.dacts{display:flex;gap:8px;flex-wrap:wrap}
+.notices{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.notices:empty{display:none}
+.nline{font-size:12.5px;padding:8px 12px;border-radius:10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.24);color:#fde68a}
+.nline.info{background:rgba(124,196,250,.07);border-color:rgba(124,196,250,.24);color:#bfe3fd}
+.logd{border-radius:12px;background:var(--surface);border:1px solid var(--border)}
+.logh{display:flex;gap:8px;align-items:center;padding:7px 12px;font-size:12.5px;color:var(--t2)}
+.logb{display:none;padding:8px 12px 12px;font-family:var(--mono);font-size:11.5px;color:var(--t2);white-space:pre;max-height:130px;overflow:auto;border-top:1px solid var(--border)}
+.logd.open .logb{display:block}
 
-  /* 主视图容器 */
-  .stage-area {
-    position: relative;
-    z-index: 5;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  /* 视图显隐 */
-  .view-pane { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; }
-  .view-pane.active { display: flex; }
-
-  /* ================= HOME VIEW ================= */
-  .home-tabs-row {
-    padding: 18px 40px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .group-tabs { display: flex; gap: 8px; align-items: center; }
-  .group-tab {
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: transparent;
-    border: 1px solid transparent;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.16s;
-  }
-  .group-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
-  .group-tab.active {
-    background: rgba(255,255,255,0.12);
-    border-color: rgba(255,255,255,0.16);
-    color: #fff;
-  }
-  .shoulder-hint {
-    font-size: 11.5px;
-    color: var(--text-tertiary);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .kbd {
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.12);
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--text-secondary);
-  }
-
-  /* 横向封面画廊 */
-  .shelf-scroll {
-    padding: 18px 40px 26px;
-    display: flex;
-    gap: 20px;
-    align-items: center;
-    overflow-x: auto;
-  }
-  .shelf-scroll::-webkit-scrollbar { display: none; }
-  .game-tile {
-    width: 158px;
-    height: 158px;
-    border-radius: 18px;
-    position: relative;
-    flex-shrink: 0;
-    cursor: pointer;
-    transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.2, 1), box-shadow 0.24s ease, border-color 0.2s;
-    border: 2px solid rgba(255,255,255,0.1);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 12px;
-  }
-  .game-tile:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.28); }
-  .game-tile.selected {
-    transform: scale(1.11);
-    border-color: var(--cream);
-    box-shadow: 0 18px 42px rgba(0,0,0,0.65), 0 0 0 3px rgba(243, 239, 230, 0.2);
-    margin: 0 8px;
-  }
-  .tile-art {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
-  .tile-art::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.82) 100%);
-  }
-  .tile-badges {
-    position: absolute;
-    top: 9px;
-    right: 9px;
-    z-index: 2;
-    display: flex;
-    gap: 4px;
-  }
-  .p-badge {
-    font-size: 9.5px;
-    font-weight: 800;
-    padding: 2px 5.5px;
-    border-radius: 5px;
-    backdrop-filter: blur(8px);
-    letter-spacing: 0.02em;
-  }
-  .p-mac { background: rgba(124, 196, 250, 0.22); color: var(--mac-blue); border: 1px solid rgba(124,196,250,0.4); }
-  .p-ios { background: rgba(255, 158, 100, 0.22); color: var(--ios-amber); border: 1px solid rgba(255,158,100,0.4); }
-  .p-apk { background: rgba(61, 220, 132, 0.22); color: var(--android-green); border: 1px solid rgba(61,220,132,0.45); }
-  .tile-ns2 {
-    position: absolute;
-    top: 9px;
-    left: 9px;
-    z-index: 2;
-    font-size: 9.5px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(230, 0, 18, 0.85);
-    color: #fff;
-  }
-  .tile-title {
-    position: relative;
-    z-index: 2;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.28;
-    color: #fff;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
-  }
-
-  /* 左下角英雄操作舞台 */
-  .hero-stage {
-    margin-top: auto;
-    padding: 0 40px 34px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-  }
-  .hero-meta-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin-bottom: 8px;
-  }
-  .tuned-chip {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #fde68a;
-    background: rgba(251, 191, 36, 0.15);
-    border: 1px solid rgba(251, 191, 36, 0.35);
-    padding: 2px 8px;
-    border-radius: 999px;
-  }
-  .hero-title {
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 20px;
-    line-height: 1.15;
-  }
-  .hero-actions { display: flex; align-items: center; gap: 12px; }
-  .btn-primary {
-    height: 46px;
-    padding: 0 24px;
-    border-radius: 12px;
-    background: var(--cream);
-    color: var(--cream-ink);
-    border: none;
-    font-size: 14px;
-    font-weight: 800;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-family: inherit;
-    transition: transform 0.12s ease, background 0.16s;
-  }
-  .btn-primary:hover { background: #ffffff; transform: translateY(-1px); }
-  .btn-secondary {
-    height: 46px;
-    padding: 0 20px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.11);
-    color: var(--text-primary);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: 14px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-family: inherit;
-    backdrop-filter: blur(16px);
-    transition: all 0.16s;
-  }
-  .btn-secondary:hover { background: rgba(255, 255, 255, 0.17); border-color: rgba(255,255,255,0.28); }
-  .btn-icon-circle {
-    width: 46px;
-    height: 46px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--border);
-    color: var(--text-primary);
-    font-size: 16px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.16s;
-  }
-  .btn-icon-circle:hover { background: rgba(255, 255, 255, 0.15); }
-
-  .drop-hint-card {
-    padding: 12px 16px;
-    border-radius: 14px;
-    background: rgba(255,255,255,0.045);
-    border: 1px dashed rgba(255,255,255,0.16);
-    font-size: 12px;
-    color: var(--text-secondary);
-    max-width: 300px;
-    line-height: 1.5;
-  }
-
-  /* ================= EXPORT VIEW (含默认折叠抽屉) ================= */
-  .export-scroll {
-    flex: 1;
-    overflow-y: auto;
-    padding: 22px 44px 20px;
-  }
-  .export-scroll::-webkit-scrollbar { width: 6px; }
-  .export-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
-
-  .export-header-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-radius: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    margin-bottom: 20px;
-  }
-  .export-game-left { display: flex; align-items: center; gap: 16px; }
-  .mini-cover {
-    width: 58px;
-    height: 58px;
-    border-radius: 12px;
-    flex-shrink: 0;
-    border: 1px solid rgba(255,255,255,0.15);
-  }
-  .section-label {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--text-secondary);
-    margin-bottom: 10px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .platform-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-bottom: 16px;
-  }
-  .plat-card {
-    padding: 18px;
-    border-radius: 16px;
-    background: var(--surface);
-    border: 1.5px solid var(--border);
-    cursor: pointer;
-    transition: all 0.18s ease;
-    position: relative;
-  }
-  .plat-card:hover { background: var(--surface-hover); }
-  .plat-card.checked-mac { border-color: var(--mac-blue); background: rgba(124, 196, 250, 0.08); }
-  .plat-card.checked-ios { border-color: var(--ios-amber); background: rgba(255, 158, 100, 0.08); }
-  .plat-card.checked-android { border-color: var(--android-green); background: rgba(61, 220, 132, 0.09); }
-  .plat-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .plat-name { font-size: 15.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-  .check-circle {
-    width: 22px; height: 22px; border-radius: 7px;
-    border: 1.5px solid rgba(255,255,255,0.28);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 900;
-  }
-  .plat-card.checked-mac .check-circle { background: var(--mac-blue); border-color: var(--mac-blue); color: #08111a; }
-  .plat-card.checked-ios .check-circle { background: var(--ios-amber); border-color: var(--ios-amber); color: #1c0e05; }
-  .plat-card.checked-android .check-circle { background: var(--android-green); border-color: var(--android-green); color: #051b0e; }
-  .plat-desc { font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px; }
-  .plat-foot { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary); display: flex; justify-content: space-between; }
-
-  /* 动态目标设备条 */
-  .device-bar {
-    padding: 12px 16px;
-    border-radius: 12px;
-    background: rgba(255,255,255,0.045);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    font-size: 13px;
-  }
-  .select-pill {
-    background: rgba(0,0,0,0.35);
-    color: var(--text-primary);
-    border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 9px;
-    padding: 6px 12px;
-    font-size: 12.5px;
-    font-weight: 600;
-    font-family: inherit;
-    outline: none;
-  }
-
-  /* 默认折叠的『引擎与高级调优』抽屉 */
-  .tuning-drawer {
-    margin-top: 14px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border);
-    overflow: hidden;
-  }
-  .drawer-header {
-    padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    transition: background 0.16s;
-  }
-  .drawer-header:hover { background: rgba(255,255,255,0.04); }
-  .drawer-title { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 700; }
-  .chevron { transition: transform 0.2s ease; display: inline-block; color: var(--text-secondary); }
-  .tuning-drawer.open .chevron { transform: rotate(90deg); }
-  .drawer-summary {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--android-green);
-    background: rgba(61, 220, 132, 0.1);
-    border: 1px solid rgba(61, 220, 132, 0.28);
-    padding: 3px 10px;
-    border-radius: 999px;
-  }
-  .drawer-body {
-    display: none;
-    padding: 6px 18px 18px;
-    border-top: 1px solid rgba(255,255,255,0.06);
-  }
-  .tuning-drawer.open .drawer-body { display: block; }
-
-  .engine-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 16px; }
-  .eng-opt {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: rgba(0,0,0,0.26);
-    border: 1px solid var(--border);
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .eng-opt.selected {
-    border-color: var(--cream);
-    background: rgba(243, 239, 230, 0.09);
-  }
-  .eng-opt-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-  .eng-opt-desc { font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
-
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 0;
-    border-top: 1px solid rgba(255,255,255,0.05);
-    font-size: 13px;
-  }
-  .toggle-sub { font-size: 11.5px; color: var(--text-tertiary); margin-top: 2px; }
-  .switch {
-    width: 40px; height: 22px; border-radius: 999px;
-    background: rgba(255,255,255,0.16);
-    position: relative; cursor: pointer; transition: background 0.18s; flex-shrink: 0;
-  }
-  .switch::after {
-    content: ''; position: absolute; top: 2px; left: 2px;
-    width: 18px; height: 18px; border-radius: 50%; background: #fff;
-    transition: transform 0.18s;
-  }
-  .switch.on { background: var(--android-green); }
-  .switch.on::after { transform: translateX(18px); background: #061b0f; }
-
-  /* 出包页固定底栏 */
-  .export-footer {
-    height: 74px;
-    padding: 0 44px;
-    border-top: 1px solid rgba(255,255,255,0.08);
-    background: rgba(11, 13, 18, 0.85);
-    backdrop-filter: blur(20px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  /* ================= SESSION PROGRESS VIEW ================= */
-  .session-wrap { padding: 30px 60px; flex: 1; overflow-y: auto; }
-  .queue-pills { display: flex; gap: 10px; margin-bottom: 22px; }
-  .q-pill {
-    padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
-    background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
-  }
-  .q-pill.done { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52,211,153,0.1); }
-  .q-pill.running { color: var(--android-green); border-color: var(--android-green); background: rgba(61,220,132,0.13); }
-
-  .big-progress-card {
-    padding: 24px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 18px;
-  }
-  .prog-bar-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 14px 0 18px; }
-  .prog-bar-fill { height: 100%; background: linear-gradient(90deg, var(--mac-blue), var(--android-green)); transition: width 0.35s ease; }
-  .step-list { display: flex; flex-direction: column; gap: 9px; }
-  .step-item { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,0.22); }
-
-  /* ================= 弹窗 / 子界面公共卡片网格 ================= */
-  .subpage-wrap { padding: 26px 48px; flex: 1; overflow-y: auto; }
-  .card-box {
-    padding: 18px 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 14px;
-  }
-  .card-box h3 { font-size: 14.5px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-
-  /* 安卓手机内悬浮菜单仿真器 */
-  .phone-frame {
-    width: 820px; height: 420px; margin: 18px auto 0; border-radius: 34px;
-    border: 6px solid #262b38; background: linear-gradient(135deg, #1b3142 0%, #16231e 55%, #2a1d17 100%);
-    position: relative; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
-    display: flex; justify-content: flex-end;
-  }
-  .phone-game-scene {
-    position: absolute; inset: 0; padding: 18px 24px;
-    display: flex; flex-direction: column; justify-content: space-between;
-  }
-  .hud-pill {
-    align-self: flex-start; padding: 5px 12px; border-radius: 999px;
-    background: rgba(0,0,0,0.58); border: 1px solid rgba(61,220,132,0.4);
-    font-size: 11.5px; font-weight: 700; color: var(--android-green); backdrop-filter: blur(10px);
-  }
-  .vpad-mock { display: flex; justify-content: space-between; align-items: flex-end; opacity: 0.48; }
-  .vpad-dpad { width: 96px; height: 96px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; font-size: 12px; }
-  .phone-overlay-drawer {
-    position: relative; z-index: 4; width: 350px; height: 100%;
-    background: rgba(12, 15, 22, 0.88); backdrop-filter: blur(26px);
-    border-left: 1px solid rgba(255,255,255,0.14); padding: 18px; overflow-y: auto;
-  }
+/* ===== Toast 与页脚 ===== */
+.toasts{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{padding:9px 16px;border-radius:999px;background:rgba(243,239,230,.96);color:var(--primary-ink);font-size:12.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:tin .2s ease;white-space:nowrap}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}}
+.foot{margin-top:12px;font-size:12px;color:var(--t3)}
 </style>
 </head>
 <body>
 
-  <!-- 顶部原型审核切换条 -->
-  <div class="review-switcher">
-    <span class="review-label">🔍 设计稿交互预览切换：</span>
-    <button class="review-tab active" onclick="switchScreen('home')">1. 主界面 · 主机风 Home</button>
-    <button class="review-tab" onclick="switchScreen('export')">2. 一键出包 + 折叠调优抽屉</button>
-    <button class="review-tab" onclick="switchScreen('session')">3. 出包实时进度与交付页</button>
-    <button class="review-tab" onclick="switchScreen('gamesettings')">4. 单游戏设置 & 三端存档互推</button>
-    <button class="review-tab" onclick="switchScreen('freespace')">5. 释放空间可视化清理</button>
-    <button class="review-tab" onclick="switchScreen('env')">6. 编译环境体检 & 首次引导</button>
-    <button class="review-tab" onclick="switchScreen('androidhud')">7. 安卓手机端 · 游戏内四指菜单</button>
+<!-- 审阅面板：只用于评审原型，不属于产品界面 -->
+<div class="review" id="review">
+  <span class="rv-tag">审阅面板 · Review panel<small>不属于产品界面</small></span>
+  <div class="rv-g"><span>屏幕</span>
+    <button class="rv-btn" data-a="rvView" data-v="home">Home</button>
+    <button class="rv-btn" data-a="rvView" data-v="export">出包页</button>
+    <button class="rv-btn" data-a="rvView" data-v="session">进度页</button>
   </div>
-
-  <!-- macOS 应用窗口仿真 -->
-  <div class="mac-window">
-    <div id="backdrop" class="backdrop-layer" style="background: radial-gradient(circle at 72% 28%, rgba(45, 138, 110, 0.52), rgba(22, 52, 88, 0.35) 48%, #090b10 85%);">
-      <div class="backdrop-scrim"></div>
-    </div>
-
-    <!-- 统一毛玻璃顶栏 -->
-    <div class="topbar">
-      <div class="topbar-left">
-        <div class="traffic-lights">
-          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
-        </div>
-        <div class="brand-line" onclick="switchScreen('home')">
-          <span class="brand-name">OmniNX</span>
-          <span class="brand-ver">v0.1.0 · Mac / iOS / Android</span>
-        </div>
-      </div>
-
-      <div class="topbar-right">
-        <button class="pill-btn" onclick="switchScreen('gamesettings')">👤 玩家 1</button>
-        <button class="pill-btn" title="Switch Pro 手柄已连接 · 支持全界面方向键与肩键操作">🎮 Pro 手柄</button>
-        <div class="search-box">
-          <span style="font-size:12px;opacity:0.65;">🔍</span>
-          <input id="searchInput" type="text" placeholder="搜索游戏、拼音或 Title ID" oninput="renderShelf()" />
-        </div>
-        <button class="pill-btn accent" onclick="alert('支持直接拖入包含本体/更新/DLC 的文件夹或 NSP/XCI/NSZ/NUP，自动按 Title ID 归并入库')">＋ 添加游戏</button>
-        <button class="pill-btn" onclick="switchScreen('env')"><span class="status-dot"></span> 环境与设置</button>
-      </div>
-    </div>
-
-    <div class="stage-area">
-
-      <!-- ==================== 1. 主界面 HOME ==================== -->
-      <div id="pane-home" class="view-pane active">
-        <div class="home-tabs-row">
-          <div class="group-tabs">
-            <button class="group-tab active" onclick="filterGroup('all', this)">全部 4</button>
-            <button class="group-tab" onclick="filterGroup('mac', this)">Mac 可直接玩 3</button>
-            <button class="group-tab" onclick="filterGroup('apk', this)">已出 Android 包 2</button>
-            <button class="group-tab" onclick="filterGroup('fav', this)">★ 收藏</button>
-          </div>
-          <div class="shoulder-hint">
-            <span class="kbd">LB</span> <span class="kbd">RB</span> 切换分组 · <span class="kbd">←</span> <span class="kbd">→</span> 选游戏 · <span class="kbd">RT</span> 启动/出包
-          </div>
-        </div>
-
-        <div id="shelf" class="shelf-scroll"></div>
-
-        <div class="hero-stage">
-          <div>
-            <div id="heroMeta" class="hero-meta-line"></div>
-            <div id="heroTitle" class="hero-title"></div>
-            <div id="heroButtons" class="hero-actions"></div>
-          </div>
-          <div class="drop-hint-card">
-            💡 <strong>零配置拖入即用</strong><br/>
-            把 NSP / XCI / NSZ 或 Switch 2 目录拖进窗口任意位置，自动合并更新包与 DLC
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 2. 一键多端出包页 EXPORT ==================== -->
-      <div id="pane-export" class="view-pane">
-        <div class="export-scroll">
-          <div class="export-header-card">
-            <div class="export-game-left">
-              <div id="expCover" class="mini-cover"></div>
-              <div>
-                <div style="font-size:18px;font-weight:800;" id="expTitle">塞尔达传说：王国之泪</div>
-                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;" id="expSub">
-                  已自动捆绑：本体 v1.0.0 + 更新包 v1.2.1 · 共享构建种子就绪
-                </div>
-              </div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:11.5px;color:var(--text-tertiary);font-family:monospace;" id="expTid">0100F2C0115B6000</div>
-              <div style="font-size:12px;color:var(--ok);margin-top:4px;">✓ 密钥与原件校验通过</div>
-            </div>
-          </div>
-
-          <div class="section-label">
-            <span>出包到哪些平台（支持多选，共用一次解包与 SPIR-V 着色器拆分）</span>
-            <span style="font-size:12px;color:var(--text-tertiary);">三端存档与 romfs.img 100% 互通</span>
-          </div>
-
-          <div class="platform-grid">
-            <div id="card-mac" class="plat-card checked-mac" onclick="toggleTarget('mac')">
-              <div class="plat-top">
-                <div class="plat-name">💻 这台 Mac</div>
-                <div class="check-circle">✓</div>
-              </div>
-              <div class="plat-desc">生成 Apple Silicon 原生 .app 应用，出完直接在游戏库点「开始游戏」畅玩</div>
-              <div class="plat-foot"><span style="color:var(--mac-blue)">Metal 3 直连</span><span>预计约 7 分钟</span></div>
-            </div>
-
-            <div id="card-ios" class="plat-card" onclick="toggleTarget('ios')">
-              <div class="plat-top">
-                <div class="plat-name">📱 iPhone / iPad</div>
-                <div class="check-circle"></div>
-              </div>
-              <div class="plat-desc">编译轻量框架推入 OmniNX 共享壳（不占 3 个签名槽位），或导出独立自签 .ipa</div>
-              <div class="plat-foot"><span style="color:var(--ios-amber)">iOS 16+ 免 JIT</span><span>复用缓存 +3 分钟</span></div>
-            </div>
-
-            <div id="card-android" class="plat-card checked-android" onclick="toggleTarget('android')">
-              <div class="plat-top">
-                <div class="plat-name">🤖 Android 独立 APK</div>
-                <div class="check-circle">✓</div>
-              </div>
-              <div class="plat-desc">免 Android Studio 直编独立桌面游戏 .apk + 外置数据包，永久签名，内置骁龙 Turnip 加载器</div>
-              <div class="plat-foot"><span style="color:var(--android-green)">路线B 纯C Vulkan</span><span>复用缓存 +2 分钟</span></div>
-            </div>
-          </div>
-
-          <!-- Android 动态设备选择条 -->
-          <div id="bar-android" class="device-bar">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="color:var(--android-green);font-weight:800;">🤖 安卓交付方式</span>
-              <span style="color:var(--text-secondary);font-size:12px;">已通过内置 ADB 识别 USB 手机</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <select class="select-pill">
-                <option>⚡ 一键安装 APK 并直推数据包至：Xiaomi 15 Pro (骁龙 8 Elite · 16GB)</option>
-                <option>OnePlus 13 (骁龙 8 Elite · USB 已授权)</option>
-                <option>仅在 Mac 导出 .apk 与数据包文件夹（不连手机）</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- iOS 动态设备选择条 -->
-          <div id="bar-ios" class="device-bar" style="display:none;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span style="color:var(--ios-amber);font-weight:800;">📱 苹果交付方式</span>
-              <span style="color:var(--text-secondary);font-size:12px;">共享壳免重装直推</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <select class="select-pill">
-                <option>USB 直推共享壳：Fulin's iPhone 17 Pro</option>
-                <option>导出自签 .ipa + romfs.img（供 SideStore / AltStore 导入）</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- ★ 核心亮点：默认折叠的『引擎与高级调优』抽屉 ★ -->
-          <div id="tuningDrawer" class="tuning-drawer">
-            <div class="drawer-header" onclick="toggleDrawer()">
-              <div class="drawer-title">
-                <span class="chevron">▸</span>
-                <span>引擎与高级调优（默认自动最优，新手无需修改）</span>
-              </div>
-              <div id="drawerSummary" class="drawer-summary">当前自动：Mac 特调引擎 + 安卓预置 Turnip 驱动</div>
-            </div>
-
-            <div class="drawer-body">
-              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-top:8px;">
-                1. Mac / iOS 构建引擎选择（Android 固定走 OmniNX 纯 C Vulkan 直连管线）
-              </div>
-              <div id="engineCards" class="engine-options"></div>
-
-              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin:12px 0 4px;">
-                2. Android 专项调优与苹果兼容开关
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <div>随 APK 预置骁龙 Mesa Turnip 推荐驱动包（v25.1.0-R18）</div>
-                  <div class="toggle-sub">骁龙 8 Gen 2 / Gen 3 / 8 Elite 强烈推荐开启，原生硬件解码 BC1-BC7 纹理；天玑机型运行时自动跳过</div>
-                </div>
-                <div class="switch on" onclick="this.classList.toggle('on')"></div>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <div>将 RomFS 资源打入单个全内置 APK（All-in-One APK）</div>
-                  <div class="toggle-sub">仅建议小于 1.5 GB 的小型独立游戏开启；大型游戏默认外置 romfs.img，更新引擎无需重传十几 GB 数据</div>
-                </div>
-                <div class="switch" onclick="this.classList.toggle('on')"></div>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <div>老款 iPhone 纹理兼容转码（GPU BC → ASTC 4x4）</div>
-                  <div class="toggle-sub">仅在 iPhone 14 / A16 及更早不支持硬件 BC 纹理解码的苹果设备上需要开启</div>
-                </div>
-                <div class="switch" onclick="this.classList.toggle('on')"></div>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <div>保留跨平台构建种子（build-seeds）</div>
-                  <div class="toggle-sub">出包后即使删掉原始 NSP，日后给新手机出包或升级引擎仅需 1 分钟</div>
-                </div>
-                <div class="switch on" onclick="this.classList.toggle('on')"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="export-footer">
-          <div style="font-size:12.5px;color:var(--text-secondary);">
-            输出位置：<code style="color:var(--text-primary);">~/Library/Application Support/OmniNX/exports</code>
-            <button class="pill-btn" style="height:26px;margin-left:8px;font-size:11.5px;">更改目录</button>
-          </div>
-          <div style="display:flex;gap:12px;">
-            <button class="btn-secondary" onclick="switchScreen('home')">取消 <span class="kbd">B</span></button>
-            <button id="startExportBtn" class="btn-primary" onclick="startSimulatedExport()">开始出包 · 2 个平台 <span class="kbd">RT</span></button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 3. 出包实时进度与交付页 SESSION ==================== -->
-      <div id="pane-session" class="view-pane">
-        <div class="session-wrap">
-          <div class="queue-pills">
-            <span class="q-pill done">✓ 1/2 这台 Mac (.app 已就绪 · 6m12s)</span>
-            <span class="q-pill running">⚡ 2/2 Android 独立 APK (复用 SPIR-V 与 romfs.img · 冲刺中)</span>
-          </div>
-
-          <div class="big-progress-card">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;">
-              <div>
-                <div style="font-size:20px;font-weight:800;">正在合成并签名 Android 独立安装包 + ADB 高速推送…</div>
-                <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">
-                  当前速率：84.6 MiB/s · 已自动省去重复解包与着色器提取耗时
-                </div>
-              </div>
-              <div style="text-align:right;">
-                <span style="font-size:28px;font-weight:800;color:var(--android-green);" id="simPct">88%</span>
-                <div style="font-size:12px;color:var(--text-tertiary);">预计还需 25 秒</div>
-              </div>
-            </div>
-
-            <div class="prog-bar-track">
-              <div id="simBar" class="prog-bar-fill" style="width: 88%;"></div>
-            </div>
-
-            <div class="step-list">
-              <div class="step-item"><span>✓ 1. 复用已解包 ExeFS 与共享 romfs.img（16.3 GB 零拷贝克隆）</span><span style="color:var(--ok)">0.4s</span></div>
-              <div class="step-item"><span>✓ 2. ARM64 静态指令改写（目标 ABI: android-arm64 · Bionic TLS 探针 + 屏障加固）</span><span style="color:var(--ok)">4.8s</span></div>
-              <div class="step-item"><span>✓ 3. SPIR-V 着色器 Vulkan 兼容性修正与管线包封装（26,999 支）</span><span style="color:var(--ok)">19.2s</span></div>
-              <div class="step-item"><span>✓ 4. NDK clang/ld.lld 链接 libomninx_game.so + mkapk.py 16KB 对齐 V3 签名</span><span style="color:var(--ok)">6.1s</span></div>
-              <div class="step-item" style="border:1px solid rgba(61,220,132,0.35);">
-                <span style="color:var(--android-green);font-weight:700;">↻ 5. ADB 安装 org.omninx.game.0100f2c0115b6000 并推送 romfs.img 至 Xiaomi 15 Pro</span>
-                <span style="color:var(--android-green)">14.4 / 16.3 GB</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="card-box" style="display:flex;justify-content:space-between;align-items:center;">
-            <div>
-              <div style="font-size:14px;font-weight:800;color:var(--ok);">🎉 这台 Mac 版本已率先完成，现在就能边玩边等手机推送结束</div>
-              <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">产物：塞尔达传说 王国之泪 (MacNativeGames).app · 独立 APK 将落盘至 exports/android/</div>
-            </div>
-            <div style="display:flex;gap:10px;">
-              <button class="btn-secondary" style="height:38px;font-size:13px;" onclick="switchScreen('home')">返回游戏库</button>
-              <button class="btn-primary" style="height:38px;font-size:13px;" onclick="document.getElementById('simPct').textContent='100%';document.getElementById('simBar').style.width='100%';alert('✓ 已安装至 Xiaomi 15 Pro 并自动在手机端拉起游戏！')">模拟完成并在手机启动</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 4. 单游戏设置 & 三端存档互推 ==================== -->
-      <div id="pane-gamesettings" class="view-pane">
-        <div class="subpage-wrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-            <div>
-              <h2 style="font-size:22px;font-weight:800;">单游戏设置与三端存档中心 · 塞尔达传说：王国之泪</h2>
-              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">这里的改动在下次启动游戏时立即生效，无需重新出包</p>
-            </div>
-            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">完成</button>
-          </div>
-
-          <div class="card-box">
-            <h3>🔄 三端原生存档互通（Mac ↔ iPhone ↔ Android 零转换直通）</h3>
-            <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
-              因为三端共用纯 C <code>dm/host</code> 文件系统，存档格式 100% 相同；每次互推前自动在本机留存一份时间戳备份防误覆盖
-            </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button class="pill-btn accent" onclick="alert('已从 Xiaomi 15 Pro (/sdcard/Android/media/org.omninx.game.0100f2c0115b6000/saves) 拉取最新存档到这台 Mac！')">⬅ 从已连安卓手机 (Xiaomi 15 Pro) 拉回存档</button>
-              <button class="pill-btn" onclick="alert('已将这台 Mac 的最新存档推送至 Xiaomi 15 Pro！')">➡ 把这台 Mac 存档推到安卓手机接着玩</button>
-              <button class="pill-btn">📂 打开本机存档与历史备份目录</button>
-            </div>
-          </div>
-
-          <div class="card-box">
-            <h3>🎨 画面、语言与帧率</h3>
-            <div class="toggle-row" style="border-top:none;">
-              <span>游戏内语言</span>
-              <select class="select-pill"><option>跟随设备系统语言（简体中文）</option><option>日文</option><option>English</option></select>
-            </div>
-            <div class="toggle-row">
-              <div><div>解锁 60 帧动态补丁</div><div class="toggle-sub">发热严重时可在手机端四指菜单随时切回 30 帧省电</div></div>
-              <div class="switch on" onclick="this.classList.toggle('on')"></div>
-            </div>
-            <div class="toggle-row">
-              <div><div>自适应超宽屏满屏比例（铺满 Mac 刘海屏与手机 20:9 全面屏）</div></div>
-              <div class="switch on" onclick="this.classList.toggle('on')"></div>
-            </div>
-          </div>
-
-          <div class="card-box">
-            <h3>✨ 金手指与虚拟 Amiibo（已自动按当前 Build ID 过滤）</h3>
-            <div class="toggle-row" style="border-top:none;">
-              <span>[v1.2.1 匹配] 武器与盾牌耐久度不减</span>
-              <div class="switch on" onclick="this.classList.toggle('on')"></div>
-            </div>
-            <div class="toggle-row">
-              <span>[v1.2.1 匹配] 滑翔伞精力无限</span>
-              <div class="switch" onclick="this.classList.toggle('on')"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 5. 释放空间可视化清理 ==================== -->
-      <div id="pane-freespace" class="view-pane">
-        <div class="subpage-wrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-            <div>
-              <h2 style="font-size:22px;font-weight:800;">释放空间 · 塞尔达传说：王国之泪</h2>
-              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">本机共占用 21.4 GB（由于 APFS 零拷贝克隆，Mac 包与安卓导出包共用同一份 16.3 GB romfs.img）</p>
-            </div>
-            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">关闭</button>
-          </div>
-
-          <div class="card-box">
-            <div style="display:flex;height:14px;border-radius:999px;overflow:hidden;margin-bottom:14px;">
-              <div style="width:68%;background:var(--mac-blue);" title="共享 romfs.img 16.3GB"></div>
-              <div style="width:16%;background:var(--android-green);" title="构建种子与着色器缓存 3.6GB"></div>
-              <div style="width:12%;background:var(--ios-amber);" title="Android 导出 APK 副本"></div>
-              <div style="width:4%;background:var(--ok);" title="游戏存档 64MB"></div>
-            </div>
-            <div class="toggle-row" style="border-top:none;">
-              <div><div><strong>[可清理]</strong> Android 本地导出暂存包（APK + 独立镜像引用）</div><div class="toggle-sub">已推入手机的游戏不受影响 · 约释放 1.5 GB</div></div>
-              <input type="checkbox" checked style="width:18px;height:18px;" />
-            </div>
-            <div class="toggle-row">
-              <div><div><strong>[可清理]</strong> 离线着色器中间编译缓存</div><div class="toggle-sub">下次重编时需重新跑 SPIR-V 编译 · 约释放 2.1 GB</div></div>
-              <input type="checkbox" style="width:18px;height:18px;" />
-            </div>
-            <div class="toggle-row">
-              <div><div><strong>[建议保留]</strong> 跨平台持久化构建种子（build-seeds）</div><div class="toggle-sub">保留它即可在删掉原版 NSP 后仍保持 1 分钟重编能力 · 1.5 GB</div></div>
-              <input type="checkbox" style="width:18px;height:18px;" />
-            </div>
-            <div class="toggle-row">
-              <div><div style="color:var(--ok);font-weight:700;">🔒 游戏原生存档与自动备份快照（受保护，禁止在此清理）</div><div class="toggle-sub">共 64 MB · 含 3 份历史防丢快照</div></div>
-              <span style="font-size:12px;color:var(--text-tertiary);">永久保护</span>
-            </div>
-          </div>
-          <button class="btn-primary" onclick="alert('已安全清理选中缓存 1.5 GB，游戏存档完好无损！')">清理所选项（释放 1.5 GB）</button>
-        </div>
-      </div>
-
-      <!-- ==================== 6. 编译环境体检 & 首次引导 ==================== -->
-      <div id="pane-env" class="view-pane">
-        <div class="subpage-wrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
-            <div>
-              <h2 style="font-size:22px;font-weight:800;">编译环境自检与独立隔离设置</h2>
-              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">所有工具链均隔离安装在 ~/Library/Application Support/OmniNX/toolchains，绝不污染系统环境或要求安装 Android Studio</p>
-            </div>
-            <button class="btn-secondary" style="height:36px;font-size:13px;" onclick="switchScreen('home')">完成</button>
-          </div>
-
-          <div class="card-box">
-            <h3>🩺 全平台工具链一键体检（不做防御拦截，缺什么点一下自动配齐）</h3>
-            <div class="toggle-row" style="border-top:none;"><span>✓ 游戏解密密钥（prod.keys）</span><span style="color:var(--ok);font-weight:700;">已就绪 · 168 项密钥校验通过</span></div>
-            <div class="toggle-row"><span>✓ Apple Silicon Xcode & Metal 着色器工具链</span><span style="color:var(--ok);font-weight:700;">Xcode 27.2 · 就绪</span></div>
-            <div class="toggle-row"><span>✓ .NET 10 SDK & 隔离 Python 运行环境</span><span style="color:var(--ok);font-weight:700;">10.0.403 · 就绪</span></div>
-            <div class="toggle-row">
-              <div>
-                <div>✓ Android NDK 精简交叉工具链（clang + ld.lld + 16KB 页对齐门禁）</div>
-                <div class="toggle-sub">无需 JDK / Gradle / Android Studio，配合纯 Python mkapk.py 秒出独立签名 APK</div>
-              </div>
-              <span style="color:var(--android-green);font-weight:700;">r29-minimal (182 MB) · 就绪</span>
-            </div>
-            <div class="toggle-row">
-              <div>
-                <div>✓ Android Platform-Tools（ADB 高速直推）& 骁龙 Turnip 驱动仓库</div>
-                <div class="toggle-sub">内置您的专属持久化签名证书 omninx-user.p12（支持备份，重编升级覆盖安装永不丢存档）</div>
-              </div>
-              <button class="pill-btn" style="height:28px;font-size:12px;">备份安卓签名证书</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 7. 安卓手机端 · 游戏内四指菜单仿真 ==================== -->
-      <div id="pane-androidhud" class="view-pane">
-        <div style="padding:18px 44px 0;display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <h2 style="font-size:19px;font-weight:800;">📱 Android 独立游戏 APK 运行期内置悬浮菜单预览</h2>
-            <p style="font-size:12px;color:var(--text-secondary);">每款编译出的独立 .apk 自带轻量原生悬浮抽屉（手机四指轻点或右上角内滑呼出，免退游戏调驱动/按键/金手指）</p>
-          </div>
-          <button class="btn-secondary" style="height:34px;font-size:12.5px;" onclick="switchScreen('home')">返回桌面端</button>
-        </div>
-
-        <div class="phone-frame">
-          <div class="phone-game-scene">
-            <div class="hud-pill">OmniNX Native · 60 FPS · PSS 3.6 GB · Adreno 830 (Turnip v25.1)</div>
-            <div style="color:rgba(255,255,255,0.28);font-size:22px;font-weight:800;align-self:center;">[ 手机实机 Vulkan 直连渲染画面区 ]</div>
-            <div class="vpad-mock">
-              <div class="vpad-dpad">十字键 / 摇杆</div>
-              <div class="vpad-dpad">Y · X · B · A</div>
-            </div>
-          </div>
-
-          <div class="phone-overlay-drawer">
-            <div style="font-size:15px;font-weight:800;margin-bottom:4px;">⚙ OmniNX 游戏快捷面板</div>
-            <div style="font-size:11px;color:var(--android-green);margin-bottom:14px;">org.omninx.game.0100f2c0115b6000 · 16KB 页对齐已启用</div>
-
-            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">骁龙 GPU 驱动热配置（libadrenotools）</div>
-            <select class="select-pill" style="width:100%;margin-bottom:12px;">
-              <option>🚀 Mesa Turnip v25.1.0-R18（随包推荐）</option>
-              <option>📂 从手机本地导入自定义 .adpkg/.zip 驱动…</option>
-              <option>系统原厂 Qualcomm Vulkan 驱动</option>
-            </select>
-
-            <div class="toggle-row"><span>显示触屏虚拟手柄</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
-            <div class="toggle-row"><span>原地拖拽 / 缩放虚拟按键布局</span><button class="pill-btn" style="height:26px;font-size:11px;">进入编辑</button></div>
-            <div class="toggle-row"><span>内部分辨率倍率</span><select class="select-pill" style="padding:3px 8px;"><option>1.0x (原生 1080p)</option><option>0.75x (省电降温)</option><option>1.5x (2K 锐利)</option></select></div>
-            <div class="toggle-row"><span>金手指：武器耐久无限（秒级热生效）</span><div class="switch on" onclick="this.classList.toggle('on')"></div></div>
-            <div style="display:flex;gap:8px;margin-top:14px;">
-              <button class="pill-btn" style="flex:1;justify-content:center;font-size:11.5px;">导出存档</button>
-              <button class="pill-btn" style="flex:1;justify-content:center;font-size:11.5px;color:var(--warn);">分享诊断包</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    </div>
+  <label><input type="checkbox" id="rvEmpty">Home 空状态</label>
+  <div class="rv-g"><span>adb 状态</span><select id="rvAdb"></select></div>
+  <label><input type="checkbox" id="rvPreFail">预检失败</label>
+  <label><input type="checkbox" id="rvFirstKey">首次出 Android 包</label>
+  <div class="rv-g"><span>进度</span>
+    <button class="rv-btn" data-a="rvSess" data-v="run">进行中</button>
+    <button class="rv-btn" data-a="rvSess" data-v="fail">失败</button>
+    <button class="rv-btn" data-a="rvSess" data-v="done">完成</button>
   </div>
+  <div class="rv-g"><span>失败原因</span><select id="rvFail"></select></div>
+  <div class="rv-g"><span>Android 完成</span>
+    <button class="rv-btn" data-a="rvApk" data-v="0">已安装到手机</button>
+    <button class="rv-btn" data-a="rvApk" data-v="1">只导出文件</button>
+  </div>
+</div>
+
+<div class="win" id="win">
+  <div class="backdrop" id="backdrop"></div><div class="scrim"></div>
+
+  <header class="top">
+    <div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+    <div class="brand" data-a="goHome"><span data-brand></span><small>MVP 原型</small></div>
+    <div class="sp"></div>
+    <label class="search">🔍<input id="search" placeholder="搜索名称、全拼或 TitleID" autocomplete="off"></label>
+    <div class="pill-wrap"><button class="pill" id="devPill" data-a="pop"></button><div class="pop" id="pop"></div></div>
+    <button class="pill accent" data-a="addGame">＋ 添加游戏</button>
+  </header>
+
+  <!-- Home -->
+  <section class="view" id="vHome">
+    <div class="col" id="homeLib">
+      <div class="tabs" id="homeTabs"></div>
+      <div class="shelf" id="shelf"></div>
+      <div class="hero" id="hero"></div>
+    </div>
+    <div class="empty-wrap" id="homeEmpty">
+      <div class="empty">
+        <h2>欢迎使用 <span data-brand></span></h2>
+        <p class="sub">两步开始：导入密钥，再拖入游戏</p>
+        <div class="steps">
+          <button class="step" id="stepKeys" data-a="importKeys">
+            <span class="n">1</span><h3>导入 prod.keys</h3>
+            <p>把 prod.keys 拖到这里，或点击选择文件。导入后当场校验</p>
+            <span class="fmt" id="keysState"></span>
+          </button>
+          <button class="step" id="stepGame" data-a="firstGame">
+            <span class="n">2</span><h3>拖入第一款游戏</h3>
+            <p>按 TitleID 自动合并本体、最新更新和 DLC</p>
+            <span class="fmt"><span>文件夹</span><span>NSP</span><span>XCI</span><span>NSZ</span><span>XCZ</span><span>Switch 2 NUP / 导出目录</span></span>
+          </button>
+        </div>
+        <p class="legal">只支持你自己合法提取的游戏和密钥 · <span data-brand></span> 不提供任何游戏、密钥或固件</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 出包页 -->
+  <section class="view" id="vExport">
+    <div class="scroll" id="exScroll">
+      <div class="ehead" id="exHead"></div>
+      <div class="sec">出包到哪些平台</div>
+      <div class="plats" id="exPlats"></div>
+      <div class="dev" id="exDev"></div>
+      <div class="drawer" id="exDrawer"></div>
+    </div>
+    <div class="pre" id="pre"></div>
+    <footer class="bar">
+      <span>导出目录</span><span class="path" id="exPath"></span><button class="link" data-a="changeDir">更改</button>
+      <span class="sp"></span><span class="why" id="exWhy"></span>
+      <button class="btn md" data-a="goHome">取消</button>
+      <button class="btn pri md" id="exStart" data-a="startExport"></button>
+    </footer>
+  </section>
+
+  <!-- 进度页 -->
+  <section class="view" id="vSession">
+    <div class="scroll">
+      <div class="shead" id="ssHead"></div>
+      <div class="overall" id="ssOverall"></div>
+      <div class="obar" id="ssBar"><i id="ssBarFill"></i></div>
+      <div id="ssFail"></div>
+      <div class="pcards" id="ssCards"></div>
+      <div class="notices" id="ssNotice"></div>
+      <div class="logd" id="ssLog">
+        <div class="logh">日志<span class="sp"></span>
+          <button class="btn sm" data-a="toggleLog" id="ssLogBtn">展开日志</button>
+          <button class="btn sm" data-a="copyDiag">复制诊断摘要</button>
+        </div>
+        <div class="logb" id="ssLogBody"></div>
+      </div>
+    </div>
+    <footer class="bar" id="ssFoot"></footer>
+  </section>
+
+  <!-- 签名密钥弹窗 -->
+  <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+
+<p class="foot">原型中的数字均为示例占位</p>
 
 <script>
-  const GAMES = [
-    {
-      id: '0100F2C0115B6000',
-      title: '塞尔达传说：王国之泪',
-      pinyin: 'seerdachuanshuo wangguozhilei totk',
-      ver: 'v1.2.1 · 本体 + 更新包 · 16.3 GB',
-      ns2: false,
-      macReady: true,
-      iosReady: true,
-      apkReady: true,
-      fav: true,
-      tunedName: 'MacNativeGames 王泪专版特调',
-      tunedDesc: '解锁动态 60 帧、修复阴影与草地回读、优化 Apple Silicon 着色器卡顿',
-      grad: 'linear-gradient(145deg, #134e4a 0%, #0f172a 65%, #1e3a5f 100%)',
-      backdrop: 'radial-gradient(circle at 72% 28%, rgba(45, 168, 130, 0.50), rgba(22, 62, 108, 0.36) 48%, #090b10 85%)'
-    },
-    {
-      id: '0400486024DEC000',
-      title: '塞尔达传说：时之笛 (Switch 2)',
-      pinyin: 'seerdachuanshuo shizhidi oot ns2',
-      ver: 'v1.1.0 · NUP 容器 · 6.8 GB',
-      ns2: true,
-      macReady: true,
-      iosReady: false,
-      apkReady: true,
-      fav: true,
-      tunedName: 'Kid with Sword 时之笛专版引擎',
-      tunedDesc: 'Switch 2 原生 60fps 光流补帧、高清纹理 Mod 与虚拟 Amiibo 深度支持',
-      grad: 'linear-gradient(145deg, #1e4620 0%, #422006 70%, #0c1410 100%)',
-      backdrop: 'radial-gradient(circle at 70% 25%, rgba(180, 130, 40, 0.46), rgba(28, 88, 48, 0.35) 50%, #090b10 85%)'
-    },
-    {
-      id: '0400C3F00006E000',
-      title: '马力欧卡丁车：世界',
-      pinyin: 'maliou kadingche shijie mkw',
-      ver: 'v1.8.0 · Switch 2 导出目录 · 21.2 GB',
-      ns2: true,
-      macReady: true,
-      iosReady: false,
-      apkReady: false,
-      fav: false,
-      tunedName: 'No Lag Kart 多人分屏特调引擎',
-      tunedDesc: '针对 1.8.0 优化 2–4 人本地分屏帧率与 NVN2 稀疏纹理池开销',
-      grad: 'linear-gradient(145deg, #7f1d1d 0%, #1e3a8a 68%, #090d16 100%)',
-      backdrop: 'radial-gradient(circle at 72% 26%, rgba(220, 58, 58, 0.46), rgba(37, 99, 235, 0.32) 50%, #090b10 85%)'
-    },
-    {
-      id: '010013C00E930000',
-      title: '空洞骑士：丝之歌',
-      pinyin: 'kongdongqishi sizhige silksong',
-      ver: 'v1.0.2 · 本体 NSP · 4.2 GB',
-      ns2: false,
-      macReady: false,
-      iosReady: false,
-      apkReady: false,
-      fav: false,
-      tunedName: null,
-      tunedDesc: null,
-      grad: 'linear-gradient(145deg, #881337 0%, #31102f 65%, #09090b 100%)',
-      backdrop: 'radial-gradient(circle at 72% 28%, rgba(190, 24, 60, 0.48), rgba(76, 29, 149, 0.28) 50%, #090b10 85%)'
-    }
-  ];
+'use strict';
+const BRAND = 'CastNX'; // 品牌名只在这里定义
 
-  let selectedIdx = 0;
-  let currentGroup = 'all';
-  let targets = { mac: true, ios: false, android: true };
-  let chosenEngine = 'tuned';
+const $ = id => document.getElementById(id);
 
-  function renderShelf() {
-    const q = document.getElementById('searchInput').value.trim().toLowerCase();
-    const shelf = document.getElementById('shelf');
-    shelf.innerHTML = '';
+const GAMES = [
+  { name: '塞尔达传说：王国之泪', en: 'The Legend of Zelda: Tears of the Kingdom', py: 'saierdachuanshuowangguozhilei', tid: '0100F2C0115B6000', sw: 1,
+    base: 'v1.0.0', upd: 'v1.2.1', dlc: 0, big: true, android: { t: '未验证', c: '' }, built: { mac: true, apk: false },
+    tuned: { name: 'MacNativeGames 特调', label: 'MacNativeGames 特调 · 王国之泪专版', compat: '存档仅部分互通' },
+    art: 'linear-gradient(145deg,#134e4a 0%,#0f172a 65%,#1e3a5f 100%)',
+    bg: 'radial-gradient(circle at 72% 28%,rgba(45,168,130,.5),rgba(22,62,108,.36) 48%,#0B0D12 85%)' },
+  { name: '塞尔达传说：时之笛', en: 'The Legend of Zelda: Ocarina of Time', py: 'saierdachuanshuoshizhidi', tid: '0400486024DEC000', sw: 2,
+    base: 'v1.0.0', upd: '', dlc: 0, big: false, android: { t: '已在 Find X10 进局', c: 'ok' }, built: { mac: true, apk: true },
+    tuned: { name: 'Kid with Sword 特调', label: 'Kid with Sword 特调 · 仅 Mac', compat: '存档可能不互通' },
+    art: 'linear-gradient(145deg,#1e4620 0%,#422006 70%,#0c1410 100%)',
+    bg: 'radial-gradient(circle at 70% 25%,rgba(180,130,40,.46),rgba(28,88,48,.35) 50%,#0B0D12 85%)' },
+  { name: '马力欧卡丁车 世界', en: 'Mario Kart World', py: 'maliouakadingcheshijie', tid: '0400C3F00006E000', sw: 2,
+    base: 'v1.0.0', upd: 'v1.9.0', dlc: 0, big: true, android: { t: '未验证', c: '' }, built: { mac: false, apk: false },
+    tuned: { name: 'No Lag Kart 特调', label: 'No Lag Kart 特调 · 仅 Mac', compat: '存档可能不互通' },
+    art: 'linear-gradient(145deg,#7f1d1d 0%,#1e3a8a 68%,#090d16 100%)',
+    bg: 'radial-gradient(circle at 72% 26%,rgba(220,58,58,.46),rgba(37,99,235,.32) 50%,#0B0D12 85%)' },
+  { name: '空洞骑士：丝之歌', en: 'Hollow Knight: Silksong', py: 'kongdongqishisizhige', tid: '010013C00E930000', sw: 1,
+    base: 'v1.0.0', upd: 'v1.0.2', dlc: 0, big: false, android: { t: '可玩', c: 'ok' }, built: { mac: false, apk: false },
+    tuned: null,
+    art: 'linear-gradient(145deg,#881337 0%,#31102f 65%,#09090b 100%)',
+    bg: 'radial-gradient(circle at 72% 28%,rgba(190,24,60,.48),rgba(76,29,149,.28) 50%,#0B0D12 85%)' },
+];
 
-    const visible = GAMES.map((g, idx) => ({ g, idx })).filter(({ g }) => {
-      if (currentGroup === 'mac' && !g.macReady) return false;
-      if (currentGroup === 'apk' && !g.apkReady) return false;
-      if (currentGroup === 'fav' && !g.fav) return false;
-      if (q && !(g.title.toLowerCase().includes(q) || g.pinyin.includes(q) || g.id.toLowerCase().includes(q))) return false;
-      return true;
-    });
+const DEVICES = [
+  { name: 'OPPO Find X10', short: 'Find X10', soc: '天玑 9600', os: 'Android 16', free: '212 GB', gpu: 'Mali' },
+  { name: 'Pixel 9 Pro XL', short: 'Pixel 9 Pro XL', soc: 'Tensor G4', os: 'Android 16', free: '88 GB', gpu: 'Mali' },
+];
 
-    if (visible.length > 0 && !visible.some(x => x.idx === selectedIdx)) {
-      selectedIdx = visible[0].idx;
-    }
+// 规范 §4.4：顶栏胶囊和出包页设备栏共用
+const ADB = {
+  noadb:    { label: '未安装 adb', pill: '需要连接工具', dot: 'warn', msg: '需要安装 Android 连接工具（约 X MB）', act: '安装' },
+  none:     { label: '没有设备', pill: '没有设备', dot: '', msg: '用数据线连接手机，或使用无线调试', act: '如何开启 USB 调试' },
+  unauth:   { label: '未授权', pill: '等待授权', dot: 'warn', msg: '请在手机上点「允许 USB 调试」', wait: '自动检测中' },
+  offline:  { label: '离线', pill: '连接不稳定', dot: 'err', msg: '连接不稳定，请重新插拔', act: '重试' },
+  multi:    { label: '多台设备', pill: '2 台设备', dot: 'ok', ready: true },
+  ready:    { label: '就绪', pill: '已连接', dot: 'ok', ready: true },
+  confirm:  { label: '等待手机确认安装', pill: '等待手机确认', dot: 'warn', msg: '请在手机上确认安装（ColorOS 可能要求输入账号密码）', wait: '自动等待中', ready: true },
+  wireless: { label: '无线调试配对', pill: '无线调试', dot: '', msg: '使用无线调试连接手机', act: '配对…' },
+};
 
-    visible.forEach(({ g, idx }) => {
-      const el = document.createElement('div');
-      el.className = 'game-tile' + (idx === selectedIdx ? ' selected' : '');
-      el.onclick = () => { selectedIdx = idx; renderShelf(); };
-      el.innerHTML = `
-        <div class="tile-art" style="background:${g.grad}"></div>
-        ${g.ns2 ? '<span class="tile-ns2">NS2</span>' : ''}
-        <div class="tile-badges">
-          ${g.macReady ? '<span class="p-badge p-mac">Mac</span>' : ''}
-          ${g.iosReady ? '<span class="p-badge p-ios">iOS</span>' : ''}
-          ${g.apkReady ? '<span class="p-badge p-apk">APK</span>' : ''}
-        </div>
-        <div class="tile-title">${g.title}</div>
-      `;
-      shelf.appendChild(el);
-    });
+// 规范 §4.5 失败状态
+const FAILS = {
+  space:     { label: '手机空间不足', p: 'android', ms: 4, t: '手机剩余空间不足：还差 8.4 GB', d: '清理手机后重试，已完成的步骤不会重做', act: '空间够了，重试' },
+  denied:    { label: '拒绝安装', p: 'android', ms: 4, t: '安装被拒绝：手机上点了「取消安装」', d: '重新安装时，请在手机上点「继续安装」', act: '重新安装' },
+  download:  { label: '工具下载失败', p: 'android', ms: 1, t: 'Android 组件下载失败：网络连接中断', d: '已下载的部分会保留', act: '重试' },
+  noprofile: { label: '没有 Profile', p: 'mac', ms: 1, t: '这款游戏还没有 Profile', d: '可以尝试实验构建，不保证能进入游戏', act: '尝试实验构建' },
+  build:     { label: '构建失败', p: 'mac', ms: 3, t: '构建失败：链接与打包阶段出错', d: '保存完整报告后，可以附在问题反馈里', act: '保存完整报告' },
+};
 
-    updateHero();
+const MS = ['解包', '改写游戏代码', '翻译着色器', '链接与打包', '安装与推送数据'];
+const NUM = ['①', '②', '③', '④', '⑤'];
+const PLAT = {
+  mac: { name: '这台 Mac', icon: '💻', color: 'var(--mac)' },
+  android: { name: 'Android', icon: '🤖', color: 'var(--android)' },
+};
+
+const S = {
+  view: 'home', gi: 0, group: 'all', q: '', empty: false, keysOk: false,
+  adb: 'ready', dev: 0, pairOpen: false, exportOnly: false,
+  plat: { mac: true, android: true }, macEng: null, drawer: false, forcePre: false, keyDone: false,
+  pre: null, keyStep: 'choose', keyLoc: '',
+  sess: { state: 'run', fail: 'space', plats: [], prog: {}, t: 0, speed: 0, timer: null, logs: [], logOpen: false, lastMs: {} },
+};
+
+const game = () => GAMES[S.gi];
+const devStr = d => `${d.name} · ${d.soc} · ${d.os} · 剩余 ${d.free} · GPU ${d.gpu}`;
+const verOf = g => g.upd || g.base;
+const contentOf = g => (g.upd ? '本体 + 更新' : '本体') + (g.dlc ? ` + ${g.dlc} 项 DLC` : '');
+const fmtT = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+/* ===== 设备状态（顶栏胶囊 + 弹出层 + 出包页设备栏） ===== */
+function devMsg() {
+  const a = ADB[S.adb], d = DEVICES[S.dev];
+  if (S.adb === 'ready') return `<span class="dot ok"></span><span>${devStr(d)}</span>`;
+  if (S.adb === 'multi') {
+    return `<span class="dot ok"></span><select class="devsel" data-c="dev">${DEVICES.map((x, i) =>
+      `<option value="${i}"${i === S.dev ? ' selected' : ''}>${devStr(x)}</option>`).join('')}</select>`;
   }
-
-  function updateHero() {
-    const g = GAMES[selectedIdx];
-    document.getElementById('backdrop').style.background = g.backdrop;
-    document.getElementById('heroTitle').textContent = g.title;
-    document.getElementById('heroMeta').innerHTML = `
-      <span>${g.ns2 ? 'Switch 2' : 'Switch 1'} · ${g.ver}</span>
-      ${g.tunedName ? `<span class="tuned-chip">★ 特调可用: ${g.tunedName}</span>` : ''}
-    `;
-
-    const btns = document.getElementById('heroButtons');
-    if (g.macReady) {
-      btns.innerHTML = `
-        <button class="btn-primary" onclick="alert('正在直接拉起本机原生游戏：' + '${g.title}')">▶ 开始游戏 (Mac)</button>
-        <button class="btn-secondary" onclick="openExportForSelected()">📤 一键出包 (Mac / iOS / Android)</button>
-        <button class="btn-icon-circle" title="单游戏设置与三端存档互推" onclick="switchScreen('gamesettings')">⚙</button>
-        <button class="btn-icon-circle" title="释放空间" onclick="switchScreen('freespace')">🧹</button>
-      `;
-    } else {
-      btns.innerHTML = `
-        <button class="btn-primary" onclick="openExportForSelected()">📤 一键出包 (首次准备运行包)</button>
-        <button class="btn-icon-circle" title="单游戏设置" onclick="switchScreen('gamesettings')">⚙</button>
-        <button class="btn-icon-circle" title="释放空间" onclick="switchScreen('freespace')">🧹</button>
-      `;
-    }
+  if (S.adb === 'wireless' && S.pairOpen) {
+    return `<span class="dot"></span><input class="pin" placeholder="六位配对码"><input class="pin wide" placeholder="IP 地址和端口"><button class="btn sm" data-a="pairGo">配对</button><button class="link" data-a="pairCancel">取消</button>`;
   }
+  let h = `<span class="dot ${a.dot}"></span><span>${a.msg}</span>`;
+  if (a.wait) h += `<span class="wait"><span class="spin"></span>${a.wait}</span>`;
+  if (a.act) h += `<button class="btn sm" data-a="adbAct">${a.act}</button>`;
+  return h;
+}
 
-  function filterGroup(grp, btn) {
-    currentGroup = grp;
-    document.querySelectorAll('.group-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderShelf();
-  }
+function renderDevice() {
+  const a = ADB[S.adb];
+  const text = S.adb === 'ready' ? `${DEVICES[S.dev].short} · 已连接` : a.pill;
+  $('devPill').innerHTML = `📱 <span class="dot ${a.dot}"></span>${text}`;
+  $('pop').innerHTML = `<h4>Android 设备<span>${a.label}</span></h4><div class="dmsg">${devMsg()}</div>
+    <p class="fine">与出包页的设备栏共用同一状态 · 支持 USB 和无线调试</p>`;
+}
 
-  function openExportForSelected() {
-    const g = GAMES[selectedIdx];
-    document.getElementById('expTitle').textContent = g.title;
-    document.getElementById('expSub').textContent = '已自动匹配：' + g.ver + ' · 构建种子与 SPIR-V 缓存三端共享';
-    document.getElementById('expTid').textContent = 'Title ID: ' + g.id;
-    document.getElementById('expCover').style.background = g.grad;
-    chosenEngine = g.tunedName ? 'tuned' : 'nxnative';
-    renderEngineDrawerCards();
-    switchScreen('export');
-  }
+function setAdb(k) {
+  S.adb = k;
+  S.pairOpen = false;
+  renderAll();
+}
 
-  function renderEngineDrawerCards() {
-    const g = GAMES[selectedIdx];
-    const wrap = document.getElementById('engineCards');
-    const summary = document.getElementById('drawerSummary');
-    let html = '';
-    if (g.tunedName) {
-      html += `
-        <div class="eng-opt ${chosenEngine === 'tuned' ? 'selected' : ''}" onclick="chosenEngine='tuned';renderEngineDrawerCards()">
-          <div class="eng-opt-head"><span>🌟 ${g.tunedName}</span><span style="color:#fde68a;font-size:11px;">专版推荐</span></div>
-          <div class="eng-opt-desc">${g.tunedDesc}</div>
-        </div>
-      `;
-    }
-    html += `
-      <div class="eng-opt ${chosenEngine === 'nxnative' ? 'selected' : ''}" onclick="chosenEngine='nxnative';renderEngineDrawerCards()">
-        <div class="eng-opt-head"><span>⚡ OmniNX 通用原生引擎 (nxnative + 增强补丁)</span><span style="color:var(--ok);font-size:11px;">三端同源</span></div>
-        <div class="eng-opt-desc">覆盖 447+ 款游戏 Profile，Mac / iOS / Android 存档与构建种子 100% 互通</div>
-      </div>
-    `;
-    wrap.innerHTML = html;
-    summary.textContent = (chosenEngine === 'tuned' && g.tunedName)
-      ? `当前自动：${g.tunedName} + 安卓预置 Turnip`
-      : `当前自动：通用原生引擎 + 安卓预置 Turnip`;
-  }
-
-  function toggleTarget(k) {
-    targets[k] = !targets[k];
-    const card = document.getElementById('card-' + k);
-    const cls = 'checked-' + k;
-    card.classList.toggle(cls, targets[k]);
-    card.querySelector('.check-circle').textContent = targets[k] ? '✓' : '';
-    document.getElementById('bar-android').style.display = targets.android ? 'flex' : 'none';
-    document.getElementById('bar-ios').style.display = targets.ios ? 'flex' : 'none';
-    const count = Object.values(targets).filter(Boolean).length;
-    const btn = document.getElementById('startExportBtn');
-    btn.disabled = count === 0;
-    btn.style.opacity = count === 0 ? '0.45' : '1';
-    btn.innerHTML = count > 0 ? `开始出包 · ${count} 个平台 <span class="kbd">RT</span>` : '请至少勾选 1 个目标平台';
-  }
-
-  function toggleDrawer() {
-    document.getElementById('tuningDrawer').classList.toggle('open');
-  }
-
-  function startSimulatedExport() {
-    if (!Object.values(targets).some(Boolean)) return;
-    switchScreen('session');
-  }
-
-  function switchScreen(name) {
-    document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
-    document.getElementById('pane-' + name).classList.add('active');
-    const order = ['home', 'export', 'session', 'gamesettings', 'freespace', 'env', 'androidhud'];
-    const tabs = document.querySelectorAll('.review-tab');
-    tabs.forEach((t, i) => t.classList.toggle('active', order[i] === name));
-  }
-
-  // 支持键盘左右键直接体验主机画廊切换
-  window.addEventListener('keydown', (e) => {
-    if (document.activeElement.tagName === 'INPUT') return;
-    if (document.getElementById('pane-home').classList.contains('active')) {
-      if (e.key === 'ArrowRight') { selectedIdx = (selectedIdx + 1) % GAMES.length; renderShelf(); }
-      if (e.key === 'ArrowLeft') { selectedIdx = (selectedIdx - 1 + GAMES.length) % GAMES.length; renderShelf(); }
-    } else if (e.key === 'Escape') {
-      switchScreen('home');
-    }
+/* ===== Home ===== */
+function visibleGames() {
+  const q = S.q.trim().toLowerCase();
+  return GAMES.map((g, i) => ({ g, i })).filter(({ g }) => {
+    if (S.group === 'mac' && !g.built.mac) return false;
+    if (S.group === 'apk' && !g.built.apk) return false;
+    if (!q) return true;
+    return [g.name, g.en.toLowerCase(), g.py, g.tid.toLowerCase()].some(s => s.includes(q));
   });
+}
 
-  renderEngineDrawerCards();
-  renderShelf();
+function setBackdrop(bg) {
+  const el = $('backdrop');
+  if (el.dataset.bg === bg) return;
+  el.dataset.bg = bg;
+  el.style.opacity = '0';
+  setTimeout(() => { el.style.background = bg; el.style.opacity = '1'; }, 140);
+}
+
+function renderHome() {
+  $('homeLib').style.display = S.empty ? 'none' : '';
+  $('homeEmpty').style.display = S.empty ? '' : 'none';
+  $('stepKeys').classList.toggle('done', S.keysOk);
+  $('stepGame').classList.toggle('locked', !S.keysOk);
+  $('keysState').innerHTML = S.keysOk ? '<span class="ok">✓ 已校验，可以解开本体与更新</span>' : '<span>未导入</span>';
+  if (S.empty) { setBackdrop('radial-gradient(circle at 70% 20%,rgba(80,90,120,.35),#0B0D12 70%)'); return; }
+
+  const counts = { all: GAMES.length, mac: GAMES.filter(g => g.built.mac).length, apk: GAMES.filter(g => g.built.apk).length };
+  const names = { all: '全部', mac: 'Mac 可玩', apk: '已出 Android 包' };
+  $('homeTabs').innerHTML = Object.keys(names).map(k =>
+    `<button class="tab${S.group === k ? ' on' : ''}" data-a="group" data-v="${k}">${names[k]}<b>${counts[k]}</b></button>`).join('') +
+    '<span class="hint"><span class="kbd">←</span><span class="kbd">→</span>切换游戏<span class="kbd">Enter</span>确认</span>';
+
+  const vis = visibleGames();
+  if (vis.length && !vis.some(v => v.i === S.gi)) S.gi = vis[0].i;
+  $('shelf').innerHTML = vis.length ? vis.map(({ g, i }) => `
+    <button class="tile${i === S.gi ? ' sel' : ''}" data-a="pick" data-v="${i}" style="background:${g.art}">
+      ${g.sw === 2 ? '<span class="ns2">Switch 2</span>' : ''}
+      <span class="badges">${g.built.mac ? '<span class="pb mac">Mac</span>' : ''}${g.built.apk ? '<span class="pb apk">APK</span>' : ''}</span>
+      <span class="tt">${g.name}</span>
+    </button>`).join('') : '<p class="shelf-none">没有匹配的游戏</p>';
+
+  const g = game();
+  const acts = g.built.mac
+    ? '<button class="btn pri" data-a="play">▶ 开始游戏 (Mac)</button><button class="btn" data-a="goExport">出包…</button>'
+    : '<button class="btn pri" data-a="goExport">出包…</button>';
+  $('hero').innerHTML = !vis.length ? '' : `
+    <div>
+      <div class="meta">Switch ${g.sw} · ${verOf(g)} · ${contentOf(g)} · <span class="chip ${g.android.c}">Android：${g.android.t}</span>
+        ${g.tuned ? `<span class="chip tuned">可选 ${g.tuned.name}</span>` : ''}</div>
+      <div class="htitle">${g.name}</div>
+      <div class="acts">${acts}</div>
+    </div>
+    <div class="side">
+      <div class="row">TitleID<b class="mono">${g.tid}</b></div>
+      <div class="row">这台 Mac<b class="${g.built.mac ? 'ok' : ''}">${g.built.mac ? '✓ 已出包' : '未出包'}</b></div>
+      <div class="row">Android APK<b class="${g.built.apk ? 'ok' : ''}">${g.built.apk ? '✓ 已出包' : '未出包'}</b></div>
+      <div class="row">引擎<b>${g.tuned ? '通用引擎 · 可选特调' : '通用引擎'}</b></div>
+    </div>`;
+  setBackdrop(g.bg);
+}
+
+/* ===== 出包页 ===== */
+const macDefault = g => (S.plat.mac && !S.plat.android && g.tuned) ? 'tuned' : 'generic';
+const macEngine = g => g.tuned ? (S.macEng || macDefault(g)) : 'generic';
+const platCount = () => (S.plat.mac ? 1 : 0) + (S.plat.android ? 1 : 0);
+
+function radio(on, label, action, value, tags) {
+  return `<button class="radio${on ? ' on' : ''}" data-a="${action}" data-v="${value}"><i></i>${label}${tags || ''}</button>`;
+}
+
+function renderExport() {
+  const g = game();
+  $('exHead').innerHTML = `
+    <div class="ecover" style="background:${g.art}"></div>
+    <div><h2>${g.name}<span class="tid">${g.tid}</span></h2>
+      <p>本体 ${g.base}${g.upd ? ` + 更新 ${g.upd}` : ''} + ${g.dlc} 项 DLC · Switch ${g.sw}</p></div>
+    <button class="btn sm" data-a="goHome">← 返回</button>`;
+
+  $('exPlats').innerHTML = `
+    <button class="plat mac${S.plat.mac ? ' on' : ''}" data-a="togglePlat" data-v="mac">
+      <span class="pt"><span class="pmark" style="background:var(--mac)"></span>💻 这台 Mac<span class="box">${S.plat.mac ? '✓' : ''}</span></span>
+      <span class="ps">Apple Silicon · 生成 .app${g.built.mac ? ' · 将覆盖已有版本' : ''}</span>
+    </button>
+    <button class="plat android${S.plat.android ? ' on' : ''}" data-a="togglePlat" data-v="android">
+      <span class="pt"><span class="pmark" style="background:var(--android)"></span>🤖 Android 独立 APK<span class="box">${S.plat.android ? '✓' : ''}</span></span>
+      <span class="ps">每款游戏一个 APK · 通过 adb 安装</span>
+    </button>
+    <button class="plat" disabled>
+      <span class="pt"><span class="pmark" style="background:var(--ios)"></span>📱 iPhone / iPad</span>
+      <span class="soon">后续版本</span>
+    </button>
+    <button class="plat" disabled>
+      <span class="pt"><span class="pmark" style="background:var(--win)"></span>🪟 Windows</span>
+      <span class="soon">Windows 版启动器提供</span>
+    </button>`;
+
+  const dev = $('exDev');
+  dev.style.display = S.plat.android ? '' : 'none';
+  dev.innerHTML = `<span class="lbl">🤖 安装到</span>
+    <div class="dmsg">${S.exportOnly ? '<span class="dot"></span><span>只导出 APK 和数据文件，稍后再安装</span>' : devMsg()}</div>
+    <div class="seg"><button class="${S.exportOnly ? '' : 'on'}" data-a="exOnly" data-v="0">安装到手机</button><button class="${S.exportOnly ? 'on' : ''}" data-a="exOnly" data-v="1">只导出文件</button></div>`;
+
+  // 引擎与高级调优抽屉
+  const eng = macEngine(g), def = macDefault(g);
+  const sum = [];
+  if (S.plat.mac) sum.push(`Mac ${eng === 'tuned' ? g.tuned.name : '通用引擎'}`);
+  if (S.plat.android) sum.push('Android 通用引擎');
+  let body = '<div class="dsub">引擎（按平台分别显示）</div>';
+  if (S.plat.mac) {
+    const rec = '<span class="tag rec">推荐</span>';
+    body += `<div class="erow"><span class="pl" style="color:var(--mac)">Mac</span>
+      ${radio(eng === 'generic', '通用引擎', 'macEng', 'generic', g.tuned && def === 'generic' ? rec : '')}
+      ${g.tuned ? radio(eng === 'tuned', g.tuned.label, 'macEng', 'tuned', `<span class="tag">${g.tuned.compat}</span>${def === 'tuned' ? rec : ''}`) : '<span class="note">这款游戏没有匹配的特调引擎</span>'}</div>`;
+  }
+  if (S.plat.android) {
+    body += `<div class="erow"><span class="pl" style="color:var(--android)">Android</span>${radio(true, '通用引擎（droidplay-core）', 'noop', '', '')}</div>`;
+  }
+  if (S.plat.mac && eng === 'tuned') {
+    body += `<div class="warnline">⚠ 选择特调引擎后，Mac 与 Android 的存档可能不互通 · ${g.tuned.label}：${g.tuned.compat}</div>`;
+  }
+  if (S.plat.android) {
+    const known = ADB[S.adb].ready;
+    body += `<div class="dsub">Android 选项</div>
+      <label class="opt dis"><input type="checkbox" disabled>随包附带 Turnip 驱动<span class="note">${known ? `当前设备是 ${DEVICES[S.dev].gpu}，不适用` : '未连接设备，暂时无法判断'}</span></label>
+      <label class="opt${g.big ? ' dis' : ''}"><input type="checkbox"${g.big ? ' checked disabled' : ''}>大游戏数据外置（.romfs 放在 APK 旁边）<span class="note">${g.big ? '本作超过 2 GB，已自动启用' : '超过 2 GB 时自动启用'}</span></label>`;
+  }
+  if (!platCount()) body += '<p class="note" style="padding:6px 0">先在上方勾选平台</p>';
+  const dr = $('exDrawer');
+  dr.classList.toggle('open', S.drawer);
+  dr.innerHTML = `<button class="dhead" data-a="drawer"><span class="car">▸</span>引擎与高级调优<span class="dsum">当前：${sum.join(' · ') || '未选择平台'}</span></button><div class="dbody">${body}</div>`;
+
+  $('exPath').textContent = `~/…/${BRAND}/exports`;
+  const n = platCount();
+  $('exStart').textContent = `开始出包 · ${n} 个平台`;
+  $('exStart').disabled = n === 0 || !!(S.pre && S.pre.running);
+  $('exWhy').textContent = n === 0 ? '至少勾选一个平台' : '';
+  renderPre();
+}
+
+/* ===== 预检 ===== */
+function preItems() {
+  const phone = S.plat.android && !S.exportOnly;
+  const items = [{ k: 'tools', label: '工具链' }];
+  if (phone) items.push({ k: 'dev', label: '设备授权' });
+  items.push({ k: 'space', label: phone ? '手机剩余空间' : '这台 Mac 剩余空间' });
+  items.push({ k: 'keys', label: 'prod.keys' });
+  return items.map(it => {
+    let fail = null, ok = '';
+    if (it.k === 'tools') {
+      if (S.plat.android && S.adb === 'noadb') fail = { msg: ADB.noadb.msg, act: '安装', fix: 'installAdb' };
+      ok = S.plat.android ? 'Mac 与 Android 组件已就绪' : 'Mac 组件已就绪';
+    } else if (it.k === 'dev') {
+      const a = ADB[S.adb];
+      if (!a.ready) fail = { msg: a.msg, act: a.act || '我已操作，重新检查', fix: 'devFix', alt: true };
+      ok = DEVICES[S.dev].name;
+    } else if (it.k === 'space') {
+      if (S.forcePre) fail = { msg: `${phone ? '手机' : '这台 Mac '}剩余空间不足：还差 8.4 GB`, act: '空间够了，重试', fix: 'spaceFix' };
+      ok = phone ? `剩余 ${DEVICES[S.dev].free}` : '空间足够';
+    } else {
+      ok = '可以解开本体与更新';
+    }
+    return { ...it, fail, ok };
+  });
+}
+
+function startPreflight() {
+  if (!platCount()) return;
+  S.pre = { items: preItems(), idx: 0, running: true, failed: null, passed: false };
+  renderExport();
+  stepPre();
+}
+
+function stepPre() {
+  const p = S.pre;
+  if (!p || !p.running) return;
+  setTimeout(() => {
+    if (S.pre !== p) return;
+    const it = p.items[p.idx];
+    if (it.fail) { p.failed = it; p.running = false; renderExport(); return; }
+    p.idx++;
+    if (p.idx >= p.items.length) {
+      p.running = false; p.passed = true; renderExport();
+      setTimeout(() => {
+        if (S.pre !== p) return;
+        S.pre = null;
+        if (S.plat.android && !S.keyDone) { renderExport(); openKeyModal(); } else goSession(false);
+      }, 450);
+    } else { renderExport(); stepPre(); }
+  }, 300);
+}
+
+function renderPre() {
+  const el = $('pre'), p = S.pre;
+  el.classList.toggle('on', !!p);
+  if (!p) return;
+  const rows = p.items.map((it, i) => {
+    let cls = '', st = '<span class="dot"></span>', d = '';
+    if (i < p.idx) { cls = 'ok'; st = '✓'; d = it.ok; }
+    else if (i === p.idx && p.failed === it) { cls = 'bad'; st = '✕'; d = '未通过'; }
+    else if (i === p.idx && p.running) { st = '<span class="spin"></span>'; d = '检查中'; }
+    return `<div class="pitem ${cls}"><span class="st">${st}</span>${it.label}<span class="d">${d}</span></div>`;
+  }).join('');
+  let prob = '';
+  if (p.failed) {
+    const f = p.failed.fail;
+    prob = `<div class="prob"><b>${f.msg}</b><div class="acts">
+      <button class="btn pri sm" data-a="preFix" data-v="${f.fix}">${f.act}</button>
+      ${f.alt ? '<button class="btn sm" data-a="preExportOnly">改为只导出文件</button>' : ''}
+      <button class="btn sm" data-a="preClose">稍后再说</button></div></div>`;
+  }
+  const title = p.passed ? '<span style="color:var(--ok)">预检通过</span>' : p.failed ? '<span style="color:var(--err)">预检发现 1 个问题</span>' : '正在预检';
+  el.innerHTML = `<h4>${title}</h4>${rows}${prob}`;
+}
+
+/* ===== 签名密钥弹窗（规范 §4.3） ===== */
+function openKeyModal() { S.keyStep = 'choose'; S.keyLoc = ''; renderModal(); $('mask').classList.add('on'); }
+function closeKeyModal() { $('mask').classList.remove('on'); }
+
+function renderModal() {
+  const file = `${BRAND.toLowerCase()}-user.p12`;
+  let mid = '', foot;
+  if (S.keyStep === 'loc') {
+    mid = `<div class="locs">${['iCloud 云盘', '外置硬盘 · T7', '选择其他位置…'].map(l =>
+      `<button class="radio${S.keyLoc === l ? ' on' : ''}" data-a="keyLoc" data-v="${l}"><i></i>${l}</button>`).join('')}</div>` +
+      (S.keyLoc ? `<p class="okline">✓ 已生成 ${file}，并备份到「${S.keyLoc}」</p>` : '');
+  }
+  if (S.keyStep === 'import') mid = `<p class="okline">✓ 已导入现有密钥 ${file}</p>`;
+  const ready = (S.keyStep === 'loc' && S.keyLoc) || S.keyStep === 'import';
+  if (S.keyStep === 'choose') {
+    foot = '<button class="btn pri md" data-a="keyGen">生成并备份到…</button><button class="btn md" data-a="keyImport">我已有密钥，导入…</button>';
+  } else {
+    foot = `<button class="btn pri md" data-a="keyDone"${ready ? '' : ' disabled'}>继续出包</button>`;
+  }
+  $('modal').innerHTML = `<h3>为你的 Android 游戏生成专属签名</h3>
+    <p>之后每次更新游戏都靠它覆盖安装。丢失后只能卸载重装，<b>卸载会删除游戏存档</b></p>${mid}
+    <div class="mfoot">${foot}<button class="link" data-a="keyBack">返回出包页</button>
+    ${ready ? '' : '<span class="lock">选好备份位置后才能继续</span>'}</div>`;
+}
+
+/* ===== 进度页 ===== */
+const msOf = p => (p === 'android' ? MS : MS.slice(0, 4));
+const nOf = p => msOf(p).length;
+
+const LOGS = {
+  mac: ['nx_extract --romfs-image → build-seeds/<tid>/', 'patch_nso.py DM_TARGET=apple', 'dmsh_xlate → SPIR-V → MSL', 'link + codesign → exports/mac/<name>.app'],
+  android: ['nx_extract → RomFS.img', 'patch_nso.py DM_TARGET=android', 'spv_build.py · spv_android.py', 'mkapk：包名改写 · 16 KB 对齐 · 签名', 'adb install -r · 推送数据'],
+};
+
+function initSess() {
+  const s = S.sess;
+  clearInterval(s.timer);
+  s.plats = ['mac', 'android'].filter(p => S.plat[p]);
+  if (!s.plats.length) { S.plat = { mac: true, android: true }; s.plats = ['mac', 'android']; }
+  s.prog = {}; s.lastMs = {};
+  s.plats.forEach(p => { s.prog[p] = 0; });
+  s.reuse = s.plats.length > 1;
+  s.t = 0; s.speed = 0;
+  s.logs = ['[preflight] 全部通过'];
+}
+
+const curPlat = () => S.sess.plats.find(p => S.sess.prog[p] < nOf(p));
+function log(line) { S.sess.logs.push(line); }
+
+function tick() {
+  const s = S.sess, p = curPlat();
+  if (!p) { setSess('done', true); return; }
+  if (p === 'android' && s.reuse && s.prog.android < 1) {
+    s.prog.android = 1; s.lastMs.android = 0;
+    log('[android] ① 解包：已复用 Mac 的解包结果');
+  }
+  s.prog[p] = Math.min(nOf(p), s.prog[p] + 0.07);
+  const mi = Math.floor(s.prog[p]);
+  if (mi < nOf(p) && s.lastMs[p] !== mi) {
+    s.lastMs[p] = mi;
+    log(`[${p}] ${NUM[mi]} ${MS[mi]}：${LOGS[p][mi].replace('<tid>', game().tid).replace('<name>', game().name)}`);
+  }
+  s.t += 2;
+  s.speed = (p === 'android' && mi === 4 && !S.exportOnly) ? 30 + Math.random() * 12 : 0;
+  renderSession();
+}
+
+function setSess(state, natural) {
+  const s = S.sess;
+  clearInterval(s.timer);
+  s.state = state;
+  if (state === 'run') {
+    s.timer = setInterval(tick, 100);
+  } else if (state === 'fail') {
+    const f = FAILS[s.fail];
+    if (!s.plats.includes(f.p)) { S.plat[f.p] = true; initSess(); }
+    let before = true;
+    s.plats.forEach(p => {
+      if (p === f.p) { s.prog[p] = f.ms; before = false; } else s.prog[p] = before ? nOf(p) : 0;
+    });
+    if (s.t < 40) s.t = 96;
+    s.speed = 0;
+    log(`[${f.p}] ✕ ${f.t}`);
+  } else if (state === 'done') {
+    s.plats.forEach(p => { s.prog[p] = nOf(p); });
+    if (s.t < 40) s.t = 192;
+    s.speed = 0;
+    log('[done] 全部平台已完成');
+    if (natural) { // 只有真正跑完的模拟才更新游戏库里的出包状态
+      const g = game();
+      if (s.plats.includes('mac')) g.built.mac = true;
+      if (s.plats.includes('android')) g.built.apk = true;
+    }
+  }
+  renderSession();
+  syncReview();
+}
+
+function goSession(fromReview) {
+  if (!fromReview || !S.sess.plats.length) initSess();
+  S.view = 'session';
+  renderAll();
+  if (!fromReview) setSess('run');
+}
+
+function platState(p) {
+  const s = S.sess, n = nOf(p), v = s.prog[p];
+  if (s.state === 'fail' && FAILS[s.fail].p === p) return 'fail';
+  if (v >= n) return 'done';
+  if (s.state === 'run' && curPlat() === p) return 'run';
+  return 'wait';
+}
+
+function renderSession() {
+  const s = S.sess, g = game();
+  if (!s.plats.length) initSess();
+  const total = s.plats.reduce((a, p) => a + nOf(p), 0);
+  const done = s.plats.reduce((a, p) => a + s.prog[p], 0);
+  const frac = done / total;
+  const pct = Math.round(frac * 100);
+
+  const title = { run: '正在出包', fail: '出包失败', done: '出包完成' }[s.state];
+  const queue = s.plats.map((p, i) => {
+    const st = platState(p);
+    const txt = { run: '进行中', done: '已完成', fail: '失败', wait: p === 'android' && s.reuse ? '等待（将复用解包结果）' : '等待' }[st];
+    const ic = { run: '●', done: '✓', fail: '✕', wait: '○' }[st];
+    return `${i ? '<span style="color:var(--t3)">→</span>' : ''}<span class="q ${st}">${ic} ${PLAT[p].name} · ${txt}</span>`;
+  }).join('');
+  $('ssHead').innerHTML = `<div class="ecover" style="background:${g.art};width:52px;height:52px"></div>
+    <div><h2>${title}</h2><p>${g.name} · ${s.plats.length} 个平台</p></div><div class="queue">${queue}</div>`;
+
+  let eta = '正在估算';
+  if (s.state !== 'run') eta = '—';
+  else if (frac >= 0.12) eta = `约 ${Math.max(1, Math.ceil(s.t * (1 - frac) / frac / 60))} 分钟`;
+  $('ssOverall').innerHTML = `<div class="big">${pct}%</div>
+    <div class="kv">已用时间<b>${fmtT(s.t)}</b></div>
+    <div class="kv">预计剩余<b>${eta}</b></div>
+    <div class="kv">推送速度<b>${s.speed ? `${s.speed.toFixed(1)} MiB/s` : '—'}</b></div>`;
+  $('ssBarFill').style.width = `${pct}%`;
+  $('ssBar').classList.toggle('fail', s.state === 'fail');
+
+  if (s.state === 'fail') {
+    const f = FAILS[s.fail];
+    const retry = /重试|重新/.test(f.act) ? '' : '<button class="btn md" data-a="failRetry">重试</button>';
+    $('ssFail').innerHTML = `<div class="failcard"><div><div class="t">✕ ${f.t}</div><div class="d">${f.d}</div></div>
+      <div class="acts"><button class="btn pri md" data-a="failFix">${f.act}</button>${retry}</div></div>`;
+  } else $('ssFail').innerHTML = '';
+
+  $('ssCards').className = `pcards${s.plats.length === 1 ? ' one' : ''}`;
+  $('ssCards').innerHTML = s.plats.map(p => platCard(p, g)).join('');
+
+  const andDone = s.state === 'done' && s.plats.includes('android');
+  $('ssNotice').innerHTML = andDone ? `
+    <div class="nline">卸载游戏会删除存档 · 产物包含游戏内容，仅限自用，请勿分享</div>
+    <div class="nline info">第一次在手机上打开会编译着色器，需要等待一会儿</div>` : '';
+
+  $('ssLogBody').textContent = s.logs.slice(-40).join('\n');
+  $('ssLog').classList.toggle('open', s.logOpen);
+  $('ssLogBtn').textContent = s.logOpen ? '收起日志' : '展开日志';
+  $('ssFoot').innerHTML = s.state === 'run'
+    ? '<span>出包在后台进行，可以返回游戏库</span><span class="sp"></span><button class="btn md" data-a="cancelSess">取消出包</button><button class="btn md" data-a="goHome">返回游戏库</button>'
+    : `<span>${s.state === 'done' ? '产物已写入导出目录' : '已完成的步骤会保留'}</span><span class="sp"></span><button class="btn md" data-a="goExport">回到出包页</button><button class="btn md" data-a="goHome">返回游戏库</button>`;
+}
+
+function platCard(p, g) {
+  const s = S.sess, st = platState(p);
+  const aPri = s.plats.includes('mac') ? '' : 'pri '; // 每屏只有一个主按钮
+  const stTxt = { run: '进行中', done: '已完成', fail: '失败', wait: '等待' }[st];
+  const head = `<div class="pch"><span class="pmark" style="background:${PLAT[p].color}"></span>${PLAT[p].icon} ${p === 'mac' ? '这台 Mac' : 'Android 独立 APK'}<span class="st">${stTxt}</span></div>`;
+  if (st === 'done' && s.state === 'done') {
+    if (p === 'mac') {
+      return `<div class="pcard done">${head}<p class="dline">已生成 <b>${g.name}.app</b> · ${macEngine(g) === 'tuned' ? g.tuned.name : '通用引擎'}</p>
+        <div class="files">exports/mac/${g.name}.app</div>
+        <div class="dacts"><button class="btn pri md" data-a="play">▶ 开始游戏</button><button class="btn md" data-a="finder">在访达中显示</button></div></div>`;
+    }
+    if (S.exportOnly) {
+      return `<div class="pcard done">${head}<p class="dline">已导出 APK 和数据文件</p>
+        <div class="files">exports/android/${g.tid}/${g.name}.apk<br>exports/android/${g.tid}/RomFS.img</div>
+        <div class="dacts"><button class="btn md" data-a="finder">在访达中显示</button><button class="btn ${aPri}md" data-a="installLater">连接手机后安装</button></div></div>`;
+    }
+    return `<div class="pcard done">${head}<p class="dline">已安装到 <b>${DEVICES[S.dev].name}</b></p>
+      <div class="files">io.github.wufulin.${BRAND.toLowerCase()}.game.t${g.tid.toLowerCase()}</div>
+      <div class="dacts"><button class="btn ${aPri}md" data-a="openPhone">在手机上打开</button></div></div>`;
+  }
+  const rows = msOf(p).map((m, i) => {
+    const v = s.prog[p];
+    let cls = '', ic = NUM[i], r = '';
+    if (v >= i + 1) { cls = 'ok'; ic = '✓'; r = (p === 'android' && i === 0 && s.reuse) ? '已复用' : '完成'; }
+    else if (Math.floor(v) === i && st === 'fail') { cls = 'bad'; ic = '✕'; r = '失败'; }
+    else if (Math.floor(v) === i && st === 'run') {
+      cls = 'run'; r = `${Math.round((v - i) * 100)}%`;
+      if (i === 4) r = S.exportOnly ? '只导出文件，跳过安装' : `推送 ${s.speed.toFixed(1)} MiB/s · 相同哈希的数据已跳过`;
+    }
+    const label = (p === 'android' && i === 0 && s.reuse) ? '解包（复用 Mac 的结果）' : m;
+    return `<div class="ms ${cls}"><span class="ic">${cls === 'run' ? '<span class="spin"></span>' : ic}</span>${label}<span class="r">${r}</span></div>`;
+  }).join('');
+  return `<div class="pcard ${st === 'fail' ? 'fail' : ''}">${head}${rows}</div>`;
+}
+
+/* ===== 审阅面板同步 ===== */
+function syncReview() {
+  document.querySelectorAll('[data-a="rvView"]').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+  document.querySelectorAll('[data-a="rvSess"]').forEach(b => b.classList.toggle('on', S.view === 'session' && b.dataset.v === S.sess.state));
+  document.querySelectorAll('[data-a="rvApk"]').forEach(b => b.classList.toggle('on', b.dataset.v === (S.exportOnly ? '1' : '0')));
+  $('rvEmpty').checked = S.empty;
+  $('rvPreFail').checked = S.forcePre;
+  $('rvFirstKey').checked = !S.keyDone;
+  $('rvAdb').value = S.adb;
+  $('rvFail').value = S.sess.fail;
+}
+
+function renderAll() {
+  ['home', 'export', 'session'].forEach(v => $(`v${v[0].toUpperCase()}${v.slice(1)}`).classList.toggle('on', S.view === v));
+  renderDevice();
+  if (S.view === 'home') renderHome();
+  if (S.view === 'export') { renderExport(); setBackdrop(game().bg); }
+  if (S.view === 'session') { renderSession(); setBackdrop(game().bg); }
+  syncReview();
+}
+
+function goView(v) {
+  if (v !== 'session') clearInterval(S.sess.timer);
+  if (v === 'export') { S.macEng = null; S.pre = null; }
+  S.view = v;
+  $('pop').classList.remove('open');
+  closeKeyModal();
+  renderAll();
+}
+
+/* ===== 动作 ===== */
+const A = {
+  goHome: () => goView('home'),
+  goExport: () => goView('export'),
+  pop: () => $('pop').classList.toggle('open'),
+  addGame: () => toast('拖入文件夹、NSP、XCI、NSZ、XCZ 或 Switch 2 NUP，按 TitleID 自动归组'),
+  group: el => { S.group = el.dataset.v; renderHome(); },
+  pick: el => { S.gi = +el.dataset.v; renderHome(); },
+  play: () => toast(`正在启动 ${game().name}（Mac）`),
+  importKeys: () => {
+    if (S.keysOk) return;
+    toast('正在校验 prod.keys');
+    setTimeout(() => { S.keysOk = true; renderHome(); toast('prod.keys 校验通过'); }, 700);
+  },
+  firstGame: () => {
+    if (!S.keysOk) { toast('请先完成第 1 步：导入 prod.keys'); return; }
+    S.empty = false; renderAll(); toast('已按 TitleID 归组：本体 + 更新');
+  },
+  adbAct: el => {
+    const inPop = !!el.closest('.pop');
+    if (S.adb === 'noadb') A.installAdb();
+    else if (S.adb === 'none') toast('已打开 USB 调试图文指引（ColorOS 优先）');
+    else if (S.adb === 'offline') { toast('正在重新连接'); setTimeout(() => setAdb('ready'), 600); }
+    else if (S.adb === 'wireless') { S.pairOpen = true; renderAll(); if (inPop) $('pop').classList.add('open'); }
+  },
+  installAdb: () => { toast('正在安装 Android 连接工具'); setTimeout(() => { setAdb('ready'); toast('已安装，检测到 OPPO Find X10'); }, 800); },
+  pairGo: () => { toast('配对成功'); setAdb('ready'); },
+  pairCancel: () => { S.pairOpen = false; renderAll(); },
+  togglePlat: el => { const k = el.dataset.v; S.plat[k] = !S.plat[k]; S.macEng = null; S.pre = null; renderExport(); },
+  exOnly: el => { S.exportOnly = el.dataset.v === '1'; renderExport(); syncReview(); },
+  drawer: () => { S.drawer = !S.drawer; renderExport(); },
+  macEng: el => { S.macEng = el.dataset.v; renderExport(); },
+  noop: () => {},
+  changeDir: () => toast('选择新的导出目录'),
+  startExport: () => startPreflight(),
+  preFix: el => {
+    const f = el.dataset.v;
+    if (f === 'spaceFix') S.forcePre = false;
+    if (f === 'installAdb') { S.adb = 'ready'; toast('已安装 Android 连接工具'); }
+    if (f === 'devFix') { S.adb = 'ready'; S.pairOpen = false; }
+    renderDevice(); syncReview();
+    startPreflight();
+  },
+  preExportOnly: () => { S.exportOnly = true; syncReview(); startPreflight(); },
+  preClose: () => { S.pre = null; renderExport(); },
+  keyGen: () => { S.keyStep = 'loc'; renderModal(); },
+  keyImport: () => { S.keyStep = 'import'; renderModal(); },
+  keyLoc: el => { S.keyLoc = el.dataset.v; renderModal(); },
+  keyDone: () => { S.keyDone = true; closeKeyModal(); goSession(false); },
+  keyBack: () => { closeKeyModal(); renderExport(); syncReview(); },
+  toggleLog: () => { S.sess.logOpen = !S.sess.logOpen; renderSession(); },
+  copyDiag: () => {
+    const text = S.sess.logs.join('\n').replace(/\/Users\/[^/\s]+/g, '~');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    toast('已复制诊断摘要（已去掉用户目录、序列号和密钥）');
+  },
+  failFix: () => {
+    const k = S.sess.fail;
+    if (k === 'build') { toast('已保存完整报告'); return; }
+    toast({ space: '重新推送数据', denied: '请在手机上确认安装', download: '重新下载 Android 组件', noprofile: '开始实验构建' }[k]);
+    setSess('run');
+  },
+  failRetry: () => setSess('run'),
+  cancelSess: () => { clearInterval(S.sess.timer); toast('已取消出包'); goView('home'); },
+  finder: () => toast('已在访达中显示'),
+  openPhone: () => toast(`正在 ${DEVICES[S.dev].name} 上打开`),
+  installLater: () => toast(ADB[S.adb].ready ? `正在安装到 ${DEVICES[S.dev].name}` : '请先连接手机'),
+  rvView: el => {
+    const v = el.dataset.v;
+    if (v === 'session') { goSession(true); if (S.sess.state === 'run') setSess('run'); }
+    else goView(v);
+  },
+  rvSess: el => {
+    if (S.view !== 'session') goSession(true);
+    if (el.dataset.v === 'run') initSess();
+    setSess(el.dataset.v);
+  },
+  rvApk: el => { S.exportOnly = el.dataset.v === '1'; renderAll(); },
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (!el) {
+    if (!e.target.closest('.pop')) $('pop').classList.remove('open');
+    return;
+  }
+  if (el.disabled) return;
+  if (el.dataset.a !== 'pop' && !el.closest('.pop')) $('pop').classList.remove('open');
+  (A[el.dataset.a] || A.noop)(el);
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.c === 'dev') { S.dev = +t.value; renderAll(); }
+  if (t.id === 'rvAdb') setAdb(t.value);
+  if (t.id === 'rvFail') { S.sess.fail = t.value; if (S.view === 'session' && S.sess.state === 'fail') setSess('fail'); }
+  if (t.id === 'rvEmpty') { S.empty = t.checked; S.keysOk = false; goView('home'); }
+  if (t.id === 'rvPreFail') { S.forcePre = t.checked; if (S.view !== 'export') goView('export'); }
+  if (t.id === 'rvFirstKey') S.keyDone = !t.checked;
+});
+
+$('search').addEventListener('input', e => { S.q = e.target.value; if (S.view !== 'home') goView('home'); else renderHome(); });
+
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { if (S.view === 'export' && !$('mask').classList.contains('on')) goView('home'); return; }
+  if (S.view !== 'home' || S.empty) return;
+  const vis = visibleGames();
+  const pos = vis.findIndex(v => v.i === S.gi);
+  if (e.key === 'ArrowRight' && pos < vis.length - 1) { S.gi = vis[pos + 1].i; renderHome(); e.preventDefault(); }
+  if (e.key === 'ArrowLeft' && pos > 0) { S.gi = vis[pos - 1].i; renderHome(); e.preventDefault(); }
+  if (e.key === 'Enter') { (game().built.mac ? A.play : A.goExport)(); e.preventDefault(); }
+});
+
+/* ===== 初始化 ===== */
+document.title = `${BRAND} · MVP 交互原型`;
+document.querySelectorAll('[data-brand]').forEach(el => { el.textContent = BRAND; });
+$('rvAdb').innerHTML = Object.keys(ADB).map(k => `<option value="${k}">${ADB[k].label}</option>`).join('');
+$('rvFail').innerHTML = Object.keys(FAILS).map(k => `<option value="${k}">${FAILS[k].label}</option>`).join('');
+renderAll();
 </script>
 </body>
 </html>

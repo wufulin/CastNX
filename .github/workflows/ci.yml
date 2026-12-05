@@ -1,4 +1,4 @@
-name: OmniNX CI
+name: CastNX CI
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run unified OmniNX repository gate
+      - name: Run unified CastNX repository gate
         run: python3 tools/ci_check.py
 
       - name: Validate HTML interactive UI prototype
