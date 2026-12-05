@@ -67,8 +67,38 @@
    - `swift test --package-path frontend`：7/7 PASSED（Swift 6.4.2，零警告零失败）
 
 ### 下一步
-1. 推送 `phase-p0` 并合入（待 PR #2 合并后基于 `main` 开 PR #3）。
-2. 启动 **Phase P1（MVP 启动器 · 闸门 G2 → v0.1.0）**：
-   - **P1.1**：设计 Token（`design/tokens.json` → Swift 常量）与内嵌 Manrope 字体（保留 S2Arm Apache-2.0 文件头与变更标注）；
-   - **P1.2**：Home 画廊、封面海报、搜索与拖入归组；
-   - **P1.3～P1.6**：出包页、adb 设备与 `df /data` 空间预检、签名密钥强制备份弹窗与进度页。
+1. 推送 `phase-p0` 并合入（✅ 已在 `phase-p1` 上完整承接提交 `ee2105b`）。
+2. 启动 **Phase P1（MVP 启动器 · 闸门 G2 → v0.1.0）**（✅ `P1.1`～`P1.6` 全部实现并通过自动化与真机探针验收，待完成闸门 G2 交互走通后发布 v0.1.0）。
+
+---
+
+## 2026-12-06 · Phase P1（MVP 启动器 · P1.1～P1.6）全部落地并通过真机探针与门禁
+
+### 已完成
+1. **P1.1 · 设计 Token 与内嵌 Manrope 主题**：
+   - 新增共享数据源 [design/tokens.json](design/tokens.json) 与生成器 [tools/gen_tokens.py](tools/gen_tokens.py)（接入 `tools/ci_check.py` 做零漂移检查），自动生成纯 Foundation 常量 [DesignTokens.swift](frontend/Sources/CastNXCore/DesignTokens.swift)。
+   - 在 `CastNXLauncher` 内嵌官方可变字体 `Manrope-Variable.ttf` + `Manrope-OFL.txt`（SIL OFL 1.1），移植 S2Arm 样式与排版底座（[CastNXTheme.swift](frontend/Sources/CastNXLauncher/CastNXTheme.swift)、[LauncherTypography.swift](frontend/Sources/CastNXLauncher/LauncherTypography.swift)），完整保留 `Apache-2.0` 文件头并标注 CastNX 修改。
+2. **P1.2 · Home 主界面（画廊、全拼多音字检索、拖入归组、Switch 2 免密钥空状态）**：
+   - 增强 [GameInputClassifier.swift](frontend/Sources/CastNXCore/GameInputClassifier.swift)（递归子目录识别 `DLC/`、版本提取、体积统计、缺本体冲突警告），新增 [PinyinSearch.swift](frontend/Sources/CastNXCore/PinyinSearch.swift)（支持中文/英文/TitleID/全拼及 `saierda`/`seerda` 等多音字，按 D-005 不做首字母缩写）与 [ProdKeysValidator.swift](frontend/Sources/CastNXCore/ProdKeysValidator.swift)。
+   - 实现 [HomeView.swift](frontend/Sources/CastNXLauncher/HomeView.swift)、[HomeBackdropView.swift](frontend/Sources/CastNXLauncher/HomeBackdropView.swift)、[TopBarView.swift](frontend/Sources/CastNXLauncher/TopBarView.swift) 与 [MacDesktopHelpers.swift](frontend/Sources/CastNXLauncher/MacDesktopHelpers.swift)（窗口级拖入、键盘 `←`/`→`/`Enter`/`Esc` 及 `GameController` 手柄导航）。
+3. **P1.3 · 出包页、按平台引擎抽屉与工具链自检**：
+   - 新增 [EngineCatalog.swift](frontend/Sources/CastNXCore/EngineCatalog.swift)（精确对齐 NX2Apple 的 12 款 `MacNativeGames`、5 款统一构建存档互通名单及 `Kid with Sword` / `No Lag Kart` 白名单，多平台默认通用引擎，仅在不互通且涉及 Android 时显示警告）与 [ToolchainProbe.swift](frontend/Sources/CastNXCore/ToolchainProbe.swift)（真实探测并支持原地修复引擎/Python venv/`.NET 10`/JDK 21/Android SDK/Xcode Metal 及 Mac 磁盘空间）。
+   - 实现 [ExportView.swift](frontend/Sources/CastNXLauncher/ExportView.swift)、[ExportEngineDrawerView.swift](frontend/Sources/CastNXLauncher/ExportEngineDrawerView.swift) 与 [PreflightOverlayView.swift](frontend/Sources/CastNXLauncher/PreflightOverlayView.swift)（四端平台卡、Switch 2 免密钥预检与原地修复）。
+4. **P1.4 · ADB 设备层、`df /data` 空间预检与桌面端备份手机存档**：
+   - 新增 [AdbClient.swift](frontend/Sources/CastNXCore/AdbClient.swift)、[AndroidDeviceStore.swift](frontend/Sources/CastNXModel/AndroidDeviceStore.swift) 与 [DeviceStatusViews.swift](frontend/Sources/CastNXLauncher/DeviceStatusViews.swift)（完整覆盖 §4.4 七种空闲/连接态、ColorOS 优先 USB 调试指引、无线配对、`adb shell df -k /data` 空间差额预检，以及从 `/sdcard/Android/media/<pkg>/export/` 拉回手机导出存档到 `saves/<TID>/phone-backups/`）。
+   - **OPPO Find X10 真机实测**：`AdbClient` 实时识别 `OPPO Find X10 · MT6993 · Android 17 · 剩余 175.8 GB · GPU Mali-G1-Ultra MC12`（自动判定 `Mali` 置灰 Turnip），`df -k /data` 5 GB 放行 / 1 TB 准确拦截并报出差额。
+5. **P1.5 · 签名密钥强制备份弹窗（D-004）**：
+   - 新增 [KeystoreManager.swift](frontend/Sources/CastNXCore/KeystoreManager.swift)（持久化 `config/preferences.json`、真实调用 OpenJDK `keytool` 生成 RSA-2048 PKCS12 `castnx-user.p12` 并写盘校验备份副本、导入已有密钥强制勾选备份确认）与 [SigningKeyModalView.swift](frontend/Sources/CastNXLauncher/SigningKeyModalView.swift)（560pt 宽、单行底栏不折行）。
+6. **P1.6 · 进度页、实时构建管线、5 种失败恢复与完成卡片**：
+   - 新增 [ExportSessionTypes.swift](frontend/Sources/CastNXCore/ExportSessionTypes.swift)、[BuildLogParser.swift](frontend/Sources/CastNXCore/BuildLogParser.swift)（解析 `--progress json` NDJSON 与控制台日志、识别 ColorOS 确认态 / 同哈希跳过 / `MiB/s` 真实速率、分类 5 种失败原因、诊断摘要自动脱敏用户目录/序列号/密钥）、[ExportPipelineRunner.swift](frontend/Sources/CastNXCore/ExportPipelineRunner.swift)、[ExportSessionStore.swift](frontend/Sources/CastNXModel/ExportSessionStore.swift)、[ExportSessionView.swift](frontend/Sources/CastNXLauncher/ExportSessionView.swift) 与 [SessionPlatformCardView.swift](frontend/Sources/CastNXLauncher/SessionPlatformCardView.swift)。
+7. **全量门禁与桌面二进制实测**：
+   - `python3 -B tools/ci_check.py`：**PASSED**（含 `design/tokens.json` 零漂移校验、品牌隔离、Swift 四层边界与 `< 800` 行检查；最大文件 691 行）
+   - `python3 -B tools/engine.py check`：**PASSED**
+   - `python3 -B -m unittest discover -s tools/tests -v`：**7/7 PASSED**
+   - `swift test --package-path frontend`：**21/21 PASSED**（含 `CastNXCoreTests` 13 项、`CastNXModelTests` 5 项、`CastNXLauncherTests` 3 项，验证内嵌 Manrope 加载与 Apache-2.0 头）
+   - `CASTNX_LIVE_HARDWARE_TEST=1 swift test ... testLiveHardwareProbeOnFindX10AndMac`：**PASSED**（OPPO Find X10 实时探针 + 本机工具链探针 + 真实 `keytool` PKCS12 备份生成）
+   - `CastNXApp` 桌面可执行程序隔离沙箱启动实测：正常拉起零报错并自动初始化隔离数据目录。
+
+### 下一步
+1. **执行闸门 G2 真机端到端验收**：运行 `swift run --package-path frontend CastNXApp`，在 Mac 与 OPPO Find X10 上用 1 款 2D 游戏 + 1 款 3D 游戏完整走通「拖入 → 出包页 → 密钥备份弹窗 → 进度页 → 进局 → 手机导出存档并从桌面拉回备份」，验收通过后发布 **v0.1.0**。
+2. 验收通过后进入 **Phase P2**（免 JDK `mkapk` 精简打包、跨端存档中心与空间清理 `FreeSpaceView`）。

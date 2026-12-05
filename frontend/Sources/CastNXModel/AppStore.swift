@@ -2,33 +2,146 @@ import CastNXCore
 import Combine
 import Foundation
 
-/// Root `@MainActor` coordinator binding library, engine readiness, and selected export target.
+public enum CastNXScreen: Equatable, Sendable {
+    case home
+    case export
+    case session
+}
+
+/// Root `@MainActor` coordinator binding library, engine readiness, ADB device discovery,
+/// export preflight, mandatory signing key backup gate, and live build sessions.
 @MainActor
 public final class AppStore: ObservableObject {
     public let paths: CastNXPaths
     public let library: LibraryStore
     public let engineStatus: EngineStatusStore
+    public let deviceStore: AndroidDeviceStore
+    public let exportSession: ExportSessionStore
 
+    @Published public var activeScreen: CastNXScreen = .home
     @Published public var selectedGameID: String?
     @Published public var selectedPlatform: PlatformTarget = .android
+    @Published public var toastMessage: String?
 
-    public init(paths: CastNXPaths = .resolved(), repoRoot: URL? = nil, fileManager: FileManager = .default) {
+    private var toastTask: Task<Void, Never>?
+
+    public init(
+        paths: CastNXPaths = .resolved(),
+        repoRoot: URL? = nil,
+        fileManager: FileManager = .default,
+        commandRunner: any CommandRunning = SystemCommandRunner()
+    ) {
         self.paths = paths
         self.library = LibraryStore(paths: paths, fileManager: fileManager)
-        self.engineStatus = EngineStatusStore(paths: paths, repoRoot: repoRoot, fileManager: fileManager)
+        self.engineStatus = EngineStatusStore(
+            paths: paths,
+            repoRoot: repoRoot,
+            fileManager: fileManager,
+            runner: commandRunner
+        )
+        self.deviceStore = AndroidDeviceStore(paths: paths, runner: commandRunner)
+        self.exportSession = ExportSessionStore(
+            paths: paths,
+            library: library,
+            engineStatus: engineStatus,
+            deviceStore: deviceStore
+        )
+
+        self.exportSession.bindCallbacks(
+            onNavigateToSession: { [weak self] in
+                self?.activeScreen = .session
+            },
+            onToast: { [weak self] message in
+                self?.showToast(message)
+            }
+        )
     }
 
-    public func bootstrap() {
+    public func bootstrap(startDevicePolling: Bool = true) {
         try? paths.ensureBaseDirectories()
-        library.load()
         engineStatus.refresh()
+        library.load(engineRoot: engineStatus.engineDirectory)
         if selectedGameID == nil {
             selectedGameID = library.entries.first?.titleID
+        }
+        if startDevicePolling {
+            deviceStore.startPolling(intervalSeconds: 3.0)
         }
     }
 
     public var selectedGame: GameCatalogEntry? {
-        guard let id = selectedGameID else { return nil }
-        return library.entries.first { $0.titleID == id }
+        if let id = selectedGameID, let match = library.entries.first(where: { $0.titleID == id }) {
+            return match
+        }
+        return library.filteredEntries.first ?? library.entries.first
+    }
+
+    public func openHome() {
+        activeScreen = .home
+    }
+
+    public func openExport(for game: GameCatalogEntry? = nil) {
+        guard let target = game ?? selectedGame else { return }
+        selectedGameID = target.titleID
+        exportSession.prepareForExport(game: target)
+        activeScreen = .export
+    }
+
+    public func selectAdjacentGame(delta: Int) {
+        let list = library.filteredEntries
+        guard !list.isEmpty else { return }
+        let currentIndex = list.firstIndex(where: { $0.titleID == selectedGame?.titleID }) ?? 0
+        let nextIndex = min(max(currentIndex + delta, 0), list.count - 1)
+        selectedGameID = list[nextIndex].titleID
+    }
+
+    @discardableResult
+    public func handleDroppedURLs(_ urls: [URL]) -> DropImportOutcome {
+        var importedKeysURL: URL?
+        var warningMessages: [String] = []
+
+        for url in urls where url.lastPathComponent.lowercased() == "prod.keys" {
+            do {
+                let res = try engineStatus.importProdKeys(from: url)
+                importedKeysURL = url
+                showToast("prod.keys 导入成功：\(res.summary)")
+            } catch {
+                let msg = error.localizedDescription
+                warningMessages.append(msg)
+                showToast(msg)
+            }
+        }
+
+        let groups = library.importDroppedURLs(urls, engineRoot: engineStatus.engineDirectory)
+        if let first = groups.first {
+            selectedGameID = first.baseTitleID
+            if groups.count == 1 {
+                if first.requiresProdKeys && !engineStatus.hasProdKeys {
+                    showToast("已入库「\(first.displayName)」（出包前将提示补导入 prod.keys）")
+                } else {
+                    showToast("已按 TitleID 归组入库「\(first.displayName)」")
+                }
+            } else {
+                showToast("已按 TitleID 归组入库 \(groups.count) 款游戏")
+            }
+        } else if importedKeysURL == nil && warningMessages.isEmpty {
+            showToast("未识别到受支持的 Switch 游戏文件或 prod.keys")
+        }
+
+        return DropImportOutcome(
+            importedGames: groups,
+            importedProdKeysURL: importedKeysURL,
+            warnings: warningMessages
+        )
+    }
+
+    public func showToast(_ message: String) {
+        toastMessage = message
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
     }
 }

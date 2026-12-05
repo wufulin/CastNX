@@ -1,6 +1,6 @@
 {
   "project": "CastNX",
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "current_phase": "P1",
   "phases": [
     {
@@ -112,37 +112,37 @@
         {
           "id": "P1.1",
           "title": "设计 Token 与主题（客户端内嵌 Manrope）",
-          "status": "todo",
+          "status": "done",
           "verify": "design/tokens.json 生成 Swift 常量；保留 S2Arm Apache-2.0 头"
         },
         {
           "id": "P1.2",
           "title": "Home：封面画廊、搜索、拖入归组、非阻断空状态引导（Switch 2 免密钥）",
-          "status": "todo",
+          "status": "done",
           "verify": "拖入混合目录合并为单张游戏卡；NS2 .nup 无 prod.keys 也可直接入库"
         },
         {
           "id": "P1.3",
           "title": "出包页 + 按平台引擎抽屉 + 工具链自动就绪",
-          "status": "todo",
+          "status": "done",
           "verify": "特调只对匹配游戏显示；存档互通标签与 EngineUpstream 一致；多平台默认通用引擎"
         },
         {
           "id": "P1.4",
           "title": "adb 设备层、手机剩余空间预检与桌面端备份手机存档",
-          "status": "todo",
+          "status": "done",
           "verify": "Find X10 上各连接态与 df /data 空间不足预检均可识别"
         },
         {
           "id": "P1.5",
           "title": "签名密钥生成/导入与强制备份确认",
-          "status": "todo",
+          "status": "done",
           "verify": "新建或导入密钥均须确认备份后方可继续出包"
         },
         {
           "id": "P1.6",
           "title": "进度页：里程碑（含步骤 ⑤ ColorOS 确认等待与同哈希跳过）、失败恢复与完成卡片",
-          "status": "todo",
+          "status": "done",
           "verify": "列出的失败情形都有对应修复动作"
         }
       ]
