@@ -137,12 +137,27 @@ def check_swift_file_sizes(errors: list[str]) -> None:
     sources = ROOT / "frontend" / "Sources"
     if not sources.is_dir():
         return
+    forbidden_imports = {
+        "CastNXCore": ("SwiftUI", "AppKit", "CastNXModel", "CastNXLauncher", "CastNXApp"),
+        "CastNXModel": ("SwiftUI", "AppKit", "CastNXLauncher", "CastNXApp"),
+        "CastNXLauncher": ("CastNXApp",),
+    }
     for path in sorted(sources.rglob("*.swift")):
-        lines = len(path.read_text(encoding="utf-8").splitlines())
-        if lines > SWIFT_MAX_LINES:
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        if len(lines) > SWIFT_MAX_LINES:
             errors.append(
-                f"[swift-size] {path.relative_to(ROOT)} has {lines} lines (limit: {SWIFT_MAX_LINES})"
+                f"[swift-size] {path.relative_to(ROOT)} has {len(lines)} lines (limit: {SWIFT_MAX_LINES})"
             )
+        rel_parts = path.relative_to(sources).parts
+        layer = rel_parts[0] if rel_parts else ""
+        for mod in forbidden_imports.get(layer, ()):
+            for ln in lines:
+                stripped = ln.strip()
+                if stripped == f"import {mod}" or stripped.startswith(f"import {mod}."):
+                    errors.append(
+                        f"[swift-layer] {path.relative_to(ROOT)} ({layer}) must not import {mod}"
+                    )
 
 
 def check_markdown_links(errors: list[str]) -> None:

@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: CastNX Developer <dev@castnx.local>
+Date: Sat, 5 Dec 2026 22:56:09 +0800
+Subject: [PATCH] android: deflate spv.zip entries and store spv.zip
+ uncompressed in game APK
+
+Upstream-Status: Submitted [https://github.com/enjoyerofslop/droidplay-core/pull/565]
+Reason: Compresses shader entries inside spv.zip (level 1) so >2 GiB shader games fit within the non-ZIP64 APK limit
+
+---
+ dm/android/tools/build_apk.py     | 3 ++-
+ scripts/build_android_from_nsp.py | 4 ++--
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/dm/android/tools/build_apk.py b/dm/android/tools/build_apk.py
+index 67d1b00..a64b61d 100644
+--- a/dm/android/tools/build_apk.py
++++ b/dm/android/tools/build_apk.py
+@@ -183,7 +183,8 @@ def main():
+                     for root, _, fs in sorted(os.walk(a.game_dir, followlinks=True)):
+                         for f in sorted(fs):
+                             path = os.path.join(root, f); rel = os.path.relpath(path, a.game_dir).replace(os.sep, '/')
+-                            if rel != 'RomFS.img': put(z, path, f'assets/game/{rel}')
++                            if rel != 'RomFS.img':
++                                put(z, path, f'assets/game/{rel}', **({'compress_type': zipfile.ZIP_STORED} if rel == 'spv.zip' else {}))
+                     if a.romfs: put(z, a.romfs, 'assets/game/RomFS.img', compress_type=zipfile.ZIP_STORED)
+         except zipfile.LargeZipFile as why:   # (only a game app's ZIP is written without ZIP64)
+             sys.exit(zip64_message(a.out, why, writing))
+diff --git a/scripts/build_android_from_nsp.py b/scripts/build_android_from_nsp.py
+index 71a096c..acdc3c3 100644
+--- a/scripts/build_android_from_nsp.py
++++ b/scripts/build_android_from_nsp.py
+@@ -758,10 +758,10 @@ def game_app_plan(parts, dlc, rom, xapk, limit=GAME_APP_LIMIT, files=None, dlc_f
+     return False, dlc_fits
+ 
+ 
+-def pack_spv(spv, dst):   # the spv folder → one stored ZIP (SPV_ZIP), its files named as in the folder; → how many
++def pack_spv(spv, dst):   # the spv folder → one deflated ZIP (SPV_ZIP), stored uncompressed in the APK so games with >2 GiB raw SPIR-V stay under the non-ZIP64 APK cap
+     import zipfile
+     n = 0
+-    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_STORED, allowZip64=True) as z:   # stored: the APK deflates its entries itself
++    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as z:
+         for r, ds, fs in os.walk(spv, followlinks=True):
+             ds.sort()
+             for f in sorted(fs): p = Path(r, f); z.write(p, p.relative_to(spv).as_posix()); n += 1

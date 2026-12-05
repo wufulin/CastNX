@@ -1,0 +1,8 @@
+# Ordered CastNX patch queue applied to .upstream-ref by tools/engine.py
+brand/0001-brand-isolate-castnx-android-package-keystore-data-d.patch
+brand/0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch
+android/0001-android-refresh-version-map-after-nsz-update-decompr.patch
+android/0002-android-deflate-spv-zip-entries-and-store-spv-zip-un.patch
+android/0003-android-add-verified-game-apk-install-hash-skip-romf.patch
+android/0004-android-enable-pause-menu-save-export-and-import-for.patch
+apple/0001-build-add-shared-castnx-build-seeds-cache-for-mac-an.patch

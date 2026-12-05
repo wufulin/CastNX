@@ -1,7 +1,7 @@
 {
   "project": "CastNX",
   "updated": "2026-12-05",
-  "current_phase": "P0",
+  "current_phase": "P1",
   "phases": [
     {
       "id": "D",
@@ -82,25 +82,25 @@
         {
           "id": "P0.1",
           "title": "engine.py 指向 droidplay-core + build-seeds 补丁",
-          "status": "todo",
+          "status": "done",
           "verify": "engine.py sync / check 通过"
         },
         {
           "id": "P0.2",
           "title": "品牌与包名隔离补丁：io.github.wufulin.castnx.*、私有密钥、DM_SAVE",
-          "status": "todo",
+          "status": "done",
           "verify": "本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 同机共存且 16KB 对齐"
         },
         {
           "id": "P0.3",
           "title": "独立 APK 闭环补丁：--game-apk 自动装机与 .romfs 免手选寻址、暂停菜单存档导出/导入",
-          "status": "todo",
+          "status": "done",
           "verify": "超 2GB 游戏推入后免手选 .romfs；手机存档可导出至 Android/media/<pkg>/export/ 并拉回 Mac"
         },
         {
           "id": "P0.4",
           "title": "BrandConfig 单点配置与 NX2Apple frontend 四层 SwiftPM 底座迁移",
-          "status": "todo",
+          "status": "done",
           "verify": "swift test 通过，单文件均 < 800 行"
         }
       ]

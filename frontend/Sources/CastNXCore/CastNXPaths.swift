@@ -1,0 +1,88 @@
+import Foundation
+
+/// Isolated CastNX macOS directory hierarchy (`~/Library/Application Support/CastNX/`).
+///
+/// Matches `docs/00-master-architecture.md` §5 and never touches upstream or sibling app directories.
+public struct CastNXPaths: Sendable, Equatable {
+    public let root: URL
+
+    public init(root: URL) {
+        self.root = root.standardizedFileURL
+    }
+
+    public static func resolved(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> CastNXPaths {
+        if let override = environment["CASTNX_DATA_DIR"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !override.isEmpty {
+            let expanded = (override as NSString).expandingTildeInPath
+            return CastNXPaths(root: URL(fileURLWithPath: expanded, isDirectory: true))
+        }
+        let appSupport = homeDirectory
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Application Support", isDirectory: true)
+            .appendingPathComponent(BrandConfig.dataDirectoryName, isDirectory: true)
+        return CastNXPaths(root: appSupport)
+    }
+
+    public var configDirectory: URL { root.appendingPathComponent("config", isDirectory: true) }
+    public var preferencesFile: URL { configDirectory.appendingPathComponent("preferences.json", isDirectory: false) }
+    public var keystoreDirectory: URL { configDirectory.appendingPathComponent("keystore", isDirectory: true) }
+    public var defaultKeystoreFile: URL { keystoreDirectory.appendingPathComponent(BrandConfig.keystoreFilename, isDirectory: false) }
+
+    public var keysDirectory: URL { root.appendingPathComponent("keys", isDirectory: true) }
+    public var prodKeysFile: URL { keysDirectory.appendingPathComponent("prod.keys", isDirectory: false) }
+
+    public var libraryDirectory: URL { root.appendingPathComponent("library", isDirectory: true) }
+    public var catalogFile: URL { libraryDirectory.appendingPathComponent("catalog.json", isDirectory: false) }
+    public var coversDirectory: URL { libraryDirectory.appendingPathComponent("covers", isDirectory: true) }
+
+    public var enginesDirectory: URL { root.appendingPathComponent("engines", isDirectory: true) }
+    public var arm64EngineDirectory: URL { enginesDirectory.appendingPathComponent("arm64", isDirectory: true) }
+    public var tunedEnginesDirectory: URL { enginesDirectory.appendingPathComponent("tuned", isDirectory: true) }
+
+    public var toolchainsDirectory: URL { root.appendingPathComponent("toolchains", isDirectory: true) }
+    public var buildSeedsDirectory: URL { root.appendingPathComponent("build-seeds", isDirectory: true) }
+
+    public var exportsDirectory: URL { root.appendingPathComponent("exports", isDirectory: true) }
+    public var macExportsDirectory: URL { exportsDirectory.appendingPathComponent("mac", isDirectory: true) }
+    public var androidExportsDirectory: URL { exportsDirectory.appendingPathComponent("android", isDirectory: true) }
+
+    public var savesDirectory: URL { root.appendingPathComponent("saves", isDirectory: true) }
+
+    public func buildSeedDirectory(for titleID: String) throws -> URL {
+        let tid = try BrandConfig.normalizeTitleID(titleID)
+        return buildSeedsDirectory.appendingPathComponent(tid, isDirectory: true)
+    }
+
+    public func saveDirectory(for titleID: String) throws -> URL {
+        let tid = try BrandConfig.normalizeTitleID(titleID)
+        return savesDirectory.appendingPathComponent(tid, isDirectory: true)
+    }
+
+    public func androidExportDirectory(for titleID: String) throws -> URL {
+        let tid = try BrandConfig.normalizeTitleID(titleID)
+        return androidExportsDirectory.appendingPathComponent(tid, isDirectory: true)
+    }
+
+    public func ensureBaseDirectories(fileManager: FileManager = .default) throws {
+        let dirs = [
+            configDirectory,
+            keystoreDirectory,
+            keysDirectory,
+            libraryDirectory,
+            coversDirectory,
+            arm64EngineDirectory,
+            tunedEnginesDirectory,
+            toolchainsDirectory,
+            buildSeedsDirectory,
+            macExportsDirectory,
+            androidExportsDirectory,
+            savesDirectory,
+        ]
+        for dir in dirs {
+            try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+    }
+}
