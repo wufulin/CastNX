@@ -16,6 +16,7 @@ public struct ExportView: View {
     @ObservedObject private var session: ExportSessionStore
     @ObservedObject private var deviceStore: AndroidDeviceStore
     @ObservedObject private var engineStatus: EngineStatusStore
+    @ObservedObject private var artworkStore: ArtworkStore
 
     public init(game: GameCatalogEntry, appStore: AppStore) {
         self.game = game
@@ -23,6 +24,7 @@ public struct ExportView: View {
         self.session = appStore.exportSession
         self.deviceStore = appStore.deviceStore
         self.engineStatus = appStore.engineStatus
+        self.artworkStore = appStore.artworkStore
     }
 
     public var body: some View {
@@ -56,6 +58,7 @@ public struct ExportView: View {
                     .padding(.top, 20)
                     .padding(.bottom, 24)
                 }
+                .scrollContentBackground(.hidden)
 
                 bottomActionBar
             }
@@ -71,15 +74,20 @@ public struct ExportView: View {
     }
 
     private var headerRow: some View {
-        let palette = CastNXGameArtPalette.palette(for: game.titleID)
+        let art = artworkStore.artwork(for: game.titleID)
         return HStack(spacing: 16) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: palette.artGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 64, height: 64)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.white.opacity(0.14), lineWidth: 1)
-                )
+            GameCoverArtView(
+                titleID: game.titleID,
+                coverURL: art.coverURL,
+                bannerURL: art.bannerURL,
+                cornerRadius: 14
+            )
+            .frame(width: 64, height: 64)
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {

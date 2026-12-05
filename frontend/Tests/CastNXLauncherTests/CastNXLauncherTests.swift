@@ -15,12 +15,18 @@ final class CastNXLauncherTests: XCTestCase {
         XCTAssertNotNil(CastNXTypography.ctFont(size: 34, weight: .heavy))
     }
 
+    func testBundledBrandLogoAndDockIconLoad() {
+        XCTAssertNotNil(CastNXBrandAssets.topBarLogoImage, "CastNXLogo.png must load from Bundle.module")
+        XCTAssertNotNil(CastNXBrandAssets.dockIconImage, "CastNXDockIcon.png must load from Bundle.module")
+    }
+
     func testThemeMetricsMatchDesignTokens() {
         XCTAssertEqual(CastNXTheme.Metrics.defaultWindowWidth, CGFloat(DesignTokens.Window.defaultWidth))
         XCTAssertEqual(CastNXTheme.Metrics.defaultWindowHeight, CGFloat(DesignTokens.Window.defaultHeight))
         XCTAssertEqual(CastNXTheme.Metrics.minWindowWidth, CGFloat(DesignTokens.Window.minWidth))
         XCTAssertEqual(CastNXTheme.Metrics.minWindowHeight, CGFloat(DesignTokens.Window.minHeight))
         XCTAssertEqual(CastNXTheme.Metrics.modalWidth, 560)
+        XCTAssertEqual(CastNXTheme.Radii.window, 26)
     }
 
     func testS2ArmPortedFilesPreserveApacheLicenseHeader() throws {
@@ -33,6 +39,8 @@ final class CastNXLauncherTests: XCTestCase {
         let portedFiles = [
             "CastNXTheme.swift",
             "LauncherTypography.swift",
+            "CastNXBrandAssets.swift",
+            "UnifiedTitlebarChrome.swift",
             "HomeBackdropView.swift",
             "HomeView.swift",
             "ExportView.swift",
@@ -88,8 +96,27 @@ final class CastNXLauncherTests: XCTestCase {
         defer { window.close() }
 
         func pumpAndSnapshot(_ name: String) async throws {
-            try await Task.sleep(nanoseconds: 320_000_000)
+            try await Task.sleep(nanoseconds: 380_000_000)
             hosting.layoutSubtreeIfNeeded()
+            let dest = outDir.appendingPathComponent(name)
+
+            // Prefer real WindowServer compositing so macOS 26 Tahoe corners, unified titlebar
+            // chrome, and Metal-backed frosted ScrollViews render identically to live usage.
+            let wid = window.windowNumber
+            if wid > 0 {
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                proc.arguments = ["-x", "-o", "-l", String(wid), dest.path]
+                if (try? proc.run()) != nil {
+                    proc.waitUntilExit()
+                    if proc.terminationStatus == 0,
+                       let attrs = try? FileManager.default.attributesOfItem(atPath: dest.path),
+                       let size = attrs[.size] as? NSNumber, size.intValue > 1024 {
+                        return
+                    }
+                }
+            }
+
             guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
                 XCTFail("Failed to allocate bitmap rep for \(name)")
                 return
@@ -99,7 +126,7 @@ final class CastNXLauncherTests: XCTestCase {
                 XCTFail("Failed to encode PNG for \(name)")
                 return
             }
-            try png.write(to: outDir.appendingPathComponent(name))
+            try png.write(to: dest)
         }
 
         // 1. Home Empty State (with live Find X10 status in top bar)
@@ -126,6 +153,7 @@ final class CastNXLauncherTests: XCTestCase {
 
         store.handleDroppedURLs(dropList)
         store.toastMessage = nil
+        await store.artworkStore.waitForAllFetches()
         if let ot2 = store.library.entries.first(where: { $0.titleID == "0100A3501946E000" }) {
             store.selectedGameID = ot2.titleID
         }

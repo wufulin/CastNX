@@ -33,8 +33,8 @@ ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
 Launcher UI
   - S2Arm — https://github.com/jhaizhou-ops/S2Arm
     Apache License 2.0. Launcher files written by S2Arm (LauncherTheme,
-    LauncherView+Home, HomeBackdrop, PadControls, HomeLibraryState, ExportView,
-    ExportSessionView, FreeSpaceView and others) remain under Apache-2.0 when
+    LauncherView+Home, HomeBackdrop, UnifiedTitlebar, PadControls, HomeLibraryState,
+    ExportView, ExportSessionView, FreeSpaceView and others) remain under Apache-2.0 when
     ported; their headers are kept and modifications are marked. Files that
     S2Arm itself derived from NX2Apple are MIT (see above).
   - Manrope typeface — SIL Open Font License 1.1

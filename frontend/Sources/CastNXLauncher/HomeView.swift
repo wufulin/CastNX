@@ -14,11 +14,13 @@ public struct HomeView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var library: LibraryStore
     @ObservedObject private var engineStatus: EngineStatusStore
+    @ObservedObject private var artworkStore: ArtworkStore
 
     public init(appStore: AppStore) {
         self.appStore = appStore
         self.library = appStore.library
         self.engineStatus = appStore.engineStatus
+        self.artworkStore = appStore.artworkStore
     }
 
     public var body: some View {
@@ -93,7 +95,8 @@ public struct HomeView: View {
             HStack(spacing: 18) {
                 ForEach(library.filteredEntries) { entry in
                     let isSelected = appStore.selectedGame?.titleID == entry.titleID
-                    GameGalleryTileView(entry: entry, isSelected: isSelected) {
+                    let art = artworkStore.artwork(for: entry.titleID)
+                    GameGalleryTileView(entry: entry, artwork: art, isSelected: isSelected) {
                         withAnimation(.spring(response: DesignTokens.Motion.tileSpringResponse, dampingFraction: 0.82)) {
                             appStore.selectedGameID = entry.titleID
                         }
@@ -103,7 +106,7 @@ public struct HomeView: View {
             .padding(.horizontal, 40)
             .padding(.vertical, 26)
         }
-        .frame(minHeight: 226)
+        .frame(minHeight: 234)
     }
 
     private func heroSection(for game: GameCatalogEntry) -> some View {
@@ -131,6 +134,7 @@ public struct HomeView: View {
                 Text(game.title)
                     .font(.manrope(CGFloat(DesignTokens.Typography.heroTitle), .heavy))
                     .foregroundStyle(CastNXTheme.textPrimary)
+                    .shadow(color: .black.opacity(0.45), radius: 14, y: 2)
                     .lineLimit(2)
 
                 if let warning = game.warnings.first {
@@ -261,23 +265,30 @@ public struct HomeView: View {
 
 private struct GameGalleryTileView: View {
     let entry: GameCatalogEntry
+    let artwork: GameArtworkFiles
     let isSelected: Bool
     let onTap: () -> Void
 
     var body: some View {
-        let palette = CastNXGameArtPalette.palette(for: entry.titleID)
+        let coverView = GameCoverArtView(
+            titleID: entry.titleID,
+            coverURL: artwork.coverURL,
+            bannerURL: artwork.bannerURL,
+            cornerRadius: CastNXTheme.Radii.tile
+        )
+        let hasArt = coverView.hasArtwork
+
         Button(action: onTap) {
             ZStack(alignment: .bottomLeading) {
-                LinearGradient(
-                    colors: palette.artGradientColors,
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                LinearGradient(
-                    colors: [.clear, Color.black.opacity(0.84)],
-                    startPoint: UnitPoint(x: 0.5, y: 0.35),
-                    endPoint: .bottom
-                )
+                coverView
+
+                if !hasArt {
+                    LinearGradient(
+                        colors: [.clear, Color.black.opacity(0.84)],
+                        startPoint: UnitPoint(x: 0.5, y: 0.35),
+                        endPoint: .bottom
+                    )
+                }
 
                 VStack {
                     HStack(spacing: 4) {
@@ -288,6 +299,7 @@ private struct GameGalleryTileView: View {
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(CastNXTheme.badgeSwitch2))
+                                .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
                         }
                         if !entry.warnings.isEmpty {
                             Image(systemName: "exclamationmark.triangle.fill")
@@ -306,24 +318,26 @@ private struct GameGalleryTileView: View {
                     Spacer()
                 }
 
-                Text(entry.title)
-                    .font(.manrope(12.5, .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .shadow(color: .black.opacity(0.8), radius: 4, y: 2)
-                    .padding(12)
+                if !hasArt {
+                    Text(entry.title)
+                        .font(.manrope(12.5, .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .shadow(color: .black.opacity(0.8), radius: 4, y: 2)
+                        .padding(12)
+                }
             }
             .frame(width: CastNXTheme.Metrics.tileWidth, height: CastNXTheme.Metrics.tileHeight)
             .clipShape(RoundedRectangle(cornerRadius: CastNXTheme.Radii.tile, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: CastNXTheme.Radii.tile, style: .continuous)
-                    .stroke(isSelected ? CastNXTheme.primary : Color.white.opacity(0.10), lineWidth: 2)
+                    .stroke(isSelected ? CastNXTheme.primary : Color.white.opacity(0.14), lineWidth: isSelected ? 2.2 : 1)
             )
             .shadow(
-                color: isSelected ? Color.black.opacity(0.65) : .clear,
-                radius: isSelected ? 20 : 0,
-                y: isSelected ? 10 : 0
+                color: isSelected ? Color.black.opacity(0.65) : Color.black.opacity(0.32),
+                radius: isSelected ? 22 : 10,
+                y: isSelected ? 10 : 4
             )
             .scaleEffect(isSelected ? CastNXTheme.Metrics.tileSelectedScale : 1.0)
             .padding(.horizontal, isSelected ? 10 : 0)
@@ -337,8 +351,8 @@ private struct GameGalleryTileView: View {
             .foregroundStyle(color)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color.opacity(0.20)))
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(color.opacity(0.42), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.black.opacity(0.62)))
+            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(color.opacity(0.65), lineWidth: 1))
     }
 }
 

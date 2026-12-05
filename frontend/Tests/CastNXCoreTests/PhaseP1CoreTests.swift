@@ -1,5 +1,8 @@
 import CastNXCore
+import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 
 private struct MockCommandRunner: CommandRunning {
@@ -28,6 +31,39 @@ final class PhaseP1CoreTests: XCTestCase {
         XCTAssertEqual(DesignTokens.Window.defaultHeight, 750.0)
         XCTAssertEqual(DesignTokens.Window.minWidth, 980.0)
         XCTAssertEqual(DesignTokens.Window.minHeight, 640.0)
+        XCTAssertEqual(DesignTokens.Radii.window, 26.0)
+    }
+
+    func testArtworkCacheExtractsStoreBannerAndSynthesizesSquareCover() async throws {
+        // Verify Nintendo store HTML extraction prefers unpadded assets.nintendo.com artwork
+        let sampleHTML = """
+        <img src="https://assets.nintendo.com/image/upload/ar_16:9,c_lpad,w_1240/b_white/f_auto/q_auto/store/software/switch2/70010000130792/b7e880a0e35b13823754e660a362e6b56b5a9a16dcb74f54abc0a2a3142de940">
+        <meta property="og:image" content="https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/store/software/switch2/70010000130792/b7e880a0e35b13823754e660a362e6b56b5a9a16dcb74f54abc0a2a3142de940">
+        """
+        let extracted = try XCTUnwrap(ArtworkCache.extractNintendoStoreBannerURL(from: sampleHTML))
+        XCTAssertTrue(extracted.absoluteString.contains("c_fill,w_1200"))
+        XCTAssertTrue(ArtworkCache.isAllowedImageURL(extracted))
+        XCTAssertFalse(ArtworkCache.isAllowedImageURL(URL(string: "http://evil.example/banner.jpg")!))
+
+        // Create a valid 320x180 synthetic JPEG and verify center-square cover synthesis
+        let ctx = try XCTUnwrap(CGContext(
+            data: nil, width: 320, height: 180,
+            bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        ctx.setFillColor(CGColor(srgbRed: 0.2, green: 0.5, blue: 0.8, alpha: 1.0))
+        ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 180))
+        let cg = try XCTUnwrap(ctx.makeImage())
+        let jpegData = NSMutableData()
+        let dest = try XCTUnwrap(CGImageDestinationCreateWithData(jpegData, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, cg, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+
+        let square = try XCTUnwrap(ArtworkCache.centerSquareCropJPEG(from: jpegData as Data))
+        let sqSize = try XCTUnwrap(ArtworkCache.imagePixelSize(square))
+        XCTAssertEqual(sqSize.width, 180)
+        XCTAssertEqual(sqSize.height, 180)
     }
 
     // MARK: - P1.2 Pinyin Search, ProdKeysValidator, Nested Drop & Warnings

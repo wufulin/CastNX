@@ -13,10 +13,12 @@ import SwiftUI
 public struct ExportSessionView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var session: ExportSessionStore
+    @ObservedObject private var artworkStore: ArtworkStore
 
     public init(appStore: AppStore) {
         self.appStore = appStore
         self.session = appStore.exportSession
+        self.artworkStore = appStore.artworkStore
     }
 
     public var body: some View {
@@ -54,6 +56,7 @@ public struct ExportSessionView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 24)
             }
+            .scrollContentBackground(.hidden)
 
             bottomBar
         }
@@ -65,7 +68,7 @@ public struct ExportSessionView: View {
     }
 
     private func sessionHeader(game: GameCatalogEntry) -> some View {
-        let palette = CastNXGameArtPalette.palette(for: game.titleID)
+        let art = artworkStore.artwork(for: game.titleID)
         let title: String
         switch session.phase {
         case .running: title = "正在出包"
@@ -75,10 +78,15 @@ public struct ExportSessionView: View {
         }
 
         return HStack(spacing: 14) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(LinearGradient(colors: palette.artGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 52, height: 52)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.14), lineWidth: 1))
+            GameCoverArtView(
+                titleID: game.titleID,
+                coverURL: art.coverURL,
+                bannerURL: art.bannerURL,
+                cornerRadius: 12
+            )
+            .frame(width: 52, height: 52)
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)

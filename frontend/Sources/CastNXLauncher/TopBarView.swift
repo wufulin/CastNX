@@ -2,17 +2,21 @@ import CastNXCore
 import CastNXModel
 import SwiftUI
 
-/// 52pt unified top bar: brand home button, expanding search field, shared ADB pill, and `+ 添加游戏`.
+/// 52pt unified macOS 26 Tahoe top bar: CastNX brand logo + wordmark aligned on the traffic-light midline,
+/// with interactive search, ADB device capsule, and `+ 添加游戏` mounted cleanly in the titlebar chrome.
 public struct TopBarView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var library: LibraryStore
     @ObservedObject private var deviceStore: AndroidDeviceStore
+    public let transparentChrome: Bool
+    @State private var trailingControlsWidth: CGFloat = 480
     @FocusState private var searchFocused: Bool
 
-    public init(appStore: AppStore) {
+    public init(appStore: AppStore, transparentChrome: Bool = false) {
         self.appStore = appStore
         self.library = appStore.library
         self.deviceStore = appStore.deviceStore
+        self.transparentChrome = transparentChrome
     }
 
     public var body: some View {
@@ -20,19 +24,48 @@ public struct TopBarView: View {
             Button {
                 appStore.openHome()
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(BrandConfig.appName)
-                        .font(.manrope(16, .heavy))
-                        .foregroundStyle(CastNXTheme.textPrimary)
-                    Text("MVP")
-                        .font(.manrope(11, .semibold))
-                        .foregroundStyle(CastNXTheme.textTertiary)
+                HStack(alignment: .center, spacing: 9) {
+                    if let logo = CastNXBrandAssets.topBarLogoImage {
+                        Image(nsImage: logo)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 26, height: 26)
+                            .shadow(color: .black.opacity(0.45), radius: 5, y: 1)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text(BrandConfig.appName.uppercased())
+                            .font(.manrope(15, .heavy))
+                            .tracking(1.6)
+                            .foregroundStyle(CastNXTheme.textPrimary)
+                            .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                        Text("v0.1")
+                            .font(.manrope(11, .semibold))
+                            .foregroundStyle(CastNXTheme.textTertiary)
+                    }
                 }
             }
             .buttonStyle(.plain)
 
             Spacer()
+        }
+        .padding(.leading, 88)
+        .padding(.trailing, max(24, trailingControlsWidth + 18))
+        .frame(height: CastNXTheme.Metrics.topBarHeight)
+        .background(transparentChrome ? Color.clear : CastNXTheme.canvas.opacity(0.55))
+        .background(
+            UnifiedTitlebarChrome(trailingWidth: $trailingControlsWidth) {
+                trailingControls
+            }
+        )
+        .overlay(alignment: .bottom) {
+            if !transparentChrome {
+                Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+            }
+        }
+    }
 
+    private var trailingControls: some View {
+        HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12, weight: .semibold))
@@ -59,10 +92,10 @@ public struct TopBarView: View {
                 }
             }
             .padding(.horizontal, 11)
-            .frame(width: searchFocused ? 290 : 230, height: 32)
-            .background(Capsule().fill(CastNXTheme.surface))
+            .frame(width: searchFocused ? 260 : 210, height: 32)
+            .background(Capsule().fill(Color.black.opacity(0.34)))
             .overlay(
-                Capsule().stroke(searchFocused ? CastNXTheme.focusBorder : CastNXTheme.border, lineWidth: 1)
+                Capsule().stroke(searchFocused ? CastNXTheme.focusBorder : Color.white.opacity(0.14), lineWidth: 1)
             )
             .animation(.easeOut(duration: 0.2), value: searchFocused)
 
@@ -89,13 +122,6 @@ public struct TopBarView: View {
                 Text("＋ 添加游戏")
             }
             .buttonStyle(CastNXPillButtonStyle(highlighted: true))
-        }
-        .padding(.leading, 82)
-        .padding(.trailing, 18)
-        .frame(height: CastNXTheme.Metrics.topBarHeight)
-        .background(CastNXTheme.canvas.opacity(0.55))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
         }
     }
 }

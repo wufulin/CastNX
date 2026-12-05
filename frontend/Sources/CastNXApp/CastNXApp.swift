@@ -8,14 +8,12 @@ final class CastNXAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Ensure `swift run CastNXApp` launches as a foreground desktop app with Dock icon & keyboard focus.
         NSApp.setActivationPolicy(.regular)
+        if let dockIcon = CastNXBrandAssets.dockIconImage {
+            NSApp.applicationIconImage = dockIcon
+        }
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async {
             for window in NSApp.windows {
-                window.styleMask.insert(.fullSizeContentView)
-                window.titleVisibility = .hidden
-                window.titlebarAppearsTransparent = true
-                window.isMovableByWindowBackground = true
-                window.backgroundColor = NSColor(srgbRed: 0.043, green: 0.051, blue: 0.071, alpha: 1.0)
                 window.makeKeyAndOrderFront(nil)
             }
         }
@@ -40,9 +38,23 @@ struct CastNXApp: App {
                 )
         }
         .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
         .defaultSize(
             width: CastNXTheme.Metrics.defaultWindowWidth,
             height: CastNXTheme.Metrics.defaultWindowHeight
         )
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("关于 \(BrandConfig.appName)") {
+                    NSApp.orderFrontStandardAboutPanel(options: [
+                        .applicationName: BrandConfig.appName,
+                        .applicationIcon: CastNXBrandAssets.dockIconImage as Any,
+                        .credits: NSAttributedString(
+                            string: "CastNX — 将你合法提取的 Switch 1 / Switch 2 游戏原生投送到 macOS、Android、iOS 与 Windows 11 x64。\n仅限自用，不分发任何游戏或密钥。"
+                        ),
+                    ])
+                }
+            }
+        }
     }
 }

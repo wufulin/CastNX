@@ -77,10 +77,11 @@ public enum DesignTokens {
         public static let badge: Double = 6.0
         public static let control: Double = 10.0
         public static let button: Double = 12.0
-        public static let card: Double = 14.0
+        public static let card: Double = 16.0
         public static let tile: Double = 18.0
-        public static let modal: Double = 18.0
-        public static let emptyCard: Double = 20.0
+        public static let modal: Double = 20.0
+        public static let emptyCard: Double = 22.0
+        public static let window: Double = 26.0
     }
 
     public enum Window {
@@ -90,7 +91,7 @@ public enum DesignTokens {
         public static let minHeight: Double = 640.0
         public static let topBarHeight: Double = 52.0
         public static let tileWidth: Double = 162.0
-        public static let tileHeight: Double = 154.0
+        public static let tileHeight: Double = 162.0
         public static let tileSelectedScale: Double = 1.12
         public static let modalWidth: Double = 560.0
         public static let emptyCardWidth: Double = 800.0
