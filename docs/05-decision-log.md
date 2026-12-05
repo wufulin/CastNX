@@ -8,7 +8,7 @@
 
 - **背景**：原方案打算「路线 B 从零移植 nxnative 到 Android」。审核时发现 [`enjoyerofslop/droidplay-core`](https://github.com/enjoyerofslop/droidplay-core)（MIT）已经是「nxnative + Android 移植」，并保留了 Apple 后端，还会定期合并 seedds/nxnative 上游（详见 [reviews/2026-12-05-plan-review.md](reviews/2026-12-05-plan-review.md)）。
 - **选项**：A. 锁定 droidplay-core 作为引擎；B. 把 UI 贡献给 droidplay；C. 从零重写。
-- **结论**：选 **A**。Mac / iOS / Android 共用 droidplay-core 这一棵引擎树，OmniNX 专注启动器体验、三端编排和打包体验。底层修复优先回馈上游。
+- **结论**：选 **A**。Mac / iOS / Android 共用 droidplay-core 这一棵引擎树，CastNX 专注启动器体验、三端编排和打包体验。底层修复优先回馈上游。
 - **依据**：最快在真机上闭环；三端真正同源（同一套 HLE、Profile 和存档格式）；避免人年级的重复投入。
 
 ## D-002 · 四端定位：加入 Windows 11 作为差异化（2026-12-05）

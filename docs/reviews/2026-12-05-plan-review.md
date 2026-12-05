@@ -1,4 +1,7 @@
-# OmniNX 整体方案审核报告（2026-12-05）
+# 首版（曾用名 OmniNX）整体方案审核报告（2026-12-05）
+
+> [!NOTE]
+> **历史评审归档说明**：本文是针对项目初始提交（`ec17320`，当时暂用名 `OmniNX`）的审查快照，保留在仓库中供追溯架构演进脉络。文中提出的各项问题与开放选项均已决策完毕并落地到现行规范，**最终决议请以 [05-decision-log.md](../05-decision-log.md) 为准**。
 
 > 审核对象：`README.md` / `README.en.md` / `AGENTS.md` / `docs/00~03` / `docs/ui-preview/index.html` / `NOTICE` / `THIRD_PARTY_LICENSES.md` / `feature_list.json`（提交 `ec17320`）
 > 审核方法：逐条对照本地源码（`nxnative@d75d5dce`、`NX2Apple@975ac489`、`S2Arm@v0.7.0`），并通过 GitHub API 核实外部参考仓库（2026-12-05 拉取）
@@ -188,12 +191,10 @@ flowchart LR
 
 ---
 
-## 8. 需要你决策的事项
+## 8. 评审待决议项（均已在 `05-decision-log.md` 结案）
 
-1. **引擎路线**：选项 A（以 droidplay-core 为引擎，推荐）、B（向 droidplay 贡献 UI），还是 C（坚持从零写路线 B）？
-2. **品牌改名**：是否同意放弃 `OmniNX`？如果同意，我提供 5～8 个经过 GitHub 和商标初筛的候选名。
-3. **Android 产物形态**：继续每款游戏一个 APK（droidplay 同款，adb 安装为主），还是评估通用壳 + 游戏包（S2Arm 同款）？
-4. **MVP 范围**：是否同意 4.4 节第 3 条的精简范围？
-5. **测试设备**：你手头有哪些 Android 手机（芯片 / 内存 / Android 版本）？
-
-确认后，我会按以上结论修订 `README*` / `00~03` / `AGENTS.md` / `NOTICE` / `THIRD_PARTY_LICENSES.md` / 原型，并更新 `feature_list.json`。
+1. **引擎路线**：选项 A（以 droidplay-core 为引擎，推荐）、B（向 droidplay 贡献 UI），还是 C（坚持从零写路线 B）？ → 见 D-001 / D-002
+2. **品牌改名**：放弃冲突名 `OmniNX` 并选定新品牌名。 → 见 D-007（最终定名 `CastNX`）
+3. **Android 产物形态**：每款游戏一个 APK（adb 安装为主），还是通用壳 + 游戏包？ → 见 D-004
+4. **MVP 范围**：是否收敛为 Home、出包页（Mac + Android）、进度页与 adb 安装？ → 见 D-005
+5. **测试设备**：确认手头验证机型与芯片参数。 → 见 D-006 / D-008
