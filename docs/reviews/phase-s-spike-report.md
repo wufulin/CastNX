@@ -28,8 +28,8 @@
 | S4 | 2D 游戏进局 | ✅ 完成 | 运河布莱因实机进局：HD-2D 体积光/景深/水面/文字渲染完整无错色，局内 `frame p50 34.65–38.97 ms`（约 `26–29 fps`，`GPU p50 9.84–11.22 ms`，瓶颈在 `submit+present 24.05–25.28 ms`），`TOTAL PSS 3.41 GiB`，0 报错 |
 | S5 | 3D 游戏进局（Mali） | ✅ 完成 | 《宝可梦 剑》1.3.2（`0100ABF008968000`，含 2 项 DLC / 41,516 着色器）：用 `spv.zip` 压缩补丁突破 2 GiB APK 限制（`948 MB` APK + `12.12 GiB` OBB）；Find X10 3D 进局锁稳 `30 fps`（`frame p50 32.92–33.23 ms`，`GPU p50 16.36–22.55 ms`，首启 575 管线累计编译 `8.42 s`，`PSS 1.70 GiB`，0 报错） |
 | S6 | 同一棵 `droidplay-core` 树出 Mac `.app` | ✅ 完成 | 复用《歧路旅人 2》已解包缓存构建 `7.6 GB` Mac `.app`（总耗时 `779 s`，13,980 个 Metal 着色器全量编过），Apple M5 Pro 实机启动 `1920×1080` 出画正常（`GPU p50 5.63–5.87 ms`，`submit+present p50 1.99–2.03 ms`，0 报错） |
-| S7 | Mac ↔ 手机独立 APK 存档往返 | ⏳ 待测 | 待验证导出/导入后两边均可读档 |
-| S8 | 包名隔离后两款独立游戏 APK 同机共存 | ⏳ 待测 | 待验证无 `DUPLICATE_PERMISSION` / `CONFLICTING_PROVIDER` 且 16 KB 对齐通过 |
+| S7 | Mac ↔ 手机独立 APK 存档往返 | ✅ 完成 | 手机暂停菜单 `[导出存档]` 产出 `75 KB` `latest.zip`（`MJSaveData1` + `MJSystemData`）→ Mac `.app` 精准加载槽位 1 进卡纳尔布来因并写出全新槽位 2（`MJSaveData2`，`22:29`）→ 推至手机 `import/` → 手机 `[导入存档]` 自动备份 `pre-import-*.zip` 并冷启原子换档进局 |
+| S8 | 包名隔离后两款独立游戏 APK 同机共存 | ✅ 完成 | `io.github.wufulin.castnx.game.t0100a3501946e000`（`356 MB`）与 `io.github.wufulin.castnx.game.t0100abf008968000`（`956 MB`）使用 `castnx-user.p12` 签名、4/4 `.so` 通过 `ZIP_STORED` + 16 KB 对齐门禁，两款 CastNX 与原版两包四包同机共存零冲突 |
 
 ---
 
@@ -155,22 +155,38 @@
 
 ### S7 · Mac ↔ 手机存档往返
 
-- 往返路径与读档验证结果：（待实测）
+- **实现验证（直接作为 P0.3 原型）**：在隔离测试树 `engines/droidplay-core-s78` 中新增 `GameAppSaves.java` 并接入 `GameStart.java` 与 `Gamepad.java`，为独立游戏 APK 的暂停菜单 `≡` 补齐 `Export or import the save…`（导出至免权限 `Android/media/<pkg>/export/`，导入自 `Android/media/<pkg>/import/`，确认后安全退出并在下次 `GameStart` 加载 `libdmhost` 前完成自动备份 + `Saves.install` 原子换档）。
+- **去程实测（手机 → Mac）**：
+  - 在 Find X10 上运行 CastNX 版《歧路旅人 2》（`io.github.wufulin.castnx.game.t0100a3501946e000`），切换简体中文并保存至槽位 1（`22:14`），通过暂停菜单导出至 `Android/media/io.github.wufulin.castnx.game.t0100a3501946e000/export/latest.zip`（`75,166` 字节，内含 `MJSaveData1` `4.0 MB` + `MJSystemData` `12 KB` + `xattrs.tsv` + `README.txt`）。
+  - `adb pull` 至 Mac 并解压入隔离存档目录 `engines/.spike-home/saves/0100A3501946E000/`，启动 S6 构建的 Mac `.app`：跳过初始设置，读取界面精准识别简体中文槽位 1（`赫巴兰多地区 · 卡纳尔布来因 · LV.1 卡斯蒂 · 22:14`），点击读取后直接进入卡纳尔布来因 1080p 实机画面。
+- **返程实测（Mac → 手机）**：
+  - 在 Mac `.app` 局内操控卡斯蒂于存档碑写出全新槽位 2（`MJSaveData2`，`3.8 MB`，`22:29`），打包为 `mac-roundtrip.zip`（`147,197` 字节）推入手机 `Android/media/io.github.wufulin.castnx.game.t0100a3501946e000/import/`。
+  - 在手机端暂停菜单点「导入存档 → 确认导入并关闭」后冷启：实测自动生成导入前安全备份 `export/pre-import-0100A3501946E000-20261205-223416.zip`（`75,166` 字节），原子换档后手机端成功读取并进入卡纳尔布来因实机场景，**双向存档往返闭环通过**。
 
 ### S8 · 包名补丁后两款游戏共存
 
-- 两款独立游戏包名（`io.github.wufulin.castnx.game.t<tid>`）与同机安装结果：（待实测）
-- `verify-apk` 16 KB 对齐检查：（待实测）
+- **补丁配置（直接作为 P0.2 原型）**：
+  - 包名前缀改为 `io.github.wufulin.castnx.game.t<tid16>`；
+  - 签名密钥切换至私有 PKCS12 密钥 `castnx-user.p12`（`CN=CastNX User`，指纹 `278fea1e…`），不触碰 `~/.android/nxnative-debug.jks`；
+  - `build_apk.py` 写入 `lib/arm64-v8a/*.so` 时改为 `ZIP_STORED`（配合 `zipalign -P 16`），保留 `extractNativeLibs="true"` 兼容 `libadrenotools`。
+- **产物体积与 16 KB 对齐门禁（`python3 tools/spike_profile.py verify-apk`）**：
+  - `OCTOPATH TRAVELER II.apk`（`356 MB`，重封 `46.2 s`）：`io.github.wufulin.castnx.game.t0100a3501946e000` — **4/4 `.so` `ZIP_STORED` + 16 KB 偏移对齐 PASS**（`0x1c000` / `0xb9c000` / `0xbf0000` / `0xc34000`）。
+  - `Pokémon Sword.apk`（`956 MB`，重封 `79.1 s`）：`io.github.wufulin.castnx.game.t0100abf008968000` — **4/4 `.so` `ZIP_STORED` + 16 KB 偏移对齐 PASS**（`0x2c000` / `0xbac000` / `0xc00000` / `0xc44000`）。
+- **同机安装验证（OPPO Find X10 · Android 17 / ColorOS V17.0.0）**：
+  - 经 64 MiB 分片校验推送（0 重传）并先后 `pm install -r`，均返回 `Success`，无 `DUPLICATE_PERMISSION` 或 `CONFLICTING_PROVIDER`；
+  - `pm list packages` 实测四包并存：`io.github.wufulin.castnx.game.t0100a3501946e000`、`io.github.wufulin.castnx.game.t0100abf008968000` 以及原版两包 `org.nxnative.game.*` 全部共存互不干扰。
+  - 额外捕获 ColorOS 安装确认超时错误码：`Failure [-99]`（输入 P1.6 失败恢复卡片精准提示「安装确认超时或已取消」+ `[重新安装]`）。
 
 ---
 
 ## 4. 闸门 G1 结论
 
-- 结论：**✅ 闸门 G1（S2～S6）全部通过！** 路线 B′（基于锁定版本 `droidplay-core` + 补丁队列，同时覆盖 OPPO Find X10 `Mali-G1-Ultra MC12` 与 Apple Silicon Mac）可行性已获真机实测闭环；待补完 S7（存档往返）与 S8（CastNX 独立包名双游戏共存）后正式进入 Phase P0。
-- 发现的上游/工程风险项（将输入 P0 补丁队列或上游 PR）：
-  1. **上游 Bug（已提交 PR）**：`scripts/build_android_from_nsp.py:1920` 在 `fam = unpack(fam)` 后未刷新 `have = bi.nsp_versions(fam)`，导致含更新包的 `.nsz` 组合直接失败。已附上回归测试并提交上游 PR：[enjoyerofslop/droidplay-core#564](https://github.com/enjoyerofslop/droidplay-core/pull/564)（114 项 `test_android_cli.py` 全部通过）。
-  2. **独立 APK 超 2 GiB 着色器上限突破（可提第 2 个上游 PR + 纳入 P0.3）**：原版 `pack_spv` 未压缩 `spv.zip`，导致《宝可梦 剑》（`2.83 GiB`）等大作无法用 `--game-apk` 打包。改为 `spv.zip` 内部 `ZIP_DEFLATED(level=1)` + 外层 APK `ZIP_STORED` 后体积缩至 `0.88 GiB`（3.2×），原版 `GameStart.java` 零改动即通过实机验证。
+- 结论：**✅ Phase S 全部 8/8 项（S1～S8）及闸门 G1 全部通过，正式放行进入 Phase P0！** 路线 B′（基于锁定版本 `droidplay-core` + 补丁队列，同时覆盖 OPPO Find X10 `Mali-G1-Ultra MC12` 与 Apple Silicon Mac）已获完整端到端真机闭环验证，且 P0.2 / P0.3 的核心补丁原型均已在真机上跑通。
+- 发现的上游/工程风险项（已沉淀上游 PR 或输入 P0/P1 实施）：
+  1. **上游 Bug（已提交 PR #564）**：`scripts/build_android_from_nsp.py:1920` 在 `fam = unpack(fam)` 后未刷新 `have = bi.nsp_versions(fam)`，导致含更新包的 `.nsz` 组合直接失败。已附上回归测试并提交上游 PR：[enjoyerofslop/droidplay-core#564](https://github.com/enjoyerofslop/droidplay-core/pull/564)（114/114 通过）。
+  2. **独立 APK 超 2 GiB 着色器上限突破（已提交 PR #565 + 纳入 P0.3）**：原版 `pack_spv` 未压缩 `spv.zip`，导致《宝可梦 剑》（`2.83 GiB`）等大作无法用 `--game-apk` 打包。改为 `spv.zip` 内部 `ZIP_DEFLATED(level=1)` + 外层 APK `ZIP_STORED` 后体积缩至 `0.88 GiB`（3.2×），已提交上游 PR：[enjoyerofslop/droidplay-core#565](https://github.com/enjoyerofslop/droidplay-core/pull/565)（JDK 21 全量 113/113 零跳过通过 + Find X10 真机验证）。
   3. **USB/ADB 大文件传输静默损坏防护（输入 P1.4 `AdbClient` 硬要求）**：在 macOS `adb 37.0.1` + Find X10 USB 链路上，单次推送 `948 MB` APK 与 `12.12 GiB` `.romfs` 均实测出现长度一致但 SHA-256 失配的静默位错。CastNX 的 `AdbClient` 必须强制走 **分片 + 逐片 SHA-256 校验重传**（APK 推送到 `/data/local/tmp` 校验后再 `pm install -r`；`.romfs` 校验后直接落入 `Android/obb/<pkg>/main.<ver>.<pkg>.obb`）。
-  4. **OBB 免手选寻址（简化 P0.3）**：实测 Android 17 / ColorOS V17.0.0 允许 `adb` 直接写入 `/sdcard/Android/obb/<pkg>/main.1.<pkg>.obb`，且原版 `GameStart.java` 已优先自动挂载 `getObbDirs()`，无需为 `.romfs` 免手选改动 Java 壳（仅需在 P0.3 补齐暂停菜单的 `[导出存档]` / `[导入存档]`）。
-  5. **工具链缺项（输入 P1.3）**：`droidplay-core --check` 未检测 `nsz>=5.0`，但社区常见 `.nsz`/`.xcz` 格式必须预装 `nsz`；同时 P1.4 预检需把 `.nsz` 解压空间（约 2.5× 压缩包体量）纳入本机剩余空间估算。
-  6. **16 KB 对齐细节（输入 P0.2）**：原版 `build_apk.py` 虽调用了 `zipalign -P 16`，但 `.so` 以 `ZIP_DEFLATED` 写入（依赖 `extractNativeLibs="true"`）；CastNX 在 P0.2 补丁中应把 `.so` 改为 `ZIP_STORED` 并通过 `spike_profile.py verify-apk` 门禁。
+  4. **OBB 免手选寻址与暂停菜单存档闭环（已在 S7 原型验证，直接沉淀为 P0.3）**：Android 17 / ColorOS V17.0.0 允许 `adb` 直接写入 `/sdcard/Android/obb/<pkg>/main.1.<pkg>.obb` 且原版 `GameStart.java` 自动挂载；`GameAppSaves.java` 在独立 APK 暂停菜单里实现 `Android/media/<pkg>/{export,import}` 双向导出/导入、自动导入前备份与 `GameStart` 冷启前原子换档，真机双向读档已闭环。
+  5. **ColorOS 安装确认超时错误码（输入 P1.6）**：ColorOS `InstallGuideActivity` 无人确认超时返回 `Failure [-99]`，进度页失败恢复卡片可直接映射到「手机端安装确认超时或已取消」+ `[重新安装]`。
+  6. **工具链缺项（输入 P1.3）**：`droidplay-core --check` 未检测 `nsz>=5.0`，但社区常见 `.nsz`/`.xcz` 格式必须预装 `nsz`；同时 P1.4 预检需把 `.nsz` 解压空间（约 2.5× 压缩包体量）纳入本机剩余空间估算。
+  7. **16 KB 对齐细节（已在 S8 原型验证，直接沉淀为 P0.2）**：`build_apk.py` 写入 `.so` 改为 `ZIP_STORED` + `zipalign -P 16`（同时保留 `extractNativeLibs="true"` 兼容 `libadrenotools`），已实测通过 `spike_profile.py verify-apk` 与 Android 17 真机安装运行。
