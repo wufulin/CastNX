@@ -134,4 +134,145 @@ final class PhaseP1ModelTests: XCTestCase {
         XCTAssertEqual(backupRes.pulledFiles.count, 1)
         XCTAssertTrue(FileManager.default.fileExists(atPath: backupRes.pulledFiles[0].path))
     }
+
+    func testGateG2RealDeviceWorkflow() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let action = env["CASTNX_GATE_G2_ACTION"], !action.isEmpty else {
+            throw XCTSkip("Set CASTNX_GATE_G2_ACTION (import|build|backup-saves) to run real-device Gate G2 acceptance.")
+        }
+
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let paths = CastNXPaths.resolved()
+        let appStore = AppStore(paths: paths, repoRoot: repoRoot)
+        appStore.bootstrap(startDevicePolling: false)
+        await appStore.deviceStore.refresh()
+
+        func emit(_ line: String) {
+            print(line)
+            fflush(stdout)
+        }
+
+        switch action {
+        case "import":
+            let downloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+            let drops = [
+                downloads.appendingPathComponent("prod.keys"),
+                downloads.appendingPathComponent("[歧路旅人2].OCTOPATH TRAVELER II"),
+                downloads.appendingPathComponent("P剑"),
+            ].filter { FileManager.default.fileExists(atPath: $0.path) }
+
+            let outcome = appStore.handleDroppedURLs(drops)
+            await appStore.artworkStore.waitForAllFetches()
+            emit("[G2 IMPORT] hasProdKeys=\(appStore.engineStatus.hasProdKeys) games=\(outcome.importedGames.count) totalLibrary=\(appStore.library.entries.count)")
+            for entry in appStore.library.entries {
+                let art = appStore.artworkStore.artwork(for: entry.titleID)
+                emit("[G2 GAME] \(entry.titleID) | \(entry.title) | \(entry.contentSummary) | \(entry.displayVersion) | gen=\(entry.switchGeneration.rawValue) | compressed=\(entry.containsCompressedContainer) | cover=\(art.coverURL?.lastPathComponent ?? "nil") | banner=\(art.bannerURL?.lastPathComponent ?? "nil")")
+            }
+
+            let tc = await appStore.engineStatus.probeToolchain(forMac: true, forAndroid: true, needsNsz: true)
+            for c in tc.components {
+                emit("[G2 TOOLCHAIN] [\(c.isReady ? "OK" : "MISSING")] \(c.name): \(c.detail) (\(c.resolvedPath ?? "nil"))")
+            }
+            XCTAssertTrue(tc.allReady, "All toolchain components must be ready for Gate G2")
+
+            emit("[G2 ADB] state=\(appStore.deviceStore.state.pillText) | \(appStore.deviceStore.state.message)")
+            XCTAssertNotNil(appStore.deviceStore.activeDevice, "OPPO Find X10 must be connected for Gate G2")
+
+            if !appStore.engineStatus.keystoreStatus.canProceedWithAndroidExport {
+                // Verify D-004 mandatory gate blocks before backup
+                if let firstGame = appStore.library.entries.first {
+                    appStore.openExport(for: firstGame)
+                    appStore.exportSession.beginSession(for: firstGame, experimentalBuild: false, installOnlyRetry: false)
+                    XCTAssertTrue(appStore.exportSession.showSigningKeyModal, "D-004 gate must open signing modal before backup")
+                    XCTAssertEqual(appStore.exportSession.phase, .idle)
+                    emit("[G2 D-004] Confirmed hard gate blocked Android export before keystore backup")
+                }
+
+                let backupDir = FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent("Documents/CastNX-Keystore-Backup", isDirectory: true)
+                await appStore.exportSession.generateAndBackupKeystore(to: backupDir, label: "文稿目录")
+                XCTAssertNil(appStore.exportSession.signingModalError, "Keystore generation+backup failed: \(appStore.exportSession.signingModalError ?? "")")
+                XCTAssertTrue(appStore.engineStatus.keystoreStatus.canProceedWithAndroidExport)
+                emit("[G2 KEYSTORE] generated+verified backup fp=\(appStore.engineStatus.keystoreStatus.fingerprintSHA256?.prefix(16) ?? "") at \(backupDir.path)")
+            } else {
+                emit("[G2 KEYSTORE] already backed up fp=\(appStore.engineStatus.keystoreStatus.fingerprintSHA256?.prefix(16) ?? "")")
+            }
+
+        case "build":
+            guard let tid = env["CASTNX_GATE_G2_TID"]?.uppercased(), !tid.isEmpty else {
+                XCTFail("CASTNX_GATE_G2_TID is required for action=build")
+                return
+            }
+            guard let game = appStore.library.entries.first(where: { $0.titleID == tid }) else {
+                XCTFail("Game \(tid) not found in CastNX library")
+                return
+            }
+            let session = appStore.exportSession
+            appStore.openExport(for: game)
+            if env["CASTNX_GATE_G2_MAC"] == "0" { session.macSelected = false }
+            if env["CASTNX_GATE_G2_ANDROID"] == "0" { session.androidSelected = false }
+            if env["CASTNX_GATE_G2_EXPORT_ONLY"] == "1" { session.androidExportOnly = true }
+
+            emit("[G2 BUILD START] \(game.titleID) (\(game.title)) platforms=\(session.selectedPlatforms.map(\.rawValue))")
+            session.startPreflight(for: game)
+
+            var lastLogCount = 0
+            let deadline = Date().addingTimeInterval(3600)
+            while Date() < deadline {
+                if session.logs.count > lastLogCount {
+                    for line in session.logs[lastLogCount...] {
+                        emit("[LOG] \(line)")
+                    }
+                    lastLogCount = session.logs.count
+                }
+                if !session.preflightRunning && session.showPreflight && !session.preflightPassed {
+                    let failed = session.preflightItems.map { "\($0.label): \($0.status)" }.joined(separator: "; ")
+                    XCTFail("Preflight failed for \(tid): \(failed)")
+                    return
+                }
+                if session.showSigningKeyModal {
+                    XCTFail("Unexpected signing key modal during build — run import first")
+                    return
+                }
+                switch session.phase {
+                case .completed:
+                    emit("[G2 BUILD DONE] elapsed=\(session.formattedElapsed) reusedSeedForAndroid=\(session.reusedSeedForAndroid)")
+                    for (plat, art) in session.artifactsByPlatform {
+                        emit("[G2 ARTIFACT] \(plat.rawValue): macApp=\(art.macAppURL?.path ?? "nil") apk=\(art.androidAPKURL?.path ?? "nil") romfs=\(art.androidRomfsURL?.path ?? "nil") pkg=\(art.androidPackageID ?? "nil") device=\(art.installedDeviceName ?? "nil")")
+                    }
+                    return
+                case .failed(let info):
+                    XCTFail("Build failed for \(tid): [\(info.kind.rawValue)] \(info.headline) — \(info.detail)")
+                    return
+                case .idle, .running:
+                    try await Task.sleep(nanoseconds: 500_000_000)
+                }
+            }
+            XCTFail("Build timed out after 3600s for \(tid)")
+
+        case "backup-saves":
+            guard let tid = env["CASTNX_GATE_G2_TID"]?.uppercased(), !tid.isEmpty else {
+                XCTFail("CASTNX_GATE_G2_TID is required for action=backup-saves")
+                return
+            }
+            guard let serial = appStore.deviceStore.activeDevice?.serial else {
+                XCTFail("OPPO Find X10 not connected")
+                return
+            }
+            let result = try await appStore.deviceStore.client.backupPhoneSaves(serial: serial, titleID: tid)
+            emit("[G2 SAVE BACKUP] pulled=\(result.pulledFiles.count) dir=\(result.destinationDirectory.path) msg=\(result.message)")
+            for f in result.pulledFiles {
+                let sz = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? NSNumber)?.intValue ?? 0
+                emit("[G2 SAVE FILE] \(f.path) (\(sz) bytes)")
+            }
+            XCTAssertFalse(result.pulledFiles.isEmpty, "Expected at least 1 exported save archive on phone for \(tid)")
+
+        default:
+            XCTFail("Unknown CASTNX_GATE_G2_ACTION: \(action)")
+        }
+    }
 }

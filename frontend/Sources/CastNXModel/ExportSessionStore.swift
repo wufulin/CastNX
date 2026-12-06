@@ -559,7 +559,7 @@ public final class ExportSessionStore: ObservableObject {
         if let speed = update.transferSpeedMiBPerSec {
             transferSpeedMiBPerSec = speed
         }
-        if let targetMs = update.milestone {
+        if let targetMs = update.milestone, targetMs.rawValue >= currentMilestone.rawValue {
             if targetMs.rawValue > currentMilestone.rawValue {
                 for ms in ExportMilestoneKind.milestones(for: platform) where ms.rawValue < targetMs.rawValue {
                     if case .completed = milestoneStates[platform]?[ms] { continue }

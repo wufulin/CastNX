@@ -104,5 +104,25 @@
    - `CastNXApp` 桌面可执行程序隔离沙箱启动实测：正常拉起零报错并自动初始化隔离数据目录。
 
 ### 下一步
-1. **执行闸门 G2 真机端到端验收**：运行 `swift run --package-path frontend CastNXApp`，在 Mac 与 OPPO Find X10 上用 1 款 2D 游戏 + 1 款 3D 游戏完整走通「拖入 → 出包页 → 密钥备份弹窗 → 进度页 → 进局 → 手机导出存档并从桌面拉回备份」，验收通过后发布 **v0.1.0**。
-2. 验收通过后进入 **Phase P2**（免 JDK `mkapk` 精简打包、跨端存档中心与空间清理 `FreeSpaceView`）。
+1. **执行闸门 G2 真机端到端验收**（✅ 已完成，见下方记录）。
+2. 发布 **v0.1.0（MVP）** 并进入 **Phase P2**（免 JDK `mkapk` 精简打包、跨端存档中心与空间清理 `FreeSpaceView`）。
+
+---
+
+## 2026-12-07 · 闸门 G2 实机验收全项通过（MVP v0.1.0 达标）
+
+### 已完成
+1. **双端 × 双类型游戏端到端实机通过**（完整报告见 [docs/reviews/gate-g2-acceptance-report.md](docs/reviews/gate-g2-acceptance-report.md)）：
+   - **入库、封面与密钥门禁**：拖入 `prod.keys`、《歧路旅人 2》（`.nsz` + 更新 + DLC）、《宝可梦 剑》（`.xci` + 更新 + 2 DLC）与 Switch 2 `.nup` 均正确归组并拉取 1:1 封面与 16:9 渲染主视觉；D-004 密钥硬门禁在备份前可靠拦截，生成 `castnx-user.p12` 并 SHA-256 校验备份后放行。
+   - **2D 游戏《歧路旅人 2》（`0100A3501946E000`）**：Mac `.app`（7.7 GB，58–60 fps，存档/日志严格隔离在 `CastNX/saves/` 与 `Logs/CastNX/`）与 Find X10 独立 APK（356 MB 16 KB 对齐 + 5.5 GB `.romfs` 免手选自动挂载，`GPU p50 2 ms`）均实机进局。
+   - **3D 游戏《宝可梦 剑》（`0100ABF008968000`）**：Mac `.app`（16.9 GB，锁稳 30.0 fps，`GPU p50 4.50 ms`，构建工作目录隔离在 `CastNX/build-work/`）与 Find X10 独立 APK（956 MB 16 KB 对齐 + 12.12 GiB `.romfs` 23.6 MiB/s 零重传全量 SHA-256 校验一致）双包共存零冲突，免手选挂载直达 3D 球场开场画面（`GPU p50 4 ms`）。
+   - **手机存档导出 → CastNX 桌面拉回备份**：从 Find X10 暂停菜单导出《歧路旅人 2》存档后，通过 `AdbClient.backupPhoneSaves` 0.95 秒拉回 `phone-backups/*.zip` 并验证内含完整 `saves/0100A3501946E000/MJSystemData`。
+2. **现场捕获并闭环修复 6 项真机问题**：
+   - 升级 `patches/android/0003` 的 `adb_push_verified` 为 16 MiB + `adb push -z brotli` 校验分块与 4 MiB 自动降级重试（彻底解决 Find X10 USB 大块偶发静默翻转，实测 12.12 GiB 零重传通过），并上报真实 `MiB/s`；
+   - 修复 macOS 26 iCloud 云盘 TCC 直写拦截（`KeystoreManager` 检测权限 + `SigningKeyModalView` 自动走访达授权弹窗并补充文稿目录快捷项）；
+   - Mac 构建统一通过 `--work-dir` 收口至 `CastNX/build-work/<TID>` 并修正 `patches/brand/0002` 结尾日志路径文案；
+   - 修复 `BuildLogParser` / `ExportSessionStore` 推送期里程碑回退与 ColorOS `pm install` 超时归类（附单元测试回归防护）。
+
+### 下一步
+1. 推送 `gate-g2` 分支合入 `main` 并发布 **v0.1.0（MVP）**。
+2. 启动 **Phase P2**（`P2.1` 免 JDK `mkapk`/`apksign`、`P2.2` 跨端存档中心与 `FreeSpaceView`、`P2.3` Mali 上游 PR）。

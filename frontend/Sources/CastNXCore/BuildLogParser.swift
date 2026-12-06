@@ -171,7 +171,9 @@ public enum BuildLogParser {
     }
 
     public static func mapStageNameToMilestone(_ lowerText: String, platform: PlatformTarget) -> ExportMilestoneKind? {
-        if lowerText.contains("install") || lowerText.contains("adb") || lowerText.contains("romfs") && lowerText.contains("push") || lowerText.contains("transferring") {
+        if lowerText.contains("install") || lowerText.contains("adb") || lowerText.contains("transferring")
+            || lowerText.contains("pushing ") || lowerText.contains("verified push") || lowerText.contains("chunk checksum")
+            || lowerText.contains("receipt on phone") || (lowerText.contains("romfs") && lowerText.contains("push")) {
             return platform == .android ? .installAndPushData : nil
         }
         if lowerText.contains("game app") || lowerText.contains("pack") || lowerText.contains("apk") || lowerText.contains("host") || lowerText.contains("link") || lowerText.contains("codesign") || lowerText.contains("mac app") {
@@ -219,7 +221,9 @@ public enum BuildLogParser {
             )
         }
 
-        if lower.contains("[-99]") || lower.contains("install_failed_user_restricted") || lower.contains("cancelled by user") || lower.contains("confirmation timed out") || lower.contains("user denied") {
+        if lower.contains("[-99]") || lower.contains("install_failed_user_restricted") || lower.contains("cancelled by user")
+            || lower.contains("confirmation timed out") || lower.contains("user denied")
+            || (lower.contains("pm install") && lower.contains("no answer from the phone")) {
             return ExportFailureInfo(
                 kind: .installDeniedByUser,
                 platform: platform,

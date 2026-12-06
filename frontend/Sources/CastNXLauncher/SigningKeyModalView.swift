@@ -75,8 +75,21 @@ public struct SigningKeyModalView: View {
                     ForEach(suggestions) { loc in
                         let selected = session.selectedBackupLocationLabel == loc.label
                         backupChoiceButton(title: loc.label, selected: selected) {
-                            Task {
-                                await session.generateAndBackupKeystore(to: loc.url, label: loc.label)
+                            if loc.requiresPickerApproval {
+                                if let dir = MacDesktopHelpers.pickDirectory(
+                                    title: "授权备份到\(loc.label)",
+                                    message: "macOS 需要你在访达弹窗中确认授权后，CastNX 才能将 \(BrandConfig.keystoreFilename) 写入\(loc.label)",
+                                    initialDirectory: loc.url.deletingLastPathComponent()
+                                ) {
+                                    let target = dir.appendingPathComponent("CastNX-Keystore-Backup", isDirectory: true)
+                                    Task {
+                                        await session.generateAndBackupKeystore(to: target, label: loc.label)
+                                    }
+                                }
+                            } else {
+                                Task {
+                                    await session.generateAndBackupKeystore(to: loc.url, label: loc.label)
+                                }
                             }
                         }
                     }

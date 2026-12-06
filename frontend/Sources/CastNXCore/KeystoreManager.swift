@@ -25,10 +25,12 @@ public struct BackupLocationSuggestion: Identifiable, Equatable, Sendable {
     public var id: String { url.path }
     public let label: String
     public let url: URL
+    public let requiresPickerApproval: Bool
 
-    public init(label: String, url: URL) {
+    public init(label: String, url: URL, requiresPickerApproval: Bool = false) {
         self.label = label
         self.url = url
+        self.requiresPickerApproval = requiresPickerApproval
     }
 }
 
@@ -215,9 +217,19 @@ public struct KeystoreManager: Sendable {
         let icloudDocs = homeDirectory
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
         if fileManager.fileExists(atPath: icloudDocs.path) {
+            let directlyAccessible = (try? fileManager.contentsOfDirectory(atPath: icloudDocs.path)) != nil
             out.append(BackupLocationSuggestion(
                 label: "iCloud 云盘",
-                url: icloudDocs.appendingPathComponent("CastNX-Keystore-Backup", isDirectory: true)
+                url: icloudDocs.appendingPathComponent("CastNX-Keystore-Backup", isDirectory: true),
+                requiresPickerApproval: !directlyAccessible
+            ))
+        }
+        let documentsDir = homeDirectory.appendingPathComponent("Documents", isDirectory: true)
+        if fileManager.isWritableFile(atPath: documentsDir.path) {
+            out.append(BackupLocationSuggestion(
+                label: "文稿目录",
+                url: documentsDir.appendingPathComponent("CastNX-Keystore-Backup", isDirectory: true),
+                requiresPickerApproval: false
             ))
         }
         let volumesDir = URL(fileURLWithPath: "/Volumes", isDirectory: true)

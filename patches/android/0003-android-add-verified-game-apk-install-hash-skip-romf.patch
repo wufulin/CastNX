@@ -6,11 +6,10 @@ Subject: [PATCH] android: add verified game-apk install, hash-skip romfs push,
 
 Upstream-Status: Pending [CastNX P0.3 standalone APK push & media auto-discovery]
 Reason: Adds --install-game-apk with SHA-256 chunked transfer, hash-receipt .romfs skip, and Android/media/<pkg>/ auto-discovery in GameStart
-
 ---
  .../java/org/nxnative/android/GameStart.java  |  29 ++++-
- scripts/build_android_from_nsp.py             | 100 +++++++++++++++++-
- 2 files changed, 124 insertions(+), 5 deletions(-)
+ scripts/build_android_from_nsp.py             | 121 +++++++++++++++++-
+ 2 files changed, 145 insertions(+), 5 deletions(-)
 
 diff --git a/dm/android/java/org/nxnative/android/GameStart.java b/dm/android/java/org/nxnative/android/GameStart.java
 index 5c224e5..24492dc 100644
@@ -61,10 +60,10 @@ index 5c224e5..24492dc 100644
          choose.setVisibility(View.VISIBLE);
      }
 diff --git a/scripts/build_android_from_nsp.py b/scripts/build_android_from_nsp.py
-index acdc3c3..04de63e 100644
+index acdc3c3..c403342 100644
 --- a/scripts/build_android_from_nsp.py
 +++ b/scripts/build_android_from_nsp.py
-@@ -1398,6 +1398,88 @@ def install(serial, apk, logs):   # an update (-r): the app's data, saves includ
+@@ -1398,6 +1398,109 @@ def install(serial, apk, logs):   # an update (-r): the app's data, saves includ
          raise
  
  
@@ -76,7 +75,25 @@ index acdc3c3..04de63e 100644
 +    return h.hexdigest()
 +
 +
-+def adb_push_verified(serial, local_path, remote_path, logs, chunk_mb=64, max_retries=3):
++def _push_verified_slice(serial, buf, offset, chunk_local, chunk_remote, part_remote, logs, max_retries=8, use_brotli=True):
++    want_sha = hashlib.sha256(buf).hexdigest()
++    chunk_local.write_bytes(buf)
++    for attempt in range(1, max_retries + 1):
++        adb(serial, 'shell', f'rm -f {sh_quote(chunk_remote)}', check=False)
++        push_args = (['push', '-z', 'brotli', str(chunk_local), chunk_remote]
++                     if (use_brotli or attempt >= 3) else ['push', str(chunk_local), chunk_remote])
++        adb(serial, *push_args, log=logs / 'adb_push_game_apk.log', timeout=600)
++        got = adb(serial, 'shell', f'sha256sum {sh_quote(chunk_remote)}', check=False).strip().split()
++        if got and got[0].lower() == want_sha:
++            adb(serial, 'shell', f'cat {sh_quote(chunk_remote)} >> {sh_quote(part_remote)} && rm -f {sh_quote(chunk_remote)}',
++                log=logs / 'adb_push_game_apk.log', timeout=600)
++            return True
++        got_prefix = got[0][:12] if got else 'none'
++        say(f'chunk checksum mismatch at {offset:,} B (attempt {attempt}/{max_retries}, got {got_prefix} != {want_sha[:12]}); retrying')
++    return False
++
++
++def adb_push_verified(serial, local_path, remote_path, logs, chunk_mb=16, max_retries=8):
 +    """Push a large file in SHA-256-verified chunks to guard against silent USB/adb bit-flips."""
 +    local_path = Path(local_path)
 +    total = local_path.stat().st_size
@@ -86,6 +103,7 @@ index acdc3c3..04de63e 100644
 +    part_remote = remote_path + '.part'
 +    chunk_remote = f'/data/local/tmp/castnx_chunk_{os.getpid()}.bin'
 +    adb(serial, 'shell', f': > {sh_quote(part_remote)}', log=logs / 'adb_push_game_apk.log')
++    started = time.monotonic()
 +    with tempfile.TemporaryDirectory(prefix='castnx-chunk-') as td:
 +        chunk_local = Path(td) / 'chunk.bin'
 +        sent = 0
@@ -94,23 +112,25 @@ index acdc3c3..04de63e 100644
 +                buf = src.read(chunk_bytes)
 +                if not buf:
 +                    break
-+                want_sha = hashlib.sha256(buf).hexdigest()
-+                chunk_local.write_bytes(buf)
-+                ok = False
-+                for attempt in range(1, max_retries + 1):
-+                    adb(serial, 'push', str(chunk_local), chunk_remote, log=logs / 'adb_push_game_apk.log', timeout=600)
-+                    got = adb(serial, 'shell', f'sha256sum {sh_quote(chunk_remote)}', check=False).strip().split()
-+                    if got and got[0].lower() == want_sha:
-+                        ok = True
-+                        break
-+                    say(f'chunk checksum mismatch at {sent:,} B (attempt {attempt}/{max_retries}); retrying')
++                ok = _push_verified_slice(serial, buf, sent, chunk_local, chunk_remote, part_remote, logs, max_retries=4)
++                if not ok and len(buf) > (4 << 20):
++                    # Noisy USB link fallback: split this chunk into 4 MiB brotli-framed slices
++                    sub_ok = True
++                    sub_step = 4 << 20
++                    for sub_off in range(0, len(buf), sub_step):
++                        sub = buf[sub_off:sub_off + sub_step]
++                        if not _push_verified_slice(serial, sub, sent + sub_off, chunk_local, chunk_remote, part_remote, logs,
++                                                    max_retries=max_retries, use_brotli=True):
++                            sub_ok = False
++                            break
++                    ok = sub_ok
 +                if not ok:
 +                    adb(serial, 'shell', f'rm -f {sh_quote(chunk_remote)} {sh_quote(part_remote)}', check=False)
 +                    raise BuildError(f'verified push failed for {local_path.name} at offset {sent:,}')
-+                adb(serial, 'shell', f'cat {sh_quote(chunk_remote)} >> {sh_quote(part_remote)} && rm -f {sh_quote(chunk_remote)}',
-+                    log=logs / 'adb_push_game_apk.log', timeout=600)
 +                sent += len(buf)
-+                bi.PROG.set(step=f'pushing {local_path.name} ({sent / (1 << 20):.0f}/{total / (1 << 20):.0f} MiB)', done=sent, total=total, unit='B')
++                rate = (sent / (1 << 20)) / max(time.monotonic() - started, 0.05)
++                bi.PROG.set(step=f'pushing {local_path.name} ({sent / (1 << 20):.0f}/{total / (1 << 20):.0f} MiB, {rate:.1f} MiB/s)',
++                            done=sent, total=total, unit='B')
 +    adb(serial, 'shell', f'mv -f {sh_quote(part_remote)} {sh_quote(remote_path)}', log=logs / 'adb_push_game_apk.log')
 +
 +
@@ -153,7 +173,7 @@ index acdc3c3..04de63e 100644
  def remote_exists(serial, path): return adb(serial, 'shell', f'[ -e {sh_quote(path)} ] && echo yes', check=False).strip() == 'yes'
  
  
-@@ -1814,6 +1896,7 @@ def main(argv):
+@@ -1814,6 +1917,7 @@ def main(argv):
      ap.add_argument('--progress', choices=('auto', 'bar', 'lines', 'json', 'off'), default='auto', help='stage lines on the console; json = newline-delimited JSON events')
      ap.add_argument('--allow-damaged', action='store_true', help='pack files that fail the NCA hash check as read')
      ap.add_argument('--game-apk', action='store_true', help='the game in an app of its own, to install on any device (no phone needed; the DroidPlay app is left as it is)')
@@ -161,7 +181,7 @@ index acdc3c3..04de63e 100644
      ap.add_argument('--xapk', action='store_true', help='with --game-apk: one .xapk (the APK with the RomFS as its OBB file) for an XAPK installer')
      ap.add_argument('--romfs-beside', action='store_true', help="with --game-apk: the RomFS beside the APK as <name>.romfs whatever the game's size, "
                                                                   'so the APK stays small; the player puts it anywhere on the device and picks it once')
-@@ -1831,10 +1914,12 @@ def main(argv):
+@@ -1831,10 +1935,12 @@ def main(argv):
          _hint[a.serial] = a.phone_id
      if a.romfs_beside and (a.xapk or not a.game_apk):
          raise BuildError('--romfs-beside goes with --game-apk, without --xapk (an XAPK carries the RomFS as its OBB file)')
@@ -175,7 +195,7 @@ index acdc3c3..04de63e 100644
      if a.no_romfs and not a.romfs_dir: raise BuildError('--no-romfs goes with --romfs-dir: the folder on the phone you copy RomFS.img into yourself')
      if a.romfs_dir and (a.no_push or a.apk_only or a.update_shaders or a.migrate):
          raise BuildError('--romfs-dir is for a game copied to a phone (a build that installs it, or --push-only); a game app keeps its RomFS beside it or inside')
-@@ -2028,9 +2113,18 @@ def main(argv):
+@@ -2028,9 +2134,18 @@ def main(argv):
          made, inside = make_game_app(sdk, g, game, patched, spv, font, work / 'aoc', defaults, so, meta, work, logs, env,
                                       Path(a.out).expanduser().resolve() if a.out else nsp_dir, a.xapk, a.romfs_beside)
          bi.PROG.end(str(made[0]))
@@ -196,3 +216,6 @@ index acdc3c3..04de63e 100644
          return
      apk = app_with_hosts(sdk, logs, env, a.keep_hosts)   # this game's host is built from this checkout already: the others' that aren't
      if a.no_push:
+-- 
+2.54.0 (Apple Git-157)
+

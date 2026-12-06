@@ -6,14 +6,13 @@ Subject: [PATCH] brand: isolate CastNX Apple bundle IDs, macOS DM_SAVE, logs,
 
 Upstream-Status: Inappropriate [CastNX branding & data isolation]
 Reason: Redirects macOS DM_SAVE/DM_ROOT/logs and iCloud Saves into CastNX isolated paths and switches default Mac/iOS bundle IDs to io.github.wufulin.castnx.*
-
 ---
  dm/host/save_sync.c           |  2 +-
  dm/ios/tools/build_ipa.sh     |  2 +-
  dm/mac/launcher.c             | 10 ++++++----
  dm/mac/pack_app.py            |  2 +-
- scripts/build_ipa_from_nsp.py |  3 ++-
- 5 files changed, 11 insertions(+), 8 deletions(-)
+ scripts/build_ipa_from_nsp.py |  5 +++--
+ 5 files changed, 12 insertions(+), 9 deletions(-)
 
 diff --git a/dm/host/save_sync.c b/dm/host/save_sync.c
 index cb50d65..ae310aa 100644
@@ -85,7 +84,7 @@ index 64a7dcf..b85e835 100755
           'CFBundleInfoDictionaryVersion': '6.0', 'LSMinimumSystemVersion': minos, 'LSArchitecturePriority': ['arm64'], 'NSHighResolutionCapable': True,
           'NSBluetoothAlwaysUsageDescription': 'Connect Switch 2 Joy-Con and Pro Controllers over Bluetooth.',
 diff --git a/scripts/build_ipa_from_nsp.py b/scripts/build_ipa_from_nsp.py
-index c3cd4d6..0be8242 100755
+index c3cd4d6..b7c3d6c 100755
 --- a/scripts/build_ipa_from_nsp.py
 +++ b/scripts/build_ipa_from_nsp.py
 @@ -3148,7 +3148,8 @@ def main(args=None):
@@ -98,3 +97,15 @@ index c3cd4d6..0be8242 100755
      team_id = args.team_id or TEAM_ID or env.get('DM_TEAM_ID') or saved_signing.get('DEVELOPMENT_TEAM') or '0000000000'
      if prepare_xcode:
          try: xcode_projects.check_bundle_id(workspace, project, bundle_id)
+@@ -3224,7 +3225,7 @@ def main(args=None):
+                 (args.gpu or PSO_GPUS).strip(), programs, control)
+         rmtree(work / 'tmp')
+         say(f'done: {out_ipa} ({tree_size(out_ipa)[1] / 2**30:.1f} GB); '
+-            f'open it from Finder. Its save is in ~/Library/Application Support/nxnative/{app:016X}/, its log in ~/Library/Logs/nxnative/{app:016X}.log')
++            f'open it from Finder. Its save is in ~/Library/Application Support/CastNX/saves/{app:016X}/, its log in ~/Library/Logs/CastNX/{app:016X}.log')
+         if seen_shaders: say('a partial shader library: where a shader is missing, the log says so in red and the draw goes without it. Run this script again with --seen-shaders to add what the log names, or without it for the whole map')
+         report_profile_status(g, reg, pkg_ver, derived, provisional, 'Mac app', patched)
+         return
+-- 
+2.54.0 (Apple Git-157)
+
