@@ -352,6 +352,18 @@ final class PhaseP1CoreTests: XCTestCase {
             .installDeniedByUser
         )
         XCTAssertEqual(
+            BuildLogParser.classifyFailure(
+                logs: ["adb -s SERIAL shell pm install -r '/data/local/tmp/pkg.apk': adb lost the phone: no answer from the phone in 600 s"],
+                platform: .android,
+                lastMilestone: .installAndPushData
+            ).kind,
+            .installDeniedByUser
+        )
+        XCTAssertEqual(
+            BuildLogParser.mapStageNameToMilestone("verified push failed for game.apk at offset 67,108,864", platform: .android),
+            .installAndPushData
+        )
+        XCTAssertEqual(
             BuildLogParser.classifyFailure(logs: ["adb: error: No space left on device"], platform: .android, lastMilestone: .installAndPushData).kind,
             .phoneOutOfSpace
         )

@@ -106,12 +106,16 @@ public final class ExportPipelineRunner: @unchecked Sendable {
             let script = engineRoot.appendingPathComponent("scripts/build_ipa_from_nsp.py").path
             let macDir = request.exportRootDirectory.appendingPathComponent("mac", isDirectory: true)
             let appOut = macDir.appendingPathComponent("\(safeGameName).app", isDirectory: true)
+            let workDir = paths.root
+                .appendingPathComponent("build-work", isDirectory: true)
+                .appendingPathComponent(request.titleID, isDirectory: true)
             let bundleID = try BrandConfig.macGameBundleID(for: request.titleID)
             var args = [
                 script,
                 inputDir.path,
                 "--platform", "mac-app",
                 "-o", appOut.path,
+                "--work-dir", workDir.path,
                 "--bundle-id", bundleID,
                 "--save-seed", paths.buildSeedsDirectory.path,
                 "--progress", "json",

@@ -42,10 +42,11 @@ public enum MacDesktopHelpers {
         return panel.runModal() == .OK ? panel.url : nil
     }
 
-    public static func pickDirectory(title: String, message: String) -> URL? {
+    public static func pickDirectory(title: String, message: String, initialDirectory: URL? = nil) -> URL? {
         let panel = NSOpenPanel()
         panel.title = title
         panel.message = message
+        panel.directoryURL = initialDirectory
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
