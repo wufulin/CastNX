@@ -94,6 +94,7 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
     public let adbPath: String?
     public let ndkPath: String?
     public let cmakePath: String?
+    public let dexTemplatePath: String?
 
     public init(
         pythonPath: String? = nil,
@@ -103,7 +104,8 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
         androidHome: String? = nil,
         adbPath: String? = nil,
         ndkPath: String? = nil,
-        cmakePath: String? = nil
+        cmakePath: String? = nil,
+        dexTemplatePath: String? = nil
     ) {
         self.pythonPath = pythonPath
         self.dotnetPath = dotnetPath
@@ -113,6 +115,7 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
         self.adbPath = adbPath
         self.ndkPath = ndkPath
         self.cmakePath = cmakePath
+        self.dexTemplatePath = dexTemplatePath
     }
 }
 
@@ -203,6 +206,7 @@ public struct ToolchainProbe: Sendable {
         var adbPath: String?
         var ndkPath: String?
         var cmakePath: String?
+        var dexTemplatePath: String?
 
         if forMac {
             let metalRes = await runner.run(executable: "/usr/bin/xcrun", arguments: ["--find", "metal"], timeoutSeconds: 8)
@@ -217,15 +221,28 @@ public struct ToolchainProbe: Sendable {
         }
 
         if forAndroid {
+            dexTemplatePath = findDexTemplate(fm: fm)
+            let jdkFreeReady = dexTemplatePath != nil && hasJdkFreePacker(fm: fm)
+
             (javaHome, keytoolPath) = findJDK(fm: fm, env: env)
-            let javacOK = javaHome.map { fm.isExecutableFile(atPath: $0 + "/bin/javac") } ?? false
-            items.append(ToolchainComponentStatus(
-                name: "OpenJDK 21",
-                isReady: javacOK && keytoolPath != nil,
-                resolvedPath: javaHome,
-                detail: javacOK ? "javac / keytool 已就绪" : "MVP 阶段打包独立 APK 需要 OpenJDK 17+",
-                fixKind: javacOK ? nil : .installJdk21
-            ))
+            if jdkFreeReady {
+                items.append(ToolchainComponentStatus(
+                    name: "免 JDK 精简打包",
+                    isReady: true,
+                    resolvedPath: dexTemplatePath,
+                    detail: "预编译 DEX 模板 + mkapk/apksign 已就绪（无需 JDK 与 build-tools）",
+                    fixKind: nil
+                ))
+            } else {
+                let javacOK = javaHome.map { fm.isExecutableFile(atPath: $0 + "/bin/javac") } ?? false
+                items.append(ToolchainComponentStatus(
+                    name: "OpenJDK 21",
+                    isReady: javacOK && keytoolPath != nil,
+                    resolvedPath: javaHome,
+                    detail: javacOK ? "javac / keytool 已就绪" : "回退 SDK 打包模式需要 OpenJDK 17+",
+                    fixKind: javacOK ? nil : .installJdk21
+                ))
+            }
 
             androidHome = findAndroidHome(fm: fm, env: env)
             adbPath = AdbClient.findAdbBinary(paths: paths, environment: env, fileManager: fm)
@@ -234,20 +251,22 @@ public struct ToolchainProbe: Sendable {
             let buildTools = androidHome.flatMap { findFirstSubdir(in: $0 + "/build-tools", fm: fm) }
             let platform35 = androidHome.map { fm.fileExists(atPath: $0 + "/platforms/android-35/android.jar") } ?? false
 
-            let sdkMissing = [
+            var sdkMissing: [String] = [
                 adbPath == nil ? "adb" : nil,
                 ndkPath == nil ? "NDK" : nil,
                 cmakePath == nil ? "CMake" : nil,
-                buildTools == nil ? "build-tools" : nil,
-                platform35 ? nil : "android-35",
             ].compactMap { $0 }
+            if !jdkFreeReady {
+                if buildTools == nil { sdkMissing.append("build-tools") }
+                if !platform35 { sdkMissing.append("android-35") }
+            }
 
             items.append(ToolchainComponentStatus(
                 name: "Android SDK / NDK",
                 isReady: sdkMissing.isEmpty,
                 resolvedPath: androidHome,
                 detail: sdkMissing.isEmpty
-                    ? "NDK · CMake · build-tools · adb 已就绪"
+                    ? (jdkFreeReady ? "NDK · CMake · adb 已就绪（免 build-tools）" : "NDK · CMake · build-tools · adb 已就绪")
                     : "缺少：\(sdkMissing.joined(separator: " / "))",
                 fixKind: sdkMissing.isEmpty ? nil : .installAndroidComponents
             ))
@@ -261,7 +280,8 @@ public struct ToolchainProbe: Sendable {
             androidHome: androidHome,
             adbPath: adbPath,
             ndkPath: ndkPath,
-            cmakePath: cmakePath
+            cmakePath: cmakePath,
+            dexTemplatePath: dexTemplatePath
         )
         return ToolchainReport(components: items, resolved: resolved)
     }
@@ -317,9 +337,11 @@ public struct ToolchainProbe: Sendable {
                 procEnv["JAVA_HOME"] = jHome
                 procEnv["PATH"] = "\(jHome)/bin:" + (procEnv["PATH"] ?? "")
             }
+            let packages = (findDexTemplate(fm: .default) != nil && hasJdkFreePacker(fm: .default))
+                ? #""platform-tools" "cmake;3.22.1" "ndk;28.2.13676358""#
+                : #""platform-tools" "platforms;android-35" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358""#
             let script = """
-            yes | "\(mgr)" --sdk_root="\(sdkRoot)" \
-              "platform-tools" "platforms;android-35" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
+            yes | "\(mgr)" --sdk_root="\(sdkRoot)" \(packages)
             """
             return await runner.run(executable: "/bin/zsh", arguments: ["-c", script], environment: procEnv, timeoutSeconds: 600)
         case .installDotnet10:
@@ -426,6 +448,25 @@ public struct ToolchainProbe: Sendable {
             return (nil, "/usr/bin/keytool")
         }
         return (nil, nil)
+    }
+
+    public func findDexTemplate(fm: FileManager = .default, env: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+        var candidates: [String] = []
+        if let override = env["CASTNX_DEX_TEMPLATE"]?.trimmingCharacters(in: .whitespacesAndNewlines), !override.isEmpty {
+            candidates.append(override)
+        }
+        if let root = repoRoot {
+            candidates.append(root.appendingPathComponent("tools/dex_template/classes.dex").path)
+            candidates.append(root.appendingPathComponent("\(BrandConfig.engineDirectoryName)/dm/android/apk/classes.dex").path)
+        }
+        return candidates.first { fm.fileExists(atPath: $0) }
+    }
+
+    public func hasJdkFreePacker(fm: FileManager = .default) -> Bool {
+        guard let root = repoRoot else { return false }
+        let toolsDir = root.appendingPathComponent("\(BrandConfig.engineDirectoryName)/dm/android/tools", isDirectory: true)
+        return fm.fileExists(atPath: toolsDir.appendingPathComponent("mkapk.py").path)
+            && fm.fileExists(atPath: toolsDir.appendingPathComponent("apksign.py").path)
     }
 
     public func findAndroidHome(fm: FileManager = .default, env: [String: String] = ProcessInfo.processInfo.environment) -> String? {

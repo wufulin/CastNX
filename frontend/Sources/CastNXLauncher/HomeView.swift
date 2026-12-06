@@ -75,15 +75,34 @@ public struct HomeView: View {
 
             Spacer()
 
-            HStack(spacing: 6) {
-                keyCap("←")
-                keyCap("→")
-                Text("切换游戏")
-                keyCap("Enter")
-                Text("确认")
+            HStack(spacing: 10) {
+                Button {
+                    appStore.openFreeSpace(for: appStore.selectedGame, overview: true)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "internaldrive")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("存储总览")
+                    }
+                    .font(.manrope(12, .semibold))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.06)))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 6) {
+                    keyCap("←")
+                    keyCap("→")
+                    Text("切换游戏")
+                    keyCap("Enter")
+                    Text("确认")
+                }
+                .font(.manrope(11.5, .medium))
+                .foregroundStyle(CastNXTheme.textTertiary)
             }
-            .font(.manrope(11.5, .medium))
-            .foregroundStyle(CastNXTheme.textTertiary)
         }
         .padding(.horizontal, 40)
         .padding(.top, 18)
@@ -175,6 +194,26 @@ public struct HomeView: View {
                         }
                         .buttonStyle(CastNXPrimaryButtonStyle(size: .hero))
                     }
+
+                    Button {
+                        appStore.openSaveCenter(for: game)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.left.arrow.right.circle")
+                            Text("存档中心")
+                        }
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .hero))
+
+                    Button {
+                        appStore.openFreeSpace(for: game, overview: false)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "internaldrive")
+                            Text("释放空间")
+                        }
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .hero))
                 }
                 .padding(.top, 8)
             }

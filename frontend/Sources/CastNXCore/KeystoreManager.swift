@@ -48,7 +48,7 @@ public enum KeystoreManagerError: Error, LocalizedError, Equatable, Sendable {
         case .sourceFileInvalid(let reason):
             return "密钥文件无效：\(reason)"
         case .keytoolMissing:
-            return "未找到 keytool（需要 OpenJDK 17+ 才能生成签名密钥）"
+            return "未找到签名密钥生成工具（openssl 或 keytool）"
         case .keytoolFailed(let detail):
             return "生成签名密钥失败：\(detail)"
         case .backupVerificationFailed:
@@ -109,29 +109,30 @@ public struct KeystoreManager: Sendable {
         let ksURL = paths.defaultKeystoreFile
 
         if !fileManager.fileExists(atPath: ksURL.path) {
-            let kt = keytoolPath ?? ToolchainProbe(paths: paths, runner: runner).findJDK(fm: fileManager).1
-            guard let resolvedKeytool = kt else {
-                throw KeystoreManagerError.keytoolMissing
-            }
             let password = ProcessInfo.processInfo.environment["CASTNX_KEYSTORE_PASS"] ?? "android"
-            let res = await runner.run(
-                executable: resolvedKeytool,
-                arguments: [
-                    "-genkeypair",
-                    "-storetype", "PKCS12",
-                    "-keystore", ksURL.path,
-                    "-storepass", password,
-                    "-keypass", password,
-                    "-alias", BrandConfig.keystoreAlias,
-                    "-keyalg", "RSA",
-                    "-keysize", "2048",
-                    "-validity", "10000",
-                    "-dname", BrandConfig.keystoreDistinguishedName,
-                ],
-                timeoutSeconds: 30
-            )
-            guard res.succeeded, fileManager.fileExists(atPath: ksURL.path) else {
-                throw KeystoreManagerError.keytoolFailed(res.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+            if let explicitKeytool = keytoolPath {
+                try await generateKeystoreWithKeytool(
+                    keytool: explicitKeytool,
+                    destination: ksURL,
+                    password: password,
+                    fileManager: fileManager
+                )
+            } else if let openssl = Self.findOpenSSL(fileManager: fileManager) {
+                try await generateKeystoreWithOpenSSL(
+                    openssl: openssl,
+                    destination: ksURL,
+                    password: password,
+                    fileManager: fileManager
+                )
+            } else if let resolvedKeytool = ToolchainProbe(paths: paths, runner: runner).findJDK(fm: fileManager).1 {
+                try await generateKeystoreWithKeytool(
+                    keytool: resolvedKeytool,
+                    destination: ksURL,
+                    password: password,
+                    fileManager: fileManager
+                )
+            } else {
+                throw KeystoreManagerError.keytoolMissing
             }
             try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: ksURL.path)
         }
@@ -176,8 +177,8 @@ public struct KeystoreManager: Sendable {
             throw KeystoreManagerError.backupAcknowledgementRequired
         }
         let ext = sourceURL.pathExtension.lowercased()
-        guard ext == "p12" || ext == "jks" || ext == "keystore" else {
-            throw KeystoreManagerError.sourceFileInvalid("仅支持 .p12 或 .jks 密钥文件")
+        guard ext == "p12" || ext == "jks" || ext == "keystore" || ext == "json" else {
+            throw KeystoreManagerError.sourceFileInvalid("仅支持 .p12、.jks 或 .json 密钥文件")
         }
         guard fileManager.fileExists(atPath: sourceURL.path) else {
             throw KeystoreManagerError.sourceFileInvalid("文件不存在")
@@ -249,6 +250,86 @@ public struct KeystoreManager: Sendable {
             }
         }
         return out
+    }
+
+    /// Locates system OpenSSL for JDK-free PKCS#12 keystore generation (Phase P2.1).
+    public static func findOpenSSL(fileManager: FileManager = .default) -> String? {
+        let candidates = ["/usr/bin/openssl", "/opt/homebrew/bin/openssl", "/usr/local/bin/openssl"]
+        return candidates.first { fileManager.isExecutableFile(atPath: $0) }
+    }
+
+    private func generateKeystoreWithOpenSSL(
+        openssl: String,
+        destination: URL,
+        password: String,
+        fileManager: FileManager
+    ) async throws {
+        let tmpDir = fileManager.temporaryDirectory.appendingPathComponent("castnx-p12-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: tmpDir) }
+
+        let keyPem = tmpDir.appendingPathComponent("key.pem")
+        let crtPem = tmpDir.appendingPathComponent("crt.pem")
+        let subject = "/\(BrandConfig.keystoreDistinguishedName)"
+
+        let reqRes = await runner.run(
+            executable: openssl,
+            arguments: [
+                "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                "-keyout", keyPem.path,
+                "-out", crtPem.path,
+                "-days", "10000",
+                "-subj", subject,
+                "-sha256",
+            ],
+            timeoutSeconds: 30
+        )
+        guard reqRes.succeeded else {
+            throw KeystoreManagerError.keytoolFailed(reqRes.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+
+        let p12Res = await runner.run(
+            executable: openssl,
+            arguments: [
+                "pkcs12", "-export",
+                "-inkey", keyPem.path,
+                "-in", crtPem.path,
+                "-out", destination.path,
+                "-name", BrandConfig.keystoreAlias,
+                "-passout", "pass:\(password)",
+            ],
+            timeoutSeconds: 30
+        )
+        guard p12Res.succeeded, fileManager.fileExists(atPath: destination.path) else {
+            throw KeystoreManagerError.keytoolFailed(p12Res.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+
+    private func generateKeystoreWithKeytool(
+        keytool: String,
+        destination: URL,
+        password: String,
+        fileManager: FileManager
+    ) async throws {
+        let res = await runner.run(
+            executable: keytool,
+            arguments: [
+                "-genkeypair",
+                "-storetype", "PKCS12",
+                "-keystore", destination.path,
+                "-storepass", password,
+                "-keypass", password,
+                "-alias", BrandConfig.keystoreAlias,
+                "-keyalg", "RSA",
+                "-keysize", "2048",
+                "-validity", "10000",
+                "-dname", BrandConfig.keystoreDistinguishedName,
+            ],
+            timeoutSeconds: 30
+        )
+        guard res.succeeded, fileManager.fileExists(atPath: destination.path) else {
+            throw KeystoreManagerError.keytoolFailed(res.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
     }
 
     private func sha256Hex(_ data: Data) -> String {

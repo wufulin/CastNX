@@ -124,5 +124,25 @@
    - 修复 `BuildLogParser` / `ExportSessionStore` 推送期里程碑回退与 ColorOS `pm install` 超时归类（附单元测试回归防护）。
 
 ### 下一步
-1. 推送 `gate-g2` 分支合入 `main` 并发布 **v0.1.0（MVP）**。
-2. 启动 **Phase P2**（`P2.1` 免 JDK `mkapk`/`apksign`、`P2.2` 跨端存档中心与 `FreeSpaceView`、`P2.3` Mali 上游 PR）。
+1. 推送 `gate-g2` 分支合入 `main` 并发布 **v0.1.0（MVP）**（✅ 已完成，`v0.1.0` 已打标发布）。
+2. 启动 **Phase P2**（✅ 全部 3/3 项已完成，见下方记录）。
+
+---
+
+## 2026-12-07 · Phase P2（打包精简与体验扩展 · P2.1～P2.3）全部完成
+
+### 已完成（详录见 [docs/reviews/phase-p2-verification-report.md](docs/reviews/phase-p2-verification-report.md)）
+1. **P2.1 · 免 JDK / 免 Android `build-tools` 精简打包**：
+   - 新增 [tools/build_dex_template.py](tools/build_dex_template.py) 并入仓预编译 DEX 模板 [tools/dex_template/classes.dex](tools/dex_template/classes.dex)（`161,116` 字节）与默认图标，并接入 `tools/ci_check.py` 一致性校验。
+   - 新增补丁 `patches/android/0005-android-add-jdk-free-mkapk-and-apksign-standalone-ap.patch`（严格仅移植 `shirai91/nx2android` 的 MIT `nxnative/` 子目录）：实现流式 ZIP32 + 16 KiB `.so` 页对齐 + 1 MiB 分块 APK v2 签名 + 系统 `/usr/bin/openssl` 免 JDK PKCS#12 密钥兼容（与 v0.1.0 OpenJDK `castnx-user.p12` 证书 SHA-256 指纹完全一致）。
+   - 更新 [ToolchainProbe.swift](frontend/Sources/CastNXCore/ToolchainProbe.swift)、[KeystoreManager.swift](frontend/Sources/CastNXCore/KeystoreManager.swift) 与 [ExportPipelineRunner.swift](frontend/Sources/CastNXCore/ExportPipelineRunner.swift)，并在剥离 `PATH=/usr/bin:/bin` 且无 `--sdk` 环境下实测出包，经 Google `apksigner verify`、`aapt2 dump`、`zipalign -c -P 16` 与 `spike_profile.py verify-apk` 全量交叉验签通过。
+2. **P2.2 · 跨端存档互推中心与存储空间可视化清理（`FreeSpaceView`）**：
+   - 新增 [SaveVaultManager.swift](frontend/Sources/CastNXCore/SaveVaultManager.swift)、[SaveCenterStore.swift](frontend/Sources/CastNXModel/SaveCenterStore.swift) 与 [SaveCenterView.swift](frontend/Sources/CastNXLauncher/SaveCenterView.swift)：支持 Mac ↔ Android 双向存档备份、SHA-256 校验推送（自动清理旧 `import/*.zip`）、覆盖前包内容预览与 `pre-restore-*.zip` 自动回滚备份。
+   - 新增 [StorageManager.swift](frontend/Sources/CastNXCore/StorageManager.swift)、[StorageStore.swift](frontend/Sources/CastNXModel/StorageStore.swift) 与移植自 S2Arm 的 [FreeSpaceView.swift](frontend/Sources/CastNXLauncher/FreeSpaceView.swift)（完整保留 `Apache-2.0` 文件头与 CastNX 修改标注）：5 项可重建清理类别与全局存储总览，编译期 + 运行期双重锁定存档、密钥与外部源文件，UI 存档行加锁且无勾选框，经 13 张实时 WindowServer 截图走查确认无遮挡、无截断。
+3. **P2.3 · Mali 路径问题最小复现与上游 PR**：
+   - 定位并修复 `dm/android/spv_readonly.h`（Mali `!vertexPipelineStoresAndAtomics` 重写器）的 3 项写追踪缺陷（只读 SSBO `OpLoad` 标量传入 `OpFunctionCall` 误报、遗漏 `OpAtomicFMinEXT`/`OpAtomicFMaxEXT`/`OpAtomicFlagTestAndSet`/`OpAtomicFlagClear`、遗漏 `OpBitcast`/`OpSelect`/`OpPhi` 指针合流）及 `dm/tools/tests/test_spv_readonly.py` macOS 宿主编译失败问题。
+   - 已提交上游 PR [enjoyerofslop/droidplay-core#567](https://github.com/enjoyerofslop/droidplay-core/pull/567)，并同步固化为本仓补丁 `patches/android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch`；在 40,506 个真实顶点着色器（《歧路旅人 2》3,820 + 《宝可梦 剑》36,686）上全量通过 `spirv-val`。
+
+### 下一步
+1. 推送 `phase-p2` 分支合入 `main`（可选：连接 OPPO Find X10 后再抽检一次免 JDK APK 覆盖安装与跨端存档中心真机闭环）。
+2. 启动下一阶段：**Phase W（Windows 11 x64 原生重编译探索与启动器）** 或 **Phase I（iOS 共享壳出包）**。

@@ -334,14 +334,22 @@ public final class LibraryStore: ObservableObject {
             if let androidDir = try? paths.androidExportDirectory(for: tid),
                let contents = try? fileManager.contentsOfDirectory(at: androidDir, includingPropertiesForKeys: nil),
                let apk = contents.first(where: { $0.pathExtension.lowercased() == "apk" }) {
-                if entries[idx].androidApkPath != apk.path || !entries[idx].exportedPlatforms.contains(.android) {
+                let romfsPath = contents.first(where: { $0.pathExtension.lowercased() == "romfs" })?.path
+                if entries[idx].androidApkPath != apk.path
+                    || entries[idx].androidRomfsPath != romfsPath
+                    || !entries[idx].exportedPlatforms.contains(.android) {
                     entries[idx].androidApkPath = apk.path
-                    entries[idx].androidRomfsPath = contents.first(where: { $0.pathExtension.lowercased() == "romfs" })?.path
+                    entries[idx].androidRomfsPath = romfsPath
                     if !entries[idx].exportedPlatforms.contains(.android) {
                         entries[idx].exportedPlatforms.append(.android)
                     }
                     changed = true
                 }
+            } else if entries[idx].androidApkPath != nil || entries[idx].exportedPlatforms.contains(.android) {
+                entries[idx].androidApkPath = nil
+                entries[idx].androidRomfsPath = nil
+                entries[idx].exportedPlatforms.removeAll { $0 == .android }
+                changed = true
             }
         }
         if changed {

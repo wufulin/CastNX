@@ -58,6 +58,9 @@ public final class ExportPipelineRunner: @unchecked Sendable {
             env["JAVA_HOME"] = jh
             extraPathParts.append(jh + "/bin")
         }
+        if let dexTpl = toolchain.dexTemplatePath {
+            env["CASTNX_DEX_TEMPLATE"] = dexTpl
+        }
         if let ah = toolchain.androidHome {
             env["ANDROID_HOME"] = ah
             env["ANDROID_SDK_ROOT"] = ah

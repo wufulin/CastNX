@@ -5,7 +5,7 @@ CastNX pins [`enjoyerofslop/droidplay-core`](https://github.com/enjoyerofslop/dr
 ## Directory Layout
 
 - `brand/` — CastNX branding, bundle/package ID isolation (`io.github.wufulin.castnx.*`), private PKCS12 keystore path, 16 KB `.so` alignment, and isolated macOS `DM_SAVE` / logs paths. (`Upstream-Status: Inappropriate`)
-- `android/` — Standalone game APK loop improvements: `.nsz` update fix (PR #564), `spv.zip` compression (PR #565), chunked SHA-256 auto-install & media `.romfs` auto-discovery, and pause-menu save export/import (`GameAppSaves`).
+- `android/` — Standalone game APK loop improvements: `.nsz` update fix (PR #564), `spv.zip` compression (PR #565), chunked SHA-256 auto-install & media `.romfs` auto-discovery, pause-menu save export/import (`GameAppSaves`), JDK-free `mkapk`/`apksign` standalone packaging (`0005`), and Mali `spv_readonly` write-tracking fix (`0006`, PR #567).
 - `apple/` — Cross-platform `build-seeds` extraction cache (`dm/tools/build_seed.py`) shared between Mac and Android builds.
 
 ## Patch Rules

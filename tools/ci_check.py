@@ -230,6 +230,22 @@ def check_design_tokens(errors: list[str]) -> None:
         errors.append(f"[design-tokens] {detail or 'DesignTokens.swift out of date with design/tokens.json'}")
 
 
+def check_dex_template(errors: list[str]) -> None:
+    tool = ROOT / "tools" / "build_dex_template.py"
+    if not tool.is_file():
+        return
+    res = subprocess.run(
+        [sys.executable, "-B", str(tool), "--check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout).strip()
+        errors.append(f"[dex-template] {detail or 'tools/dex_template/classes.dex validation failed'}")
+
+
 def main() -> int:
     errors: list[str] = []
     files = tracked_files()
@@ -240,6 +256,7 @@ def main() -> int:
     check_brand_isolation(errors)
     check_swift_file_sizes(errors)
     check_design_tokens(errors)
+    check_dex_template(errors)
     check_markdown_links(errors)
     check_python_syntax(errors)
     check_ui_prototype(errors)

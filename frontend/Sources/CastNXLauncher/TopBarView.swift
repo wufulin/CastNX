@@ -110,6 +110,9 @@ public struct TopBarView: View {
                         appStore.showToast(res.succeeded ? "Android 连接工具已就绪" : "安装未完成，请检查 Homebrew / Android 命令行工具")
                     }
                 },
+                onOpenSaveCenter: {
+                    appStore.openSaveCenter()
+                },
                 onToast: { msg in appStore.showToast(msg) }
             )
 
