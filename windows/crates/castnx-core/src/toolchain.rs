@@ -1,0 +1,629 @@
+//! Cross-platform host, architecture (D-008), Vulkan 1.3, Rust/MSVC, and JDK-free Android toolchain probe.
+
+use crate::engine_layout;
+use crate::paths::CastNXPaths;
+use crate::windows_engines::WindowsEngineOption;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostArchAssessment {
+    pub os: String,
+    pub arch: String,
+    pub is_windows_on_arm: bool,
+    pub is_supported_windows_x64: bool,
+    pub message: String,
+}
+
+/// Enforces Decision D-008: Windows supports x86_64 ONLY (rejects Windows on Arm cleanly).
+pub fn assess_host_architecture(os: &str, arch: &str) -> HostArchAssessment {
+    let os_l = os.to_ascii_lowercase();
+    let arch_l = arch.to_ascii_lowercase();
+    let is_win = os_l.contains("win");
+    let is_arm = matches!(arch_l.as_str(), "aarch64" | "arm64" | "arm");
+    let is_x64 = matches!(arch_l.as_str(), "x86_64" | "amd64" | "x64");
+
+    if is_win && is_arm {
+        HostArchAssessment {
+            os: os.to_string(),
+            arch: arch.to_string(),
+            is_windows_on_arm: true,
+            is_supported_windows_x64: false,
+            message: "检测到 Windows on Arm（ARM64）。依据决策 D-008，CastNX Windows 启动器仅支持 Windows 11 x64（x86-64），不支持 Windows on Arm。".into(),
+        }
+    } else if is_win && is_x64 {
+        HostArchAssessment {
+            os: os.to_string(),
+            arch: arch.to_string(),
+            is_windows_on_arm: false,
+            is_supported_windows_x64: true,
+            message: "Windows x64 宿主架构已验证".into(),
+        }
+    } else {
+        HostArchAssessment {
+            os: os.to_string(),
+            arch: arch.to_string(),
+            is_windows_on_arm: false,
+            is_supported_windows_x64: false,
+            message: format!(
+                "当前运行于非 Windows x64 宿主（{os}/{arch}）：仅可用于跨平台核心验证与 UI 预览，Windows .exe 重编译需在 Windows 11 x64 机器执行"
+            ),
+        }
+    }
+}
+
+pub fn current_host_architecture() -> HostArchAssessment {
+    assess_host_architecture(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VulkanDeviceSummary {
+    pub device_name: String,
+    pub api_version: String,
+    pub meets_vulkan_1_3: bool,
+    pub driver_info: Option<String>,
+}
+
+/// Parses `vulkaninfo --summary` stdout to extract GPU name and Vulkan API version without guessing.
+pub fn parse_vulkaninfo_summary(stdout: &str) -> Option<VulkanDeviceSummary> {
+    let mut device_name: Option<String> = None;
+    let mut api_version: Option<String> = None;
+    let mut driver_info: Option<String> = None;
+
+    for raw in stdout.lines() {
+        let line = raw.trim();
+        if let Some((k, v)) = line.split_once('=') {
+            let key = k.trim();
+            let val = v.trim();
+            if key == "apiVersion" && api_version.is_none() {
+                api_version = Some(val.split_whitespace().next().unwrap_or(val).to_string());
+            } else if key == "deviceName" && device_name.is_none() {
+                device_name = Some(val.to_string());
+            } else if key == "driverInfo" && driver_info.is_none() {
+                driver_info = Some(val.to_string());
+            }
+        }
+    }
+
+    let api = api_version?;
+    let name = device_name.unwrap_or_else(|| "Vulkan GPU".into());
+    let meets = version_at_least(&api, 1, 3);
+    Some(VulkanDeviceSummary {
+        device_name: name,
+        api_version: api,
+        meets_vulkan_1_3: meets,
+        driver_info,
+    })
+}
+
+pub fn version_at_least(ver: &str, req_major: u32, req_minor: u32) -> bool {
+    let mut parts = ver.trim().trim_start_matches('v').split('.');
+    let major = parts.next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    let minor = parts.next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    (major, minor) >= (req_major, req_minor)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WindowsToolchainFixKind {
+    UnsupportedWindowsOnArm,
+    InstallVulkanDriver,
+    InstallRustup,
+    InstallMsvcBuildTools,
+    FetchWindowsEngine,
+    SyncDroidplayEngine,
+    SetupPythonVenv,
+    InstallDotnet10,
+    InstallAndroidComponents,
+    InstallOpenSslOrGit,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainComponentStatus {
+    pub id: String,
+    pub name: String,
+    pub is_ready: bool,
+    pub resolved_path: Option<String>,
+    pub detail: String,
+    pub fix_kind: Option<WindowsToolchainFixKind>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedWindowsToolchains {
+    pub vulkan_summary: Option<VulkanDeviceSummary>,
+    pub cargo_path: Option<String>,
+    pub msvc_linker_path: Option<String>,
+    pub kirikae_path: Option<String>,
+    pub totk_setup_path: Option<String>,
+    pub mkw_launcher_path: Option<String>,
+    pub python_path: Option<String>,
+    pub dotnet_path: Option<String>,
+    pub openssl_path: Option<String>,
+    pub android_home: Option<String>,
+    pub adb_path: Option<String>,
+    pub dex_template_path: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainReport {
+    pub host: HostArchAssessment,
+    pub components: Vec<ToolchainComponentStatus>,
+    pub resolved: ResolvedWindowsToolchains,
+    pub all_ready: bool,
+    pub ready_summary: String,
+}
+
+/// Estimates required local disk space on Windows based on real source size & engine requirements.
+pub fn estimated_required_disk_bytes(
+    source_bytes: u64,
+    has_compressed_nsz_or_xcz: bool,
+    has_existing_seed: bool,
+    windows_engine: Option<WindowsEngineOption>,
+    building_android: bool,
+) -> u64 {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    let base = source_bytes.max(512 * 1024 * 1024);
+    let mut needed = 0u64;
+
+    if let Some(eng) = windows_engine {
+        let engine_floor = u64::from(eng.descriptor().peak_disk_gib) * GIB;
+        let scaled = base.saturating_mul(2) + 4 * GIB;
+        needed = needed.saturating_add(engine_floor.max(scaled));
+    }
+
+    if building_android {
+        if !has_existing_seed {
+            let extract_factor = if has_compressed_nsz_or_xcz {
+                base.saturating_mul(5) / 2
+            } else {
+                base.saturating_mul(3) / 2
+            };
+            needed = needed.saturating_add(extract_factor);
+        }
+        needed = needed.saturating_add(base + 2 * GIB);
+    }
+
+    needed.max(2 * GIB)
+}
+
+/// Discovers `openssl` across macOS, Linux, and Windows (including Git for Windows `usr\bin\openssl.exe`).
+pub fn find_openssl_binary() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if cfg!(target_os = "windows") {
+        candidates.push(PathBuf::from(r"C:\Program Files\Git\usr\bin\openssl.exe"));
+        candidates.push(PathBuf::from(r"C:\Program Files (x86)\Git\usr\bin\openssl.exe"));
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            candidates.push(PathBuf::from(local).join(r"Programs\Git\usr\bin\openssl.exe"));
+        }
+    } else {
+        candidates.push(PathBuf::from("/usr/bin/openssl"));
+        candidates.push(PathBuf::from("/opt/homebrew/bin/openssl"));
+    }
+    if let Some(in_path) = which_binary(if cfg!(target_os = "windows") {
+        "openssl.exe"
+    } else {
+        "openssl"
+    }) {
+        candidates.push(in_path);
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+pub fn which_binary(name: &str) -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        let cand = dir.join(name);
+        if cand.is_file() {
+            return Some(cand);
+        }
+    }
+    None
+}
+
+/// Runs a live probe of the current host's toolchains for Windows and/or Android targets.
+pub fn probe_toolchains(
+    paths: &CastNXPaths,
+    repo_root: Option<&Path>,
+    for_windows: bool,
+    for_android: bool,
+    windows_engine: Option<WindowsEngineOption>,
+) -> ToolchainReport {
+    let host = current_host_architecture();
+    let mut components = Vec::new();
+    let mut resolved = ResolvedWindowsToolchains::default();
+
+    if for_windows {
+        components.push(ToolchainComponentStatus {
+            id: "host-arch".into(),
+            name: "宿主架构（仅 Windows 11 x64）".into(),
+            is_ready: host.is_supported_windows_x64,
+            resolved_path: None,
+            detail: host.message.clone(),
+            fix_kind: if host.is_windows_on_arm {
+                Some(WindowsToolchainFixKind::UnsupportedWindowsOnArm)
+            } else {
+                None
+            },
+        });
+
+        let vk = probe_vulkan_summary();
+        let vk_ok = vk.as_ref().is_some_and(|v| v.meets_vulkan_1_3);
+        let vk_detail = match &vk {
+            Some(v) if v.meets_vulkan_1_3 => {
+                format!("{} · Vulkan {}", v.device_name, v.api_version)
+            }
+            Some(v) => format!(
+                "{} 仅支持 Vulkan {}（需要 Vulkan 1.3+，请更新显卡驱动）",
+                v.device_name, v.api_version
+            ),
+            None => "未检测到 vulkaninfo 或 Vulkan 1.3 运行时（请安装最新 NVIDIA/AMD 驱动）".into(),
+        };
+        resolved.vulkan_summary = vk;
+        components.push(ToolchainComponentStatus {
+            id: "vulkan-1-3".into(),
+            name: "Vulkan 1.3 显卡驱动".into(),
+            is_ready: vk_ok,
+            resolved_path: which_binary(if cfg!(target_os = "windows") {
+                "vulkaninfo.exe"
+            } else {
+                "vulkaninfo"
+            })
+            .map(|p| p.to_string_lossy().to_string()),
+            detail: vk_detail,
+            fix_kind: if vk_ok {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::InstallVulkanDriver)
+            },
+        });
+
+        let selected_engine = windows_engine.unwrap_or(WindowsEngineOption::Kirikae);
+        if selected_engine == WindowsEngineOption::Kirikae {
+            let cargo = which_binary(if cfg!(target_os = "windows") {
+                "cargo.exe"
+            } else {
+                "cargo"
+            });
+            resolved.cargo_path = cargo.as_ref().map(|p| p.to_string_lossy().to_string());
+            components.push(ToolchainComponentStatus {
+                id: "rust-cargo".into(),
+                name: "Rust 工具链 (cargo)".into(),
+                is_ready: cargo.is_some(),
+                resolved_path: resolved.cargo_path.clone(),
+                detail: if cargo.is_some() {
+                    "已就绪（供 Kirikae 编译与链接）".into()
+                } else {
+                    "需要安装 Rust（rustup）".into()
+                },
+                fix_kind: if cargo.is_some() {
+                    None
+                } else {
+                    Some(WindowsToolchainFixKind::InstallRustup)
+                },
+            });
+
+            let msvc = probe_msvc_linker();
+            resolved.msvc_linker_path = msvc.as_ref().map(|p| p.to_string_lossy().to_string());
+            components.push(ToolchainComponentStatus {
+                id: "msvc-linker".into(),
+                name: "Visual Studio Build Tools (MSVC link.exe)".into(),
+                is_ready: msvc.is_some(),
+                resolved_path: resolved.msvc_linker_path.clone(),
+                detail: if msvc.is_some() {
+                    "MSVC 链接器已就绪".into()
+                } else {
+                    "Kirikae 在 Windows 上链接 .exe 需要 Visual Studio Build Tools（C++ 桌面开发）".into()
+                },
+                fix_kind: if msvc.is_some() {
+                    None
+                } else {
+                    Some(WindowsToolchainFixKind::InstallMsvcBuildTools)
+                },
+            });
+        }
+
+        let eng_dir = paths.x64_engine_dir(selected_engine.dir_slug());
+        let eng_bin = match selected_engine {
+            WindowsEngineOption::Kirikae => eng_dir.join(if cfg!(target_os = "windows") {
+                "kirikae.exe"
+            } else {
+                "kirikae"
+            }),
+            WindowsEngineOption::TotkPcRecomp => eng_dir.join("TotK-Setup.exe"),
+            WindowsEngineOption::MkwRecomp => eng_dir.join("mkw-recomp.exe"),
+            WindowsEngineOption::DroidplayX64 => eng_dir.join("droidplay-x64.exe"),
+        };
+        let eng_ready = eng_bin.is_file();
+        if eng_ready {
+            let s = eng_bin.to_string_lossy().to_string();
+            match selected_engine {
+                WindowsEngineOption::Kirikae => resolved.kirikae_path = Some(s),
+                WindowsEngineOption::TotkPcRecomp => resolved.totk_setup_path = Some(s),
+                WindowsEngineOption::MkwRecomp => resolved.mkw_launcher_path = Some(s),
+                WindowsEngineOption::DroidplayX64 => {}
+            }
+        }
+        components.push(ToolchainComponentStatus {
+            id: format!("win-engine-{}", selected_engine.dir_slug()),
+            name: format!("Windows 引擎：{}", selected_engine.descriptor().short_name),
+            is_ready: eng_ready,
+            resolved_path: if eng_ready {
+                Some(eng_bin.to_string_lossy().to_string())
+            } else {
+                None
+            },
+            detail: if eng_ready {
+                "已就绪".into()
+            } else {
+                format!(
+                    "请下载官方 Release 解压到 {}",
+                    eng_dir.to_string_lossy()
+                )
+            },
+            fix_kind: if eng_ready {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::FetchWindowsEngine)
+            },
+        });
+    }
+
+    if for_android {
+        if let Some(root) = repo_root {
+            let state = engine_layout::inspect(root);
+            components.push(ToolchainComponentStatus {
+                id: "droidplay-engine".into(),
+                name: "droidplay-core 引擎（Android）".into(),
+                is_ready: state.is_ready(),
+                resolved_path: Some(root.join("engine").to_string_lossy().to_string()),
+                detail: state.summary().to_string(),
+                fix_kind: if state.is_ready() {
+                    None
+                } else {
+                    Some(WindowsToolchainFixKind::SyncDroidplayEngine)
+                },
+            });
+
+            let dex = root.join("tools").join("dex_template").join("classes.dex");
+            let dex_ready = dex.is_file();
+            if dex_ready {
+                resolved.dex_template_path = Some(dex.to_string_lossy().to_string());
+            }
+            components.push(ToolchainComponentStatus {
+                id: "jdk-free-dex".into(),
+                name: "免 JDK 精简打包（DEX 模板 + mkapk）".into(),
+                is_ready: dex_ready,
+                resolved_path: resolved.dex_template_path.clone(),
+                detail: if dex_ready {
+                    "预编译 DEX 模板已就绪（无需安装 JDK 与 Android build-tools）".into()
+                } else {
+                    "缺少 tools/dex_template/classes.dex".into()
+                },
+                fix_kind: None,
+            });
+        }
+
+        let py = find_python_binary(paths);
+        resolved.python_path = py.as_ref().map(|p| p.to_string_lossy().to_string());
+        components.push(ToolchainComponentStatus {
+            id: "python".into(),
+            name: "Python 3.12+ 隔离环境".into(),
+            is_ready: py.is_some(),
+            resolved_path: resolved.python_path.clone(),
+            detail: if py.is_some() {
+                "Python 已就绪".into()
+            } else {
+                "需要 Python 3.12+（运行 droidplay-core 与免 JDK mkapk）".into()
+            },
+            fix_kind: if py.is_some() {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::SetupPythonVenv)
+            },
+        });
+
+        let dotnet = which_binary(if cfg!(target_os = "windows") {
+            "dotnet.exe"
+        } else {
+            "dotnet"
+        });
+        resolved.dotnet_path = dotnet.as_ref().map(|p| p.to_string_lossy().to_string());
+        components.push(ToolchainComponentStatus {
+            id: "dotnet-10".into(),
+            name: ".NET SDK 10".into(),
+            is_ready: dotnet.is_some(),
+            resolved_path: resolved.dotnet_path.clone(),
+            detail: if dotnet.is_some() {
+                "已就绪（运行 nx_extract 与着色器翻译）".into()
+            } else {
+                "需要 .NET SDK 10".into()
+            },
+            fix_kind: if dotnet.is_some() {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::InstallDotnet10)
+            },
+        });
+
+        let openssl = find_openssl_binary();
+        resolved.openssl_path = openssl.as_ref().map(|p| p.to_string_lossy().to_string());
+        components.push(ToolchainComponentStatus {
+            id: "openssl".into(),
+            name: "OpenSSL（免 JDK PKCS#12 签名）".into(),
+            is_ready: openssl.is_some(),
+            resolved_path: resolved.openssl_path.clone(),
+            detail: if openssl.is_some() {
+                "已就绪（支持免 JDK 生成与读取 castnx-user.p12）".into()
+            } else {
+                "未找到 openssl（安装 Git for Windows 即可自带，无需安装 JDK）".into()
+            },
+            fix_kind: if openssl.is_some() {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::InstallOpenSslOrGit)
+            },
+        });
+
+        let adb = crate::adb::find_adb_binary(paths);
+        resolved.adb_path = adb.as_ref().map(|p| p.to_string_lossy().to_string());
+        resolved.android_home = std::env::var("ANDROID_HOME")
+            .or_else(|_| std::env::var("ANDROID_SDK_ROOT"))
+            .ok()
+            .filter(|s| Path::new(s).is_dir());
+        let sdk_ready = resolved.android_home.is_some() && resolved.adb_path.is_some();
+        components.push(ToolchainComponentStatus {
+            id: "android-sdk".into(),
+            name: "Android NDK / CMake / adb".into(),
+            is_ready: sdk_ready,
+            resolved_path: resolved.android_home.clone().or_else(|| resolved.adb_path.clone()),
+            detail: if sdk_ready {
+                "Android SDK 与 adb 已就绪".into()
+            } else {
+                "需要 Android NDK + CMake + platform-tools (adb)".into()
+            },
+            fix_kind: if sdk_ready {
+                None
+            } else {
+                Some(WindowsToolchainFixKind::InstallAndroidComponents)
+            },
+        });
+    }
+
+    let all_ready = components.iter().all(|c| c.is_ready);
+    let ready_summary = if all_ready {
+        "构建组件已全部就绪".into()
+    } else {
+        let missing: Vec<&str> = components
+            .iter()
+            .filter(|c| !c.is_ready)
+            .map(|c| c.name.as_str())
+            .collect();
+        format!("缺少组件：{}", missing.join("、"))
+    };
+
+    ToolchainReport {
+        host,
+        components,
+        resolved,
+        all_ready,
+        ready_summary,
+    }
+}
+
+fn probe_vulkan_summary() -> Option<VulkanDeviceSummary> {
+    let bin = if cfg!(target_os = "windows") {
+        "vulkaninfo.exe"
+    } else {
+        "vulkaninfo"
+    };
+    let out = Command::new(bin).arg("--summary").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    parse_vulkaninfo_summary(&text)
+}
+
+fn probe_msvc_linker() -> Option<PathBuf> {
+    if !cfg!(target_os = "windows") {
+        return None;
+    }
+    if let Some(link) = which_binary("link.exe") {
+        return Some(link);
+    }
+    let vswhere = PathBuf::from(
+        r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe",
+    );
+    if vswhere.is_file() {
+        if let Ok(out) = Command::new(&vswhere)
+            .args([
+                "-latest",
+                "-products",
+                "*",
+                "-requires",
+                "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                "-property",
+                "installationPath",
+            ])
+            .output()
+        {
+            let install_path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !install_path.is_empty() {
+                return Some(PathBuf::from(install_path));
+            }
+        }
+    }
+    None
+}
+
+fn find_python_binary(paths: &CastNXPaths) -> Option<PathBuf> {
+    let venv_py = if cfg!(target_os = "windows") {
+        paths.toolchains_dir().join("venv").join("Scripts").join("python.exe")
+    } else {
+        paths.toolchains_dir().join("venv").join("bin").join("python3")
+    };
+    if venv_py.is_file() {
+        return Some(venv_py);
+    }
+    for name in if cfg!(target_os = "windows") {
+        ["python.exe", "python3.exe"]
+    } else {
+        ["python3", "python"]
+    } {
+        if let Some(p) = which_binary(name) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_windows_on_arm_per_d008() {
+        let woa = assess_host_architecture("windows", "aarch64");
+        assert!(woa.is_windows_on_arm);
+        assert!(!woa.is_supported_windows_x64);
+        assert!(woa.message.contains("D-008"));
+
+        let x64 = assess_host_architecture("windows", "x86_64");
+        assert!(!x64.is_windows_on_arm);
+        assert!(x64.is_supported_windows_x64);
+    }
+
+    #[test]
+    fn parses_vulkaninfo_summary_rtx_4060() {
+        let sample = "\
+Devices:
+========
+GPU0:
+        apiVersion         = 1.3.289 (4206881)
+        driverVersion      = 566.14.0.0
+        vendorID           = 0x10de
+        deviceID           = 0x28e0
+        deviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+        deviceName         = NVIDIA GeForce RTX 4060 Laptop GPU
+        driverInfo         = 566.14
+";
+        let vk = parse_vulkaninfo_summary(sample).expect("parsed vulkan summary");
+        assert_eq!(vk.device_name, "NVIDIA GeForce RTX 4060 Laptop GPU");
+        assert_eq!(vk.api_version, "1.3.289");
+        assert!(vk.meets_vulkan_1_3);
+        assert_eq!(vk.driver_info.as_deref(), Some("566.14"));
+    }
+
+    #[test]
+    fn flags_old_vulkan_1_2() {
+        let sample = "apiVersion = 1.2.198\ndeviceName = Legacy GPU\n";
+        let vk = parse_vulkaninfo_summary(sample).unwrap();
+        assert!(!vk.meets_vulkan_1_3);
+    }
+}

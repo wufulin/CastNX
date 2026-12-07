@@ -58,11 +58,11 @@ flowchart LR
 
 | 项 | 方案 |
 |---|---|
-| 目标 | 出 Windows `.exe`（本机运行）和 Android APK（adb 安装），**不需要 Mac** |
-| 体验 | 和 macOS 启动器共用设计 Token（`design/tokens.json`）与交互规范 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md) |
-| 技术选型（待定） | ① Qt/QML，可复用 NX2Apple 的 `frontend-qt`；② WinUI 3；③ Tauri（WebView），能直接复用 HTML 原型的视觉。在 W1 开始前用一周做对比 |
-| 工具链自动准备 | Rust（rustup）、Visual Studio Build Tools（MSVC 链接器，需要用户接受微软许可）、Vulkan 运行时检查，以及 Android 侧的 NDK 和 platform-tools |
-| 产物 | `exports\windows\<Game>\<game>.exe` + 资源目录；启动器里点「开始游戏」直接运行 |
+| 目标 | 出 Windows `.exe`（本机运行）和 Android APK（免 JDK `mkapk`/`apksign` + adb 安装），**不需要 Mac** |
+| 体验 | 和 macOS 启动器共用设计 Token（`design/tokens.json` → 自动生成 `windows/ui/tokens.css` 与 `design_tokens.rs`）与交互规范 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md) |
+| 技术选型（已定案 · [D-009](05-decision-log.md)） | **Tauri 2（Rust 跨平台核心层 `windows/crates/castnx-core` + 系统 WebView2 + 零打包 ES Module 前端 `windows/ui/`）**。详案与 RTX 4060 验收手册见 [06-windows-w1-design.md](06-windows-w1-design.md) |
+| 工具链自动准备 | Windows x64 架构校验（拒绝 WoA）、Vulkan 1.3 运行时检查、Rust（rustup）、Visual Studio Build Tools（MSVC 链接器，需要用户接受微软许可），以及 Android 侧的 Python 3.12+、.NET SDK 10、NDK、CMake、adb 与 `openssl`（免 JDK 与 `build-tools`） |
+| 产物 | `%LOCALAPPDATA%\CastNX\exports\windows\<Game>\<game>.exe` + 资源目录，以及 `exports\android\<TID>\<Game>.apk`（及超 2 GiB 时的 `.romfs`）；启动器里点「开始游戏」直接运行 |
 | 合规 | 产物包含游戏代码，仅供自用；DLSS、FSR 等 SDK 由引擎自己按其许可在用户机器上下载 |
 
 ---

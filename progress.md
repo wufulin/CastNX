@@ -147,5 +147,37 @@
    - 现场检查真实 Mac 存档目录捕获并修复 `DM_SAVE` 路径（`saves/<TID>/save/` 与 `save_device/`，与同级 `pso_archive/` / `pso_user.tsv` 隔离），拆分 `SaveVaultTypes.swift` 保持单文件 `< 800` 行，并真机跑通 Find X10 `export/` 拉取 → 预览恢复 → 机端 `sha256sum` 校验推送闭环。
 
 ### 下一步
-1. 推送 `phase-p2` 分支合入 `main`（如需发布 `v0.2.0` 可顺带打标）。
-2. 启动下一阶段：**Phase W（Windows 11 x64 原生重编译探索与启动器）** 或 **Phase I（iOS 共享壳出包）**。
+1. 推送 `phase-p2` 分支合入 `main`（✅ 已合入并打标发布 **`v0.2.0`**）。
+2. 启动下一阶段：**Phase W（Windows 11 x64）**——先在开发 Mac 上完成 W1 技术选型、跨平台 Rust 核心层、Tauri 2 启动器原型与 W0 采集套件（✅ 已完成，见下方记录），再赴 RTX 4060 机器实测 W0 并编译验证。
+
+---
+
+## 2026-12-07 · Phase W1 技术选型、跨平台 Rust 核心层、Tauri 2 启动器原型与 W0 实测套件（Mac 先行阶段）
+
+### 已完成
+1. **技术选型定案（[docs/05-decision-log.md](docs/05-decision-log.md) D-009 & [docs/06-windows-w1-design.md](docs/06-windows-w1-design.md)）**：
+   - 经源码与许可证核查（确认 `LNPANDY/NX2Apple/frontend-qt` 为 Python + PySide6 `QWidgets` / LGPL-3.0，WinUI 3 无法在 Mac 迭代），正式选定 **Tauri 2（纯 Rust 跨平台核心层 `castnx-core` + 系统 WebView2 + 零打包标准 ES Module 前端 `windows/ui/`）**。
+   - 复用 `kirikae` 必需的 Rust (`cargo`) + MSVC，**无需在 RTX 4060 目标机额外安装 Node.js / npm**，许可证全链路 MIT / Apache-2.0（同步更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)）。
+2. **三端设计 Token 单源零漂移与 CI 门禁扩展**：
+   - 扩展 [tools/gen_tokens.py](tools/gen_tokens.py)，由单一真源 [design/tokens.json](design/tokens.json) 同步生成 `DesignTokens.swift`、[windows/ui/tokens.css](windows/ui/tokens.css) 与 [windows/crates/castnx-core/src/design_tokens.rs](windows/crates/castnx-core/src/design_tokens.rs)（`--check` 零漂移校验）。
+   - 扩展 [tools/ci_check.py](tools/ci_check.py)（新增 `.exe`/`.dll`/`.msi`/`.pdb`/`.nx` 禁止提交防护、`windows/` 品牌隔离与 `< 800` 行 Rust 文件上限、`windows/ui/` 离线零外网 URL 检查）与 [.github/workflows/ci.yml](.github/workflows/ci.yml)（新增 `ubuntu-latest` + `windows-latest` 矩阵运行 `cargo test -p castnx-core -p castnx-core-cli`）。
+3. **纯 Rust 跨平台核心层（[windows/crates/castnx-core](windows/crates/castnx-core/src/lib.rs) + [castnx-core-cli](windows/crates/castnx-core-cli/src/main.rs)）**：
+   - 完整对齐 `CastNXCore` 并扩展 Windows 11 x64 能力：`brand.rs`（`io.github.wufulin.castnx.win`）、`paths.rs`（`%LOCALAPPDATA%\CastNX\` 与 `CASTNX_DATA_DIR` 隔离）、`engine_layout.rs`（与 `tools/engine.py stamp-key` 字节级 SHA-256 一致：`53e2453f0bf0...`）、`classifier.rs`（支持 NSP/XCI/NSZ/XCZ、Kirikae `.dnsp`/解密目录、Switch 2 `.nup`/`.nx` 免密钥归组）、`prod_keys.rs`、`catalog.rs`（向下兼容 macOS `catalog.json`）、`windows_engines.rs`（严格仅限 MIT/Apache-2.0/0BSD：`kirikae` 短 `CARGO_TARGET_DIR` + `KIRIKAE_SAVES` 隔离、`totk-pc-recomp`、`mkw-recomp`、W2 规划 `droidplay-x64` 占位，及 Windows→Android 免 JDK `build_android_from_nsp.py` 命令规划）、`toolchain.rs`（D-008 拒绝 Windows on Arm、Vulkan 1.3 解析、Rust/MSVC/Git OpenSSL/NDK/.NET 10 探针）、`adb.rs`（7 种空闲态、Mali 自动置灰 Turnip、`df -k /data`）、`keystore.rs`（D-004 强制备份硬门禁）、`build_log.rs`（`droidplay-core` NDJSON + `KIRIKAE_STATS=1` + 脱敏）、`storage.rs`（`FreeSpaceView` 编译期+运行期双锁存档）及 `save_vault.rs`（纯 Rust `zip` 预览与 `pre-restore-*.zip` 自动回滚）。
+   - 25 项纯 Rust 单元测试全绿（耗时 0.06 s），最大 `.rs` 文件 631 行。
+4. **Tauri 2 桌面壳（[windows/src-tauri](windows/src-tauri/src/main.rs)）与零打包前端原型（[windows/ui](windows/ui/index.html)）**：
+   - 封装 18 项强类型 IPC 命令与流式子进程取消器（`runner.rs`），内嵌 `Manrope-Variable.ttf`、`CastNXLogo.png` 与 PNG/ICO 图标；`windows/ui/bridge.js` 自动支持 **Tauri 实时 IPC** 与 **浏览器离线交互原型**双模式，覆盖 Home（含非阻断空状态与手柄/键盘导航）、出包页四平台卡与引擎抽屉、预检、D-004 签名密钥弹窗、进度页、存档中心与锁存档 `FreeSpaceView`。
+   - 在本机 macOS 直接完成 `castnx-win` 编译与实窗口启动截图走查：成功修复 Serde tagged enum `rename_all_fields = "camelCase"` 问题（实测顶栏实时识别已插线的 **`OPPO Find X10 · 已连接`**）并启用深色原生标题栏与对齐首启双栏卡片。
+5. **W0 RTX 4060 实测套件与一键核验脚本**：
+   - 新增 [tools/w0_benchmark.py](tools/w0_benchmark.py)（`profile` / `kirikae` / `record` / `render-report`，严格不编造未测数值）、[tools/windows_verify.ps1](tools/windows_verify.ps1)（Windows 11 x64 一键跑全门禁 + 构建 `castnx-win.exe`）与 [tools/tests/test_w0_w1_windows.py](tools/tests/test_w0_w1_windows.py)。
+
+### 全量门禁复核（全绿）
+- `python3 -B tools/ci_check.py`：**PASSED**
+- `python3 -B tools/engine.py check`：**PASSED**（9 补丁，`key 53e2453f0bf0`）
+- `python3 -B -m unittest discover -s tools/tests -v`：**15/15 PASSED**
+- `cargo test --manifest-path windows/Cargo.toml --workspace`：**25/25 PASSED**
+- `cargo build --manifest-path windows/Cargo.toml -p castnx-win`：**PASSED**（零警告，实窗口截图验收通过）
+- `swift test --package-path frontend`：**PASSED**（0 失败）
+
+### 下一步（切至 RTX 4060 Windows 11 x64 机器执行）
+1. 在 RTX 4060 机器拉取本分支，执行 `powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1` 完成 Windows 11 x64 原生编译、测试与宿主/Vulkan 1.3 画像采集，并启动 `castnx-win.exe` 实机体验。
+2. 按 [docs/06-windows-w1-design.md](docs/06-windows-w1-design.md) 第 5 节执行 **W0** 候选引擎（`kirikae`、`totk-pc-recomp`、`mkw-recomp`）实机基准并用 `tools/w0_benchmark.py render-report` 生成 `docs/reviews/phase-w0-benchmark-report.md`，随后更新 `feature_list.json` 关闭 `W0` 与 `W1`。

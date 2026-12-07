@@ -71,3 +71,19 @@
 
 - **结论**：Windows 端只做 **Windows 11 x64**。Windows on Arm（Snapdragon X 等设备）不在范围内。
 - **影响**：Windows 端只走 x86-64 引擎家族（kirikae、droidplay-core x64 宿主、单作特调），不移植 droidplay-core 的 Windows on Arm 方案。
+
+## D-009 · Windows 启动器技术选型：Tauri 2 + Rust 跨平台核心层 + 零打包前端（2026-12-07）
+
+- **背景**：[04-windows-spec.md](04-windows-spec.md) 第 4 节列出 Windows 启动器的三项待定候选：① Qt/QML（参考 NX2Apple `frontend-qt`）；② WinUI 3；③ Tauri（WebView）。本轮实查三方源码与许可证并结合当前在 macOS 先行设计验证、再赴 RTX 4060 Windows 11 实测与编译验证的研发路径进行正式选型。
+- **选项对比**：
+  1. **Tauri 2（Rust 跨平台核心层 `castnx-core` + 系统 WebView2 + 零打包标准 ES Module 前端 `windows/ui/`）**：
+     - **许可证**：Tauri 2 与所选 Rust/前端组件全为 MIT / Apache-2.0，与 CastNX（MIT）和 `kirikae`（MIT OR Apache-2.0）完全兼容，无 LGPL 动态链接合规负担。
+     - **工具链复用**：Windows 11 x64 端跑 `kirikae` 本身就需要 Rust (`cargo`) + MSVC；零打包前端无需在 RTX 4060 目标机额外安装 Node.js / npm / Vite 即可直接 `cargo build`；Windows 11 系统自带 WebView2（无需随包携带 150 MB+ 浏览器或 Qt 运行时）。
+     - **跨平台验证与视觉一致**：`design/tokens.json` 通过 `tools/gen_tokens.py` 同步生成 Swift、Rust 与 `windows/ui/tokens.css`（CI 零漂移校验），直接复现 S2Arm/CastNX 暗色主机视觉、内嵌 `Manrope-Variable.ttf` 与手柄/键盘导航；且在当前 macOS 上即可完整运行 `cargo test`、构建并启动 Tauri 桌面窗体实测交互与截图，同一套 `windows/ui/` 也可在浏览器离线预览。
+  2. **Qt / QML（复用 NX2Apple `frontend-qt`）**：经实查 `LNPANDY/NX2Apple/frontend-qt`，其实际为 Python + PySide6 `QWidgets`（非 QML）且强绑定 IPA 构建流程；Qt6/PySide6 为 LGPL-3.0，QSS 难以高保真还原半透明卡片/封面渐晕/1.12× 弹簧聚焦，且 PyInstaller 冻结体积达 150–200 MB。
+  3. **WinUI 3 / Windows App SDK**：无法在 macOS 上编译、测试或预览 UI，且引入 C#/XAML 作为第三套主力 UI 语言，需要从零重写全部主机风视觉组件。
+- **结论**：选 **Tauri 2（Rust `castnx-core` + `windows/src-tauri` + 零打包 `windows/ui/`）**。
+- **约束与配套**：
+  - `windows/crates/castnx-core` 为纯 Rust 跨平台核心层（零 GUI 依赖），与 macOS `CastNXCore` 保持标识、路径隔离、`EngineLayout` SHA-256 stamp key、输入归组、D-004 密钥门禁、锁存档清理等规则一致；
+  - `windows/ui/` 严格保持离线零外部网络依赖，使用本地 `tokens.css` 与 `Manrope-Variable.ttf`；
+  - Windows 端 Android 免 JDK 打包需额外识别 Git for Windows 自带的 `openssl.exe`（`C:\Program Files\Git\usr\bin\openssl.exe` 等）或回退 `keytool`，由 `castnx-core` 探针与自检显式覆盖。

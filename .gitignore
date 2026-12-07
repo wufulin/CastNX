@@ -11,6 +11,12 @@ DerivedData/
 *.xcodeproj/xcuserdata/
 build/
 
+# Rust / Cargo / Tauri (Windows launcher)
+target/
+windows/target/
+windows/src-tauri/gen/
+w0-results/
+
 # Python caches & virtualenvs
 __pycache__/
 *.py[cod]
@@ -29,6 +35,7 @@ toolchains/
 *.xci
 *.xcz
 *.nup
+*.nx
 *.nca
 *.nso
 *.nro
@@ -39,6 +46,10 @@ toolchains/
 *.xapk
 *.ipa
 *.s2arm
+*.exe
+*.dll
+*.msi
+*.pdb
 *.keys
 prod.keys
 title.keys

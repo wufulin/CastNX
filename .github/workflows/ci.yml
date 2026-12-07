@@ -74,3 +74,30 @@ jobs:
           else
             echo "tools/engine.py not initialized yet (P0) — skipping engine patch check."
           fi
+
+  windows-rust-core:
+    name: Cross-Platform Rust Core Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Rust workspace presence
+        id: rust_check
+        shell: bash
+        run: |
+          if [ -f "windows/Cargo.toml" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run castnx-core and CLI tests
+        if: steps.rust_check.outputs.present == 'true'
+        shell: bash
+        run: |
+          cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli

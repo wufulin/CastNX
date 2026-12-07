@@ -33,9 +33,10 @@ REQUIRED_FILES = [
 ]
 
 FORBIDDEN_EXTS = {
-    ".nsp", ".nsz", ".dnsp", ".xci", ".xcz", ".nup",
+    ".nsp", ".nsz", ".dnsp", ".xci", ".xcz", ".nup", ".nx",
     ".nca", ".nso", ".nro", ".nacp", ".romfs", ".img",
     ".apk", ".xapk", ".ipa", ".s2arm",
+    ".exe", ".dll", ".msi", ".pdb",
     ".keys", ".p12", ".keystore", ".jks",
 }
 FORBIDDEN_NAMES = {"prod.keys", "title.keys"}
@@ -57,9 +58,10 @@ LEGACY_ISOLATION_PATTERNS = [
 ]
 
 SWIFT_MAX_LINES = 800
+RUST_MAX_LINES = 800
 MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 HTML_ATTR_RE = re.compile(r"""(?:src|href)=["']([^"']+)["']""")
-SKIP_DIRS = {".git", ".build", ".venv", "venv", "engine", "engines", "toolchains"}
+SKIP_DIRS = {".git", ".build", ".venv", "venv", "engine", "engines", "toolchains", "target"}
 
 
 def tracked_files() -> list[Path]:
@@ -104,9 +106,22 @@ def check_forbidden_assets(files: list[Path], errors: list[str]) -> None:
 
 
 def check_brand_isolation(errors: list[str]) -> None:
-    code_dirs = ["frontend/Sources", "tools", "scripts", "patches", "design"]
+    code_dirs = [
+        "frontend/Sources",
+        "windows/crates",
+        "windows/src-tauri/src",
+        "windows/ui",
+        "tools",
+        "scripts",
+        "patches",
+        "design",
+    ]
     self_path = Path(__file__).resolve()
-    code_exts = {".swift", ".py", ".c", ".h", ".m", ".mm", ".cpp", ".sh", ".json", ".patch", ".diff"}
+    code_exts = {
+        ".swift", ".py", ".c", ".h", ".m", ".mm", ".cpp", ".sh", ".ps1",
+        ".rs", ".toml", ".js", ".mjs", ".ts", ".css", ".html",
+        ".json", ".patch", ".diff",
+    }
     for rel_dir in code_dirs:
         base = ROOT / rel_dir
         if not base.is_dir():
@@ -159,6 +174,40 @@ def check_swift_file_sizes(errors: list[str]) -> None:
                     errors.append(
                         f"[swift-layer] {path.relative_to(ROOT)} ({layer}) must not import {mod}"
                     )
+
+
+def check_rust_file_sizes(errors: list[str]) -> None:
+    win_root = ROOT / "windows"
+    if not win_root.is_dir():
+        return
+    for path in sorted(win_root.rglob("*.rs")):
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if len(lines) > RUST_MAX_LINES:
+            errors.append(
+                f"[rust-size] {path.relative_to(ROOT)} has {len(lines)} lines (limit: {RUST_MAX_LINES})"
+            )
+
+
+def check_windows_ui_offline(errors: list[str]) -> None:
+    ui_dir = ROOT / "windows" / "ui"
+    if not ui_dir.is_dir():
+        return
+    for path in sorted(ui_dir.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".css", ".js", ".mjs"}:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if path.suffix.lower() == ".html":
+            try:
+                HTMLParser().feed(text)
+            except Exception as exc:
+                errors.append(f"[windows-ui] HTML parse error in {path.relative_to(ROOT)}: {exc}")
+        for url_prefix in ("http://", "https://"):
+            if url_prefix in text:
+                errors.append(
+                    f"[windows-ui] External network URL ({url_prefix}) is forbidden in offline UI {path.relative_to(ROOT)}"
+                )
 
 
 def check_markdown_links(errors: list[str]) -> None:
@@ -255,6 +304,8 @@ def main() -> int:
     check_forbidden_assets(files, errors)
     check_brand_isolation(errors)
     check_swift_file_sizes(errors)
+    check_rust_file_sizes(errors)
+    check_windows_ui_offline(errors)
     check_design_tokens(errors)
     check_dex_template(errors)
     check_markdown_links(errors)

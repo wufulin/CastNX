@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/castnx-core",
+    "crates/castnx-core-cli",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["CastNX Contributors"]
+repository = "https://github.com/wufulin/CastNX"
+
+[workspace.dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tempfile = "3"
