@@ -48,6 +48,14 @@ public struct CastNXPaths: Sendable, Equatable {
     public var exportsDirectory: URL { root.appendingPathComponent("exports", isDirectory: true) }
     public var macExportsDirectory: URL { exportsDirectory.appendingPathComponent("mac", isDirectory: true) }
     public var androidExportsDirectory: URL { exportsDirectory.appendingPathComponent("android", isDirectory: true) }
+    public var iosExportsDirectory: URL { exportsDirectory.appendingPathComponent("ios", isDirectory: true) }
+
+    public var iosShellDirectory: URL { root.appendingPathComponent("ios-shell", isDirectory: true) }
+    public var iosShellStateFile: URL { iosShellDirectory.appendingPathComponent("shell.json", isDirectory: false) }
+    public var iosShellFrameworksDirectory: URL { iosShellDirectory.appendingPathComponent("frameworks", isDirectory: true) }
+    public var iosShellImagesDirectory: URL { iosShellDirectory.appendingPathComponent("images", isDirectory: true) }
+    public var iosShellProjectDirectory: URL { iosShellDirectory.appendingPathComponent("project", isDirectory: true) }
+    public var iosShellDerivedDataDirectory: URL { iosShellDirectory.appendingPathComponent("derived-data", isDirectory: true) }
 
     public var savesDirectory: URL { root.appendingPathComponent("saves", isDirectory: true) }
 
@@ -90,6 +98,10 @@ public struct CastNXPaths: Sendable, Equatable {
             buildSeedsDirectory,
             macExportsDirectory,
             androidExportsDirectory,
+            iosExportsDirectory,
+            iosShellDirectory,
+            iosShellFrameworksDirectory,
+            iosShellImagesDirectory,
             savesDirectory,
         ]
         for dir in dirs {

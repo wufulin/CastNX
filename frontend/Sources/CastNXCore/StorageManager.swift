@@ -243,6 +243,8 @@ public struct StorageManager: Sendable {
             .appendingPathComponent("android/hosts", isDirectory: true)
             .appendingPathComponent(tid, isDirectory: true)
         if fileManager.fileExists(atPath: androidHostDir.path) { workTargets.append(androidHostDir) }
+        let iosImageDir = paths.iosShellImagesDirectory.appendingPathComponent(tid, isDirectory: true)
+        if fileManager.fileExists(atPath: iosImageDir.path) { workTargets.append(iosImageDir) }
         let workBytes = workTargets.reduce(UInt64(0)) { $0 + allocatedSize(of: $1, fileManager: fileManager) }
 
         // 2. Shared build seed (excluding <TID>_build already counted under buildWork)

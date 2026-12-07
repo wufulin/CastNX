@@ -50,6 +50,7 @@ public struct GameCatalogEntry: Codable, Equatable, Identifiable, Sendable {
     public var macAppPath: String?
     public var androidApkPath: String?
     public var androidRomfsPath: String?
+    public var iosFrameworkPath: String?
     public var androidCompat: AndroidCompatBadge
     public var addedAt: Date
 
@@ -72,6 +73,7 @@ public struct GameCatalogEntry: Codable, Equatable, Identifiable, Sendable {
         macAppPath: String? = nil,
         androidApkPath: String? = nil,
         androidRomfsPath: String? = nil,
+        iosFrameworkPath: String? = nil,
         androidCompat: AndroidCompatBadge = .unverified,
         addedAt: Date = Date()
     ) {
@@ -93,6 +95,7 @@ public struct GameCatalogEntry: Codable, Equatable, Identifiable, Sendable {
         self.macAppPath = macAppPath
         self.androidApkPath = androidApkPath
         self.androidRomfsPath = androidRomfsPath
+        self.iosFrameworkPath = iosFrameworkPath
         self.androidCompat = androidCompat
         self.addedAt = addedAt
     }
@@ -103,6 +106,10 @@ public struct GameCatalogEntry: Codable, Equatable, Identifiable, Sendable {
 
     public var hasAndroidBuild: Bool {
         exportedPlatforms.contains(.android)
+    }
+
+    public var hasIOSBuild: Bool {
+        exportedPlatforms.contains(.iOS)
     }
 
     public var isLargeGameOver2GiB: Bool {
@@ -311,7 +318,11 @@ public final class LibraryStore: ObservableObject {
             if let romfs = artifacts.androidRomfsURL {
                 entries[idx].androidRomfsPath = romfs.path
             }
-        case .windowsX64, .iOS:
+        case .iOS:
+            if let fw = artifacts.iosFrameworkURL {
+                entries[idx].iosFrameworkPath = fw.path
+            }
+        case .windowsX64:
             break
         }
         try? save()
@@ -349,6 +360,21 @@ public final class LibraryStore: ObservableObject {
                 entries[idx].androidApkPath = nil
                 entries[idx].androidRomfsPath = nil
                 entries[idx].exportedPlatforms.removeAll { $0 == .android }
+                changed = true
+            }
+            let iosFw = paths.iosShellFrameworksDirectory
+                .appendingPathComponent("DmGame\(tid).framework", isDirectory: true)
+            if fileManager.fileExists(atPath: iosFw.appendingPathComponent("game.manifest.json").path) {
+                if entries[idx].iosFrameworkPath != iosFw.path || !entries[idx].exportedPlatforms.contains(.iOS) {
+                    entries[idx].iosFrameworkPath = iosFw.path
+                    if !entries[idx].exportedPlatforms.contains(.iOS) {
+                        entries[idx].exportedPlatforms.append(.iOS)
+                    }
+                    changed = true
+                }
+            } else if entries[idx].iosFrameworkPath != nil || entries[idx].exportedPlatforms.contains(.iOS) {
+                entries[idx].iosFrameworkPath = nil
+                entries[idx].exportedPlatforms.removeAll { $0 == .iOS }
                 changed = true
             }
         }

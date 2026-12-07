@@ -22,10 +22,12 @@ public final class ExportSessionStore: ObservableObject {
     // MARK: - Export Page Configuration
     @Published public var macSelected: Bool = true
     @Published public var androidSelected: Bool = true
+    @Published public var iosSelected: Bool = false
     @Published public var macEngineOverride: MacEngineOption?
     @Published public var drawerExpanded: Bool = false
     @Published public var androidExportOnly: Bool = false
     @Published public var androidForceExternalRomfs: Bool = false
+    @Published public var iosExportOnly: Bool = false
 
     // MARK: - Inline Preflight State
     @Published public var showPreflight: Bool = false
@@ -45,7 +47,7 @@ public final class ExportSessionStore: ObservableObject {
 
     // MARK: - Live Build Session State
     @Published public private(set) var phase: ExportSessionPhase = .idle
-    @Published public private(set) var activeGame: GameCatalogEntry?
+    @Published public internal(set) var activeGame: GameCatalogEntry?
     @Published public private(set) var activeRequest: ExportBuildRequest?
     @Published public private(set) var platformQueue: [PlatformTarget] = []
     @Published public private(set) var currentPlatform: PlatformTarget?
@@ -57,16 +59,17 @@ public final class ExportSessionStore: ObservableObject {
     @Published public private(set) var logs: [String] = []
     @Published public var logExpanded: Bool = false
 
-    private let paths: CastNXPaths
-    private let library: LibraryStore
-    private let engineStatus: EngineStatusStore
-    private let deviceStore: AndroidDeviceStore
+    let paths: CastNXPaths
+    let library: LibraryStore
+    let engineStatus: EngineStatusStore
+    let deviceStore: AndroidDeviceStore
+    let appleDeviceStore: AppleDeviceStore
 
     private var activeRunner: ExportPipelineRunner?
     private var buildTask: Task<Void, Never>?
     private var timerTask: Task<Void, Never>?
     private var sessionStartDate: Date?
-    private var lastToolchain: ResolvedToolchainPaths?
+    var lastToolchain: ResolvedToolchainPaths?
     private var activeMilestoneByPlatform: [PlatformTarget: ExportMilestoneKind] = [:]
     private var onNavigateToSession: (() -> Void)?
     private var onToast: ((String) -> Void)?
@@ -75,12 +78,14 @@ public final class ExportSessionStore: ObservableObject {
         paths: CastNXPaths,
         library: LibraryStore,
         engineStatus: EngineStatusStore,
-        deviceStore: AndroidDeviceStore
+        deviceStore: AndroidDeviceStore,
+        appleDeviceStore: AppleDeviceStore? = nil
     ) {
         self.paths = paths
         self.library = library
         self.engineStatus = engineStatus
         self.deviceStore = deviceStore
+        self.appleDeviceStore = appleDeviceStore ?? AppleDeviceStore(paths: paths)
     }
 
     public func bindCallbacks(
@@ -107,6 +112,7 @@ public final class ExportSessionStore: ObservableObject {
         var list: [PlatformTarget] = []
         if macSelected { list.append(.macOS) }
         if androidSelected { list.append(.android) }
+        if iosSelected { list.append(.iOS) }
         return list
     }
 
@@ -130,6 +136,9 @@ public final class ExportSessionStore: ObservableObject {
         if androidSelected {
             parts.append("Android 通用引擎")
         }
+        if iosSelected {
+            parts.append("iOS 26+ 共享壳")
+        }
         return parts.isEmpty ? "未选择平台" : parts.joined(separator: " · ")
     }
 
@@ -137,176 +146,14 @@ public final class ExportSessionStore: ObservableObject {
         switch target {
         case .macOS: macSelected.toggle()
         case .android: androidSelected.toggle()
-        case .windowsX64, .iOS: return
+        case .iOS: iosSelected.toggle()
+        case .windowsX64: return
         }
         macEngineOverride = nil
         showPreflight = false
     }
 
-    // MARK: - Inline Preflight (P1.3 & P1.4)
-
-    public func startPreflight(for game: GameCatalogEntry) {
-        guard !selectedPlatforms.isEmpty, !preflightRunning else { return }
-        activeGame = game
-        showPreflight = true
-        preflightRunning = true
-        preflightPassed = false
-
-        let installToPhone = androidSelected && !androidExportOnly
-        var items: [PreflightCheckItem] = [
-            PreflightCheckItem(kind: .toolchain, label: "工具链"),
-        ]
-        if installToPhone {
-            items.append(PreflightCheckItem(kind: .deviceAuth, label: "设备授权"))
-        }
-        items.append(PreflightCheckItem(
-            kind: .freeSpace,
-            label: installToPhone ? "手机剩余空间" : "这台 Mac 剩余空间"
-        ))
-        items.append(PreflightCheckItem(
-            kind: .prodKeys,
-            label: game.switchGeneration == .switch2 ? "Switch 2 解包检查" : "prod.keys"
-        ))
-        preflightItems = items
-
-        Task { [weak self] in
-            await self?.runPreflightSteps(game: game, installToPhone: installToPhone)
-        }
-    }
-
-    private func runPreflightSteps(game: GameCatalogEntry, installToPhone: Bool) async {
-        defer { preflightRunning = false }
-
-        for idx in preflightItems.indices {
-            preflightItems[idx].status = .checking
-            let kind = preflightItems[idx].kind
-
-            switch kind {
-            case .toolchain:
-                let report = await engineStatus.probeToolchain(
-                    forMac: macSelected,
-                    forAndroid: androidSelected,
-                    needsNsz: game.containsCompressedContainer
-                )
-                lastToolchain = report.resolved
-                if report.allReady {
-                    let detail = androidSelected ? ".NET 10 与 Android 组件已就绪" : "Mac 构建组件已就绪"
-                    preflightItems[idx].status = .passed(detail: detail)
-                } else {
-                    let missing = report.firstMissing
-                    let fix = missing?.fixKind ?? .syncEngine
-                    let btnTitle: String
-                    switch fix {
-                    case .syncEngine: btnTitle = "同步引擎"
-                    case .setupPythonVenv: btnTitle = "配置 Python 环境"
-                    case .installAndroidComponents: btnTitle = "安装 Android 组件"
-                    case .installDotnet10: btnTitle = "安装 .NET 10"
-                    case .installJdk21: btnTitle = "安装 OpenJDK 21"
-                    case .installXcodeCLI: btnTitle = "安装 Xcode 工具"
-                    }
-                    preflightItems[idx].status = .failed(
-                        message: missing?.detail ?? report.readySummary,
-                        primaryAction: .repairToolchain(fix, buttonTitle: btnTitle),
-                        allowExportOnlyFallback: false
-                    )
-                    return
-                }
-
-            case .deviceAuth:
-                await deviceStore.refresh()
-                if let dev = deviceStore.activeDevice {
-                    preflightItems[idx].status = .passed(detail: dev.displayName)
-                } else {
-                    let action: PreflightFixAction
-                    switch deviceStore.state {
-                    case .noAdb:
-                        action = .repairToolchain(.installAndroidComponents, buttonTitle: "安装")
-                    case .noDevice:
-                        action = .openUsbGuide
-                    default:
-                        action = .retryCheck(buttonTitle: "我已操作，重新检查")
-                    }
-                    preflightItems[idx].status = .failed(
-                        message: deviceStore.state.message,
-                        primaryAction: action,
-                        allowExportOnlyFallback: true
-                    )
-                    return
-                }
-
-            case .freeSpace:
-                let hasSeed = (try? paths.buildSeedDirectory(for: game.titleID))
-                    .map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("seed.json").path) } ?? false
-
-                if installToPhone {
-                    let req = DiskSpaceProbe.estimatedPhoneRequiredBytes(
-                        sourceBytes: game.totalSizeBytes,
-                        hasCompressedNSZOrXCZ: game.containsCompressedContainer
-                    )
-                    let check = await deviceStore.checkPhoneFreeSpace(requiredBytes: req)
-                    if check.sufficient, let avail = check.availableBytes {
-                        preflightItems[idx].status = .passed(detail: "剩余 \(ByteFormatter.format(avail))")
-                    } else if let avail = check.availableBytes {
-                        let msg = "手机剩余空间不足（当前 \(ByteFormatter.format(avail))，还差 \(ByteFormatter.format(check.deficitBytes))）"
-                        preflightItems[idx].status = .failed(
-                            message: msg,
-                            primaryAction: .retryCheck(buttonTitle: "空间够了，重试"),
-                            allowExportOnlyFallback: true
-                        )
-                        return
-                    } else {
-                        preflightItems[idx].status = .failed(
-                            message: "无法读取手机 /data 剩余空间，请确认 USB 调试授权",
-                            primaryAction: .retryCheck(buttonTitle: "重新检查"),
-                            allowExportOnlyFallback: true
-                        )
-                        return
-                    }
-                } else {
-                    let req = DiskSpaceProbe.estimatedMacRequiredBytes(
-                        sourceBytes: game.totalSizeBytes,
-                        hasCompressedNSZOrXCZ: game.containsCompressedContainer,
-                        hasExistingSeed: hasSeed,
-                        buildingMac: macSelected,
-                        buildingAndroid: androidSelected
-                    )
-                    if let avail = DiskSpaceProbe.availableBytes(at: engineStatus.exportRootDirectory) {
-                        if avail >= req {
-                            preflightItems[idx].status = .passed(detail: "剩余 \(ByteFormatter.format(avail))")
-                        } else {
-                            let deficit = req - avail
-                            preflightItems[idx].status = .failed(
-                                message: "这台 Mac 剩余空间不足（当前 \(ByteFormatter.format(avail))，预计还差 \(ByteFormatter.format(deficit))）",
-                                primaryAction: .retryCheck(buttonTitle: "空间够了，重试"),
-                                allowExportOnlyFallback: false
-                            )
-                            return
-                        }
-                    } else {
-                        preflightItems[idx].status = .passed(detail: "空间检查就绪")
-                    }
-                }
-
-            case .prodKeys:
-                engineStatus.refresh()
-                if !game.requiresProdKeys || game.switchGeneration == .switch2 {
-                    preflightItems[idx].status = .passed(detail: "免密钥（.nup / 导出目录 / 构建种子）")
-                } else if engineStatus.hasProdKeys {
-                    preflightItems[idx].status = .passed(detail: engineStatus.prodKeysValidation?.summary ?? "可以解开本体与更新")
-                } else {
-                    preflightItems[idx].status = .failed(
-                        message: "Switch 1 游戏需要导入 prod.keys 才能解密",
-                        primaryAction: .importProdKeys,
-                        allowExportOnlyFallback: false
-                    )
-                    return
-                }
-            }
-        }
-
-        preflightPassed = true
-        proceedAfterPreflight(for: game)
-    }
+    // MARK: - Inline Preflight Helpers (Steps live in ExportSessionPreflight.swift)
 
     public func repairPreflightToolchain(_ fix: ToolchainFixKind) async {
         guard let game = activeGame else { return }
@@ -320,13 +167,14 @@ public final class ExportSessionStore: ObservableObject {
     }
 
     public func switchToExportOnlyAndRecheck() {
-        androidExportOnly = true
+        if androidSelected { androidExportOnly = true }
+        if iosSelected { iosExportOnly = true }
         if let game = activeGame {
             startPreflight(for: game)
         }
     }
 
-    private func proceedAfterPreflight(for game: GameCatalogEntry) {
+    func proceedAfterPreflight(for game: GameCatalogEntry) {
         engineStatus.refresh()
         if androidSelected && !engineStatus.keystoreStatus.canProceedWithAndroidExport {
             // Mandatory D-004 Signing Key Backup Gate!
@@ -428,7 +276,12 @@ public final class ExportSessionStore: ObservableObject {
             targetDeviceSerial: deviceStore.activeDevice?.serial,
             targetDeviceName: deviceStore.activeDevice?.displayName,
             exportRootDirectory: engineStatus.exportRootDirectory,
-            experimentalBuild: experimentalBuild
+            experimentalBuild: experimentalBuild,
+            iosExportOnly: iosExportOnly,
+            iosDeviceID: appleDeviceStore.activeDevice?.id,
+            iosDeviceName: appleDeviceStore.activeDevice?.displayName,
+            iosSigningTeamID: appleDeviceStore.activeSigningTeam?.id,
+            iosShellBundleID: appleDeviceStore.shellBundleID
         )
 
         activeGame = game
@@ -480,6 +333,7 @@ public final class ExportSessionStore: ObservableObject {
             let report = await engineStatus.probeToolchain(
                 forMac: request.platforms.contains(.macOS),
                 forAndroid: request.platforms.contains(.android),
+                forIOS: request.platforms.contains(.iOS),
                 needsNsz: activeGame?.containsCompressedContainer ?? false
             )
             toolchain = report.resolved
@@ -500,7 +354,7 @@ public final class ExportSessionStore: ObservableObject {
                     platform,
                     request: request,
                     toolchain: toolchain,
-                    installOnlyRetry: installOnlyRetry && platform == .android,
+                    installOnlyRetry: installOnlyRetry && (platform == .android || platform == .iOS),
                     onLine: { [weak self] line in
                         Task { @MainActor [weak self] in
                             self?.ingestBuildLine(line, platform: platform)
@@ -510,13 +364,23 @@ public final class ExportSessionStore: ObservableObject {
                 // Mark remaining milestones completed
                 for ms in ExportMilestoneKind.milestones(for: platform) {
                     if case .completed = milestoneStates[platform]?[ms] { continue }
-                    let detail: String? = (platform == .android && ms == .checkProfileAndExtract && reusedSeedForAndroid)
-                        ? "已复用"
-                        : (platform == .android && ms == .installAndPushData && request.androidExportOnly ? "只导出文件，跳过安装" : "完成")
+                    let detail: String?
+                    if platform == .android && ms == .checkProfileAndExtract && reusedSeedForAndroid {
+                        detail = "已复用"
+                    } else if platform == .android && ms == .installAndPushData && request.androidExportOnly {
+                        detail = "只导出文件，跳过安装"
+                    } else if platform == .iOS && ms == .installAndPushData && request.iosExportOnly {
+                        detail = "只导出框架与镜像，跳过安装"
+                    } else {
+                        detail = "完成"
+                    }
                     markMilestone(ms, on: platform, state: .completed(detail: detail))
                 }
                 artifactsByPlatform[platform] = artifacts
                 library.recordExportedArtifacts(titleID: request.titleID, artifacts: artifacts)
+                if platform == .iOS {
+                    appleDeviceStore.refreshShellLibrary()
+                }
                 logs.append("[\(platform.rawValue)] ✓ 出包完成")
             } catch ExportPipelineError.cancelled {
                 stopElapsedClock()
@@ -606,7 +470,7 @@ public final class ExportSessionStore: ObservableObject {
             switch info.kind {
             case .noProfile:
                 beginSession(for: game, experimentalBuild: true, installOnlyRetry: false)
-            case .installDeniedByUser, .phoneOutOfSpace:
+            case .installDeniedByUser, .phoneOutOfSpace, .iosDeveloperModeRequired, .iosSigningFailed:
                 beginSession(for: game, experimentalBuild: false, installOnlyRetry: true)
             case .toolDownloadFailed, .buildOrLinkFailed:
                 beginSession(for: game, experimentalBuild: false, installOnlyRetry: false)

@@ -8,3 +8,6 @@ android/0004-android-enable-pause-menu-save-export-and-import-for.patch
 apple/0001-build-add-shared-castnx-build-seeds-cache-for-mac-an.patch
 android/0005-android-add-jdk-free-mkapk-and-apksign-standalone-ap.patch
 android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch
+apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch
+apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch
+apple/0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch

@@ -142,6 +142,8 @@ public struct PreflightOverlayView: View {
             Task { await session.repairPreflightToolchain(fix) }
         case .openUsbGuide:
             appStore.deviceStore.showUsbGuideSheet = true
+        case .openIOSDeveloperModeGuide:
+            appStore.showToast("请在 iPhone/iPad 打开：设置 → 隐私与安全性 → 开发者模式，重启后再试")
         case .retryCheck:
             if let game = session.activeGame {
                 session.startPreflight(for: game)

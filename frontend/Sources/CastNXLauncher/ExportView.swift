@@ -3,8 +3,8 @@
 //
 // Modified for CastNX (2026):
 //   - Adapted from S2Arm's ExportView concept to CastNX's 4-platform vision (`docs/02-ui-ux-design-spec.md` §4.2):
-//     Mac + Android selectable cards, iOS ("后续版本") & Windows ("Windows 版启动器提供") non-selectable cards,
-//     shared ADB device bar, per-platform engine drawer with accurate save-interop badges, and inline preflight.
+//     Mac + Android + iOS 26+ Shared Shell selectable cards, Windows ("Windows 版启动器提供") non-selectable card,
+//     shared ADB & iOS device/signing bars, per-platform engine drawer with accurate save-interop badges, and inline preflight.
 
 import CastNXCore
 import CastNXModel
@@ -15,6 +15,7 @@ public struct ExportView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var session: ExportSessionStore
     @ObservedObject private var deviceStore: AndroidDeviceStore
+    @ObservedObject private var appleDeviceStore: AppleDeviceStore
     @ObservedObject private var engineStatus: EngineStatusStore
     @ObservedObject private var artworkStore: ArtworkStore
 
@@ -23,6 +24,7 @@ public struct ExportView: View {
         self.appStore = appStore
         self.session = appStore.exportSession
         self.deviceStore = appStore.deviceStore
+        self.appleDeviceStore = appStore.appleDeviceStore
         self.engineStatus = appStore.engineStatus
         self.artworkStore = appStore.artworkStore
     }
@@ -48,6 +50,16 @@ public struct ExportView: View {
                                         _ = await engineStatus.repairToolchain(.installAndroidComponents)
                                         await deviceStore.refresh()
                                     }
+                                }
+                            )
+                        }
+
+                        if session.iosSelected {
+                            ExportIOSDeviceBarView(
+                                appleStore: appleDeviceStore,
+                                exportOnly: $session.iosExportOnly,
+                                onRefresh: {
+                                    Task { await appleDeviceStore.refresh() }
                                 }
                             )
                         }
@@ -136,12 +148,18 @@ public struct ExportView: View {
                 session.togglePlatform(.android)
             }
 
-            disabledPlatformCard(
+            selectablePlatformCard(
                 target: .iOS,
                 icon: "ipad.and.iphone",
-                title: "iPhone / iPad",
-                badge: "后续版本"
-            )
+                title: "iPhone / iPad 共享壳",
+                subtitle: "iOS 26+ · 一次签名装多款\(game.hasIOSBuild ? " · 已嵌入共享壳" : "")",
+                selected: session.iosSelected
+            ) {
+                session.togglePlatform(.iOS)
+                if session.iosSelected {
+                    Task { await appleDeviceStore.refresh() }
+                }
+            }
 
             disabledPlatformCard(
                 target: .windowsX64,

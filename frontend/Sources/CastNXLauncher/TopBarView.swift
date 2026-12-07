@@ -8,6 +8,7 @@ public struct TopBarView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var library: LibraryStore
     @ObservedObject private var deviceStore: AndroidDeviceStore
+    @ObservedObject private var appleDeviceStore: AppleDeviceStore
     public let transparentChrome: Bool
     @State private var trailingControlsWidth: CGFloat = 480
     @FocusState private var searchFocused: Bool
@@ -16,6 +17,7 @@ public struct TopBarView: View {
         self.appStore = appStore
         self.library = appStore.library
         self.deviceStore = appStore.deviceStore
+        self.appleDeviceStore = appStore.appleDeviceStore
         self.transparentChrome = transparentChrome
     }
 
@@ -38,7 +40,7 @@ public struct TopBarView: View {
                             .tracking(1.6)
                             .foregroundStyle(CastNXTheme.textPrimary)
                             .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-                        Text("v0.1")
+                        Text("v0.2")
                             .font(.manrope(11, .semibold))
                             .foregroundStyle(CastNXTheme.textTertiary)
                     }
@@ -101,6 +103,7 @@ public struct TopBarView: View {
 
             TopBarDevicePillView(
                 deviceStore: deviceStore,
+                appleDeviceStore: appleDeviceStore,
                 activeTitleID: appStore.selectedGame?.titleID,
                 onInstallAdb: {
                     Task {

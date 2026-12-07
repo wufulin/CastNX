@@ -240,6 +240,11 @@ public struct HomeView: View {
                 highlight: game.hasAndroidBuild ? CastNXTheme.stateOk : nil
             )
             infoRow(
+                label: "iOS 共享壳",
+                value: game.hasIOSBuild ? "✓ 已嵌入" : "未出包",
+                highlight: game.hasIOSBuild ? CastNXTheme.stateOk : nil
+            )
+            infoRow(
                 label: "引擎",
                 value: tuned != nil ? "通用引擎 · 可选特调" : "通用引擎"
             )
@@ -351,6 +356,9 @@ private struct GameGalleryTileView: View {
                         }
                         if entry.hasAndroidBuild {
                             platformBadge("APK", color: CastNXTheme.platformAndroid)
+                        }
+                        if entry.hasIOSBuild {
+                            platformBadge("iOS", color: CastNXTheme.platformIOS)
                         }
                     }
                     .padding(9)

@@ -35,6 +35,7 @@ public struct StatusDotView: View {
 /// Top-bar Android device pill + rich popover shared with the Export Page (`docs/02-ui-ux-design-spec.md` §4.4).
 public struct TopBarDevicePillView: View {
     @ObservedObject private var deviceStore: AndroidDeviceStore
+    private let appleDeviceStore: AppleDeviceStore?
     private let activeTitleID: String?
     private let onInstallAdb: () -> Void
     private let onOpenSaveCenter: (() -> Void)?
@@ -43,30 +44,56 @@ public struct TopBarDevicePillView: View {
 
     public init(
         deviceStore: AndroidDeviceStore,
+        appleDeviceStore: AppleDeviceStore? = nil,
         activeTitleID: String?,
         onInstallAdb: @escaping () -> Void,
         onOpenSaveCenter: (() -> Void)? = nil,
         onToast: @escaping (String) -> Void
     ) {
         self.deviceStore = deviceStore
+        self.appleDeviceStore = appleDeviceStore
         self.activeTitleID = activeTitleID
         self.onInstallAdb = onInstallAdb
         self.onOpenSaveCenter = onOpenSaveCenter
         self.onToast = onToast
     }
 
+    private var combinedPillText: String {
+        let androidReady = deviceStore.state.isReady
+        let iosDevice = appleDeviceStore?.activeDevice
+        if androidReady, let iosDevice {
+            return "\(deviceStore.state.pillText) · \(iosDevice.name)"
+        }
+        if let iosDevice {
+            return iosDevice.displayName
+        }
+        return deviceStore.state.pillText
+    }
+
+    private var combinedDotColor: Color {
+        if deviceStore.state.isReady || appleDeviceStore?.activeDevice != nil {
+            return CastNXTheme.stateOk
+        }
+        return StatusDotView.color(for: deviceStore.state)
+    }
+
     public var body: some View {
         Button {
             popoverPresented.toggle()
             if popoverPresented {
-                Task { await deviceStore.refresh() }
+                Task {
+                    await deviceStore.refresh()
+                    if let appleDeviceStore {
+                        await appleDeviceStore.refresh()
+                    }
+                }
             }
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: "iphone.gen3")
+                Image(systemName: appleDeviceStore?.activeDevice != nil && !deviceStore.state.isReady ? "ipad.and.iphone" : "iphone.gen3")
                     .font(.system(size: 12, weight: .semibold))
-                StatusDotView(color: StatusDotView.color(for: deviceStore.state))
-                Text(deviceStore.state.pillText)
+                StatusDotView(color: combinedDotColor)
+                Text(combinedPillText)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
@@ -129,8 +156,17 @@ public struct TopBarDevicePillView: View {
                 }
             }
 
+            if let appleDeviceStore {
+                Divider().overlay(CastNXTheme.border)
+                IOSDevicePopoverSectionView(
+                    appleStore: appleDeviceStore,
+                    activeTitleID: activeTitleID,
+                    onToast: onToast
+                )
+            }
+
             HStack {
-                Text("与出包页设备栏共用同一状态 · 支持 USB 和无线调试")
+                Text("与出包页设备栏共用同一状态 · 支持 USB 和无线连接")
                     .font(.manrope(11.5, .regular))
                     .foregroundStyle(CastNXTheme.textTertiary)
                 Spacer()

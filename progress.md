@@ -147,5 +147,28 @@
    - 现场检查真实 Mac 存档目录捕获并修复 `DM_SAVE` 路径（`saves/<TID>/save/` 与 `save_device/`，与同级 `pso_archive/` / `pso_user.tsv` 隔离），拆分 `SaveVaultTypes.swift` 保持单文件 `< 800` 行，并真机跑通 Find X10 `export/` 拉取 → 预览恢复 → 机端 `sha256sum` 校验推送闭环。
 
 ### 下一步
-1. 推送 `phase-p2` 分支合入 `main`（如需发布 `v0.2.0` 可顺带打标）。
-2. 启动下一阶段：**Phase W（Windows 11 x64 原生重编译探索与启动器）** 或 **Phase I（iOS 共享壳出包）**。
+1. 推送 `phase-p2` 分支合入 `main`（✅ 已合入并打标发布 `v0.2.0`）。
+2. 启动下一阶段：**Phase I（iOS 共享壳出包）**（✅ 已完成，见下方记录）或 **Phase W（Windows 11 x64 原生重编译探索与启动器）**。
+
+---
+
+## 2026-12-07 · Phase I（I1 · iOS 26+ 共享壳出包）完成并通过 iPhone 15 真机实测
+
+### 已完成（详录见 [docs/reviews/phase-i-ios-shell-report.md](docs/reviews/phase-i-ios-shell-report.md)）
+1. **引擎补丁队列扩展（`patches/apple/0002`～`0004`，合计 12 项补丁，`key 856a63999fdb`）**：
+   - `patches/apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch`：为无硬件 BC 压缩纹理的 iPhone GPU（如 A16）增加 GPU BC1–3 → ASTC 4×4 实时转码、GPU BC1–5 解压与 CPU `bcdec` 兜底（`BC6H → RGB9E5`、BC7、3D），移除非 BC GPU 启动阻断。
+   - `patches/apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch`：支持在 `16 KiB` 对齐 `romfs.img` 尾部追加 64 字节 `DMMSLTR1` 着色器归档，保持 Android `fd:` 挂载与 `DMROMFSID1` 身份尾挂字节不变（`test_msl_trailer.py` 3/3 PASS）。
+   - `patches/apple/0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch`：`build_ipa_from_nsp.py --shell-framework`（`DM_FRAMEWORK_ONLY`）模式产出独立 `DmGame<TID>.framework`（`-mcpu=apple-m1`、`-D_mh_execute_header=_mh_dylib_header`），`compile_check.py` 266 + 8 项 0 失败。
+2. **CastNX 独立 iOS 26+ 共享壳（[ios-shell/](ios-shell/)）**：
+   - 新建 [project-shell.yml](ios-shell/project-shell.yml)、[build_shell.sh](ios-shell/build_shell.sh) 与 `ios-shell/App/`（完全隔离的 `io.github.wufulin.castnx.shell`、URL Scheme `castnx`、`com.apple.developer.kernel.increased-memory-limit`、`.nxpart.NNN` 分块拼接、`DMMSLTR1` 尾挂校验与 `DM_SHELL_PLAY` 启动参数），并纳入 `tools/ci_check.py` 品牌隔离校验。
+3. **SwiftPM 四层前端全链路解锁 iOS**：
+   - `CastNXCore`：解锁 `.iOS` 平台并新增 [AppleDeviceControl.swift](frontend/Sources/CastNXCore/AppleDeviceControl.swift)、[AppleDeviceDiscovery.swift](frontend/Sources/CastNXCore/AppleDeviceDiscovery.swift)、[IOSShellLibrary.swift](frontend/Sources/CastNXCore/IOSShellLibrary.swift)、[IOSShellInstall.swift](frontend/Sources/CastNXCore/IOSShellInstall.swift)（APFS CoW 克隆 + `DMMSLTR1` 尾挂追加、免费团队自动降级、256 MiB `.nxpart` 断点续传兜底）。
+   - `CastNXModel` / `CastNXLauncher`：新增 [AppleDeviceStore.swift](frontend/Sources/CastNXModel/AppleDeviceStore.swift)、[ExportSessionPreflight.swift](frontend/Sources/CastNXModel/ExportSessionPreflight.swift) 与 [IOSDeviceBarView.swift](frontend/Sources/CastNXLauncher/IOSDeviceBarView.swift)，打通出包页设备/签名团队选择条、Wi-Fi USB 线缆提示、A16 BC→ASTC 徽章、5 阶段 iOS 里程碑与完成卡片；所有 `.swift` 文件均 `< 620` 行，实时 WindowServer 截图新增 `14-export-ios-shell.png` 与 `15-session-ios-completed.png` 走查通过。
+4. **物理 iPhone 15（`iPhone15,4`，Apple A16 GPU，iOS `27.2.1`）端到端实测通过**：
+   - 复用共享种子产出《歧路旅人 2》v1.1.1（`0100A3501946E000`）`DmGame0100A3501946E000.framework`（`138.1 MiB`，`13,980/13,980` Metal 着色器）、`romfs.img`（`7.39 GiB`，含 `DMMSLTR1` 尾挂 `b-1a0d0a59a263`）与签名版 `CastNX.app`（`163.1 MiB`，`io.github.wufulin.castnx.shell`，与机内既有 `org.nxnative.*` 共存零冲突）。
+   - 经 USB-C `226 s`（`33.5 MiB/s`）推送 `7.39 GiB` 镜像并自动拉起进局：实时启用 `BC1-3 → ASTC 4x4` GPU 转码、`BC1-5` GPU 解压与 `BC6H → RGB9E5`，预热 837 条管线仅 `4.96 s`，稳态渲染 **`58.0 fps`**（`frame time p50 16.64 ms / p95 17.63 ms`，`GPU p50 13.73 ms / p95 14.92 ms / max 15.49 ms`，`CPU 0.63 W`，内存常驻 `2335 MB` / 距系统上限余量 **`1760 MB`**，音频 `2000` 回调 `0 underruns`，280 行日志 **`0` 条 `[RED]` 报错**）。
+5. **合规与测试同步**：更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)、[NOTICE](NOTICE)、[patches/README.md](patches/README.md)，新增 [test_phase_i_ios_shell.py](tools/tests/test_phase_i_ios_shell.py)（4 项）、[PhaseICoreTests.swift](frontend/Tests/CastNXCoreTests/PhaseICoreTests.swift)（5 项）与 [PhaseIModelTests.swift](frontend/Tests/CastNXModelTests/PhaseIModelTests.swift)（1 项）。
+
+### 下一步
+1. 推送 `phase-i` 分支合入 `main`（如需发布 `v0.3.0` 可同步打标）。
+2. 进入 **Phase W（Windows 11 x64 原生重编译探索与启动器）**（`W0`～`W3`）。
