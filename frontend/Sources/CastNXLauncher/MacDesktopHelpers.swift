@@ -30,7 +30,7 @@ public enum MacDesktopHelpers {
     public static func pickKeystoreFile() -> URL? {
         let panel = NSOpenPanel()
         panel.title = "选择已有的 Android 签名密钥"
-        panel.message = "支持 .p12 或 .jks 密钥文件"
+        panel.message = "支持 .p12、.jks 或 .json 密钥文件"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -38,7 +38,27 @@ public enum MacDesktopHelpers {
             UTType(filenameExtension: "p12") ?? .data,
             UTType(filenameExtension: "jks") ?? .data,
             UTType(filenameExtension: "keystore") ?? .data,
+            .json,
         ]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    public static func pickSaveArchiveForImport() -> URL? {
+        let panel = NSOpenPanel()
+        panel.title = "选择要导入的存档压缩包"
+        panel.message = "支持 CastNX / DroidPlay 导出的 .zip 存档包或标准 Switch 存档压缩包"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.zip]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    public static func pickSaveBackupDestination(defaultFileName: String) -> URL? {
+        let panel = NSSavePanel()
+        panel.title = "备份 Mac 存档到…"
+        panel.nameFieldStringValue = defaultFileName
+        panel.allowedContentTypes = [.zip]
         return panel.runModal() == .OK ? panel.url : nil
     }
 

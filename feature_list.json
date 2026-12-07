@@ -1,7 +1,7 @@
 {
   "project": "CastNX",
   "updated": "2026-12-07",
-  "current_phase": "P2",
+  "current_phase": "W",
   "phases": [
     {
       "id": "D",
@@ -154,19 +154,19 @@
         {
           "id": "P2.1",
           "title": "免 JDK / 免 build-tools 精简打包（DEX 模板 + mkapk/apksign）",
-          "status": "todo",
+          "status": "done",
           "verify": "未安装 JDK 的 Mac 上成功打包并安装独立 APK"
         },
         {
           "id": "P2.2",
           "title": "跨端存档互推中心界面与空间清理（FreeSpaceView，存档行加锁）",
-          "status": "todo",
+          "status": "done",
           "verify": "Mac 与手机双向互推存档读档成功；清理页存档不可勾选"
         },
         {
           "id": "P2.3",
           "title": "Mali 路径问题上游 PR",
-          "status": "todo",
+          "status": "done",
           "verify": "最小复现与修复 PR 已提交 droidplay-core"
         }
       ]

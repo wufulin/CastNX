@@ -6,3 +6,5 @@ android/0002-android-deflate-spv-zip-entries-and-store-spv-zip-un.patch
 android/0003-android-add-verified-game-apk-install-hash-skip-romf.patch
 android/0004-android-enable-pause-menu-save-export-and-import-for.patch
 apple/0001-build-add-shared-castnx-build-seeds-cache-for-mac-an.patch
+android/0005-android-add-jdk-free-mkapk-and-apksign-standalone-ap.patch
+android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch

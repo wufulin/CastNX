@@ -37,6 +37,7 @@ public struct TopBarDevicePillView: View {
     @ObservedObject private var deviceStore: AndroidDeviceStore
     private let activeTitleID: String?
     private let onInstallAdb: () -> Void
+    private let onOpenSaveCenter: (() -> Void)?
     private let onToast: (String) -> Void
     @State private var popoverPresented = false
 
@@ -44,11 +45,13 @@ public struct TopBarDevicePillView: View {
         deviceStore: AndroidDeviceStore,
         activeTitleID: String?,
         onInstallAdb: @escaping () -> Void,
+        onOpenSaveCenter: (() -> Void)? = nil,
         onToast: @escaping (String) -> Void
     ) {
         self.deviceStore = deviceStore
         self.activeTitleID = activeTitleID
         self.onInstallAdb = onInstallAdb
+        self.onOpenSaveCenter = onOpenSaveCenter
         self.onToast = onToast
     }
 
@@ -65,6 +68,7 @@ public struct TopBarDevicePillView: View {
                 StatusDotView(color: StatusDotView.color(for: deviceStore.state))
                 Text(deviceStore.state.pillText)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
         .buttonStyle(CastNXPillButtonStyle())
@@ -95,11 +99,19 @@ public struct TopBarDevicePillView: View {
 
             if deviceStore.state.isReady {
                 Divider().overlay(CastNXTheme.border)
-                HStack(spacing: 10) {
-                    Text("拉取游戏暂停菜单导出的存档副本")
+                HStack(spacing: 8) {
+                    Text("跨端存档备份与双向互推")
                         .font(.manrope(12, .regular))
                         .foregroundStyle(CastNXTheme.textSecondary)
                     Spacer()
+                    if let onOpenSaveCenter {
+                        Button("存档中心…") {
+                            popoverPresented = false
+                            onOpenSaveCenter()
+                        }
+                        .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+                        .disabled(activeTitleID == nil)
+                    }
                     Button {
                         guard let tid = activeTitleID else {
                             onToast("请先在游戏库中选中一款游戏")
@@ -110,7 +122,7 @@ public struct TopBarDevicePillView: View {
                             onToast(msg)
                         }
                     } label: {
-                        Text(deviceStore.isBackingUpSaves ? "正在备份…" : "备份手机存档到 Mac")
+                        Text(deviceStore.isBackingUpSaves ? "正在备份…" : "备份手机存档")
                     }
                     .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
                     .disabled(deviceStore.isBackingUpSaves || activeTitleID == nil)

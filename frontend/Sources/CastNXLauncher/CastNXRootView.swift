@@ -114,6 +114,25 @@ public struct CastNXRootView: View {
                 onEnterWireless: { deviceStore.enterWirelessPairing() }
             )
         }
+        .sheet(isPresented: Binding(
+            get: { appStore.saveCenterSheetGameID != nil },
+            set: { if !$0 { appStore.closeSaveCenter() } }
+        )) {
+            if let gid = appStore.saveCenterSheetGameID,
+               let game = library.entries.first(where: { $0.titleID == gid }) {
+                SaveCenterView(game: game, appStore: appStore)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { appStore.freeSpaceSheetGameID != nil },
+            set: { if !$0 { appStore.closeFreeSpace() } }
+        )) {
+            FreeSpaceView(
+                appStore: appStore,
+                gameID: appStore.freeSpaceSheetGameID == "__overview__" ? nil : appStore.freeSpaceSheetGameID,
+                startsInOverview: appStore.freeSpaceStartsInOverview
+            )
+        }
         .onKeyPress(.leftArrow) {
             guard appStore.activeScreen == .home && !library.entries.isEmpty else { return .ignored }
             appStore.selectAdjacentGame(delta: -1)

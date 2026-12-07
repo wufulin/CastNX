@@ -172,15 +172,22 @@ public struct CastNXPrimaryButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(size.font)
-            .foregroundStyle(CastNXTheme.primaryInk)
+            .foregroundStyle(isEnabled ? CastNXTheme.primaryInk : CastNXTheme.textTertiary)
             .padding(.horizontal, size.horizontalPadding)
             .frame(height: size.height)
             .background(
                 RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-                    .fill(configuration.isPressed ? Color.white : CastNXTheme.primary)
+                    .fill(
+                        isEnabled
+                            ? (configuration.isPressed ? Color.white : CastNXTheme.primary)
+                            : Color.white.opacity(0.08)
+                    )
             )
-            .opacity(isEnabled ? 1.0 : 0.38)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .overlay(
+                RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
+                    .stroke(isEnabled ? Color.clear : Color.white.opacity(0.12), lineWidth: 1)
+            )
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

@@ -46,6 +46,7 @@ final class CastNXLauncherTests: XCTestCase {
             "ExportView.swift",
             "ExportSessionView.swift",
             "SessionPlatformCardView.swift",
+            "FreeSpaceView.swift",
         ]
         for name in portedFiles {
             let text = try String(contentsOf: launcherDir.appendingPathComponent(name), encoding: .utf8)
@@ -85,6 +86,7 @@ final class CastNXLauncherTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
@@ -275,6 +277,82 @@ final class CastNXLauncherTests: XCTestCase {
                 logs: ["[done] 全部目标平台已完成"]
             )
             try await pumpAndSnapshot("10-session-completed.png")
+
+            // 7. Phase P2.2 Save Center & Free Space (per-game locked saves + global overview)
+            func captureSheet<V: View>(_ view: V, size sheetSize: NSSize, filename: String) async throws {
+                let sw = NSWindow(
+                    contentRect: NSRect(origin: NSPoint(x: 160, y: 120), size: sheetSize),
+                    styleMask: [.titled, .closable, .fullSizeContentView],
+                    backing: .buffered,
+                    defer: false
+                )
+                sw.isReleasedWhenClosed = false
+                sw.titleVisibility = .hidden
+                sw.titlebarAppearsTransparent = true
+                sw.appearance = NSAppearance(named: .darkAqua)
+                sw.backgroundColor = NSColor(srgbRed: 0.06, green: 0.07, blue: 0.10, alpha: 1.0)
+                let sh = NSHostingView(rootView: view)
+                sh.frame = NSRect(origin: .zero, size: sheetSize)
+                sw.contentView = sh
+                sw.orderFront(nil)
+                defer { sw.close() }
+                try await Task.sleep(nanoseconds: 450_000_000)
+                sh.layoutSubtreeIfNeeded()
+                let dest = outDir.appendingPathComponent(filename)
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                proc.arguments = ["-x", "-o", "-l", String(sw.windowNumber), dest.path]
+                if (try? proc.run()) != nil {
+                    proc.waitUntilExit()
+                    if proc.terminationStatus == 0,
+                       let attrs = try? FileManager.default.attributesOfItem(atPath: dest.path),
+                       let sz = attrs[.size] as? NSNumber, sz.intValue > 1024 {
+                        return
+                    }
+                }
+                if let rep = sh.bitmapImageRepForCachingDisplay(in: sh.bounds) {
+                    sh.cacheDisplay(in: sh.bounds, to: rep)
+                    if let png = rep.representation(using: .png, properties: [:]) {
+                        try png.write(to: dest)
+                    }
+                }
+            }
+
+            let saveDir = try paths.macAccountSaveDirectory(for: ot2.titleID)
+            try FileManager.default.createDirectory(at: saveDir, withIntermediateDirectories: true)
+            try Data(repeating: 0x41, count: 65536).write(to: saveDir.appendingPathComponent("MJSaveData1"))
+            let workDir = tmp.appendingPathComponent("build-work/\(ot2.titleID)", isDirectory: true)
+            try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+            try Data(repeating: 0x42, count: 262_144).write(to: workDir.appendingPathComponent("shaders.bin"))
+            let androidDir = try paths.androidExportDirectory(for: ot2.titleID)
+            try FileManager.default.createDirectory(at: androidDir, withIntermediateDirectories: true)
+            try Data(repeating: 0x43, count: 524_288).write(to: androidDir.appendingPathComponent("OCTOPATH TRAVELER II.apk"))
+
+            store.openSaveCenter(for: ot2)
+            await store.saveCenter.refresh()
+            _ = await store.saveCenter.createLocalMacSnapshot()
+            try await captureSheet(
+                SaveCenterView(game: ot2, appStore: store),
+                size: NSSize(width: 720, height: 610),
+                filename: "11-save-center.png"
+            )
+            store.closeSaveCenter()
+
+            store.openFreeSpace(for: ot2, overview: false)
+            store.storageStore.toggleSelection(.buildWork)
+            try await captureSheet(
+                FreeSpaceView(appStore: store, gameID: ot2.titleID, startsInOverview: false),
+                size: NSSize(width: 700, height: 680),
+                filename: "12-free-space-game.png"
+            )
+
+            store.storageStore.loadOverview()
+            try await captureSheet(
+                FreeSpaceView(appStore: store, gameID: ot2.titleID, startsInOverview: true),
+                size: NSSize(width: 700, height: 680),
+                filename: "13-free-space-overview.png"
+            )
+            store.closeFreeSpace()
         }
     }
 }

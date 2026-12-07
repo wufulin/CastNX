@@ -18,11 +18,16 @@ public final class AppStore: ObservableObject {
     public let deviceStore: AndroidDeviceStore
     public let artworkStore: ArtworkStore
     public let exportSession: ExportSessionStore
+    public let saveCenter: SaveCenterStore
+    public let storageStore: StorageStore
 
     @Published public var activeScreen: CastNXScreen = .home
     @Published public var selectedGameID: String?
     @Published public var selectedPlatform: PlatformTarget = .android
     @Published public var toastMessage: String?
+    @Published public var saveCenterSheetGameID: String?
+    @Published public var freeSpaceSheetGameID: String?
+    @Published public var freeSpaceStartsInOverview: Bool = false
 
     private var toastTask: Task<Void, Never>?
 
@@ -48,6 +53,16 @@ public final class AppStore: ObservableObject {
             library: library,
             engineStatus: engineStatus,
             deviceStore: deviceStore
+        )
+        self.saveCenter = SaveCenterStore(
+            paths: paths,
+            deviceStore: deviceStore,
+            runner: commandRunner
+        )
+        self.storageStore = StorageStore(
+            paths: paths,
+            library: library,
+            engineStatus: engineStatus
         )
 
         self.exportSession.bindCallbacks(
@@ -94,6 +109,38 @@ public final class AppStore: ObservableObject {
         selectedGameID = target.titleID
         exportSession.prepareForExport(game: target)
         activeScreen = .export
+    }
+
+    public func openSaveCenter(for game: GameCatalogEntry? = nil) {
+        guard let target = game ?? selectedGame else {
+            showToast("请先在游戏库中选中一款游戏")
+            return
+        }
+        selectedGameID = target.titleID
+        saveCenter.open(for: target)
+        saveCenterSheetGameID = target.titleID
+    }
+
+    public func closeSaveCenter() {
+        saveCenterSheetGameID = nil
+    }
+
+    public func openFreeSpace(for game: GameCatalogEntry? = nil, overview: Bool = false) {
+        let target = game ?? selectedGame
+        freeSpaceStartsInOverview = overview || target == nil
+        if let target {
+            selectedGameID = target.titleID
+            storageStore.loadGameSurvey(for: target.titleID)
+            freeSpaceSheetGameID = target.titleID
+        } else {
+            storageStore.loadOverview()
+            freeSpaceSheetGameID = "__overview__"
+        }
+    }
+
+    public func closeFreeSpace() {
+        freeSpaceSheetGameID = nil
+        storageStore.clearBanner()
     }
 
     public func selectAdjacentGame(delta: Int) {

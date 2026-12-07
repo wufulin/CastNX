@@ -1,0 +1,18 @@
+{
+  "dex_sha256": "ae1be3ec40f25af933a2567e4eedebdaac2c2f986c363c5e5e6248d326e12e0f",
+  "dex_size_bytes": 161116,
+  "engine_pin": "f9c4792d9a86ba67381562739c069f40d037943f",
+  "java_files": [
+    "org/nxnative/android/GameActivity.java",
+    "org/nxnative/android/GameStart.java",
+    "org/nxnative/android/Gamepad.java",
+    "org/nxnative/android/Launcher.java",
+    "org/nxnative/android/LauncherRemove.java",
+    "org/nxnative/android/LauncherSaves.java",
+    "org/nxnative/android/Removal.java",
+    "org/nxnative/android/Saves.java"
+  ],
+  "java_sources_sha256": "095421af1ddeef155f7d01f0fbbbf04b2e0e0b592a159a86b2824f9cc2b2d3bf",
+  "min_api": 29,
+  "schema_version": 1
+}

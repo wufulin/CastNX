@@ -61,6 +61,17 @@ public struct CastNXPaths: Sendable, Equatable {
         return savesDirectory.appendingPathComponent(tid, isDirectory: true)
     }
 
+    /// Actual macOS host `DM_SAVE` directory (`saves/<TID>/save/`) created by `dm/mac/launcher.c`.
+    /// Distinct from sibling `pso_archive/`, `pso_user.tsv`, `temp/`, and `phone-backups/` inside `DM_ROOT`.
+    public func macAccountSaveDirectory(for titleID: String) throws -> URL {
+        try saveDirectory(for: titleID).appendingPathComponent("save", isDirectory: true)
+    }
+
+    /// Optional macOS device save directory (`saves/<TID>/save_device/`, `<DM_SAVE>_device` in `hle_fs.c`).
+    public func macDeviceSaveDirectory(for titleID: String) throws -> URL {
+        try saveDirectory(for: titleID).appendingPathComponent("save_device", isDirectory: true)
+    }
+
     public func androidExportDirectory(for titleID: String) throws -> URL {
         let tid = try BrandConfig.normalizeTitleID(titleID)
         return androidExportsDirectory.appendingPathComponent(tid, isDirectory: true)

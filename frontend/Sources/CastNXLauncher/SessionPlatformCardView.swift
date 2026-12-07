@@ -168,6 +168,11 @@ public struct SessionPlatformCardView: View {
                         .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
                     }
 
+                    Button("存档中心") {
+                        appStore.openSaveCenter(for: game)
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+
                     Button("备份手机存档") {
                         Task {
                             let msg = await appStore.deviceStore.backupPhoneSaves(for: game.titleID)
