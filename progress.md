@@ -142,7 +142,10 @@
 3. **P2.3 · Mali 路径问题最小复现与上游 PR**：
    - 定位并修复 `dm/android/spv_readonly.h`（Mali `!vertexPipelineStoresAndAtomics` 重写器）的 3 项写追踪缺陷（只读 SSBO `OpLoad` 标量传入 `OpFunctionCall` 误报、遗漏 `OpAtomicFMinEXT`/`OpAtomicFMaxEXT`/`OpAtomicFlagTestAndSet`/`OpAtomicFlagClear`、遗漏 `OpBitcast`/`OpSelect`/`OpPhi` 指针合流）及 `dm/tools/tests/test_spv_readonly.py` macOS 宿主编译失败问题。
    - 已提交上游 PR [enjoyerofslop/droidplay-core#567](https://github.com/enjoyerofslop/droidplay-core/pull/567)，并同步固化为本仓补丁 `patches/android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch`；在 40,506 个真实顶点着色器（《歧路旅人 2》3,820 + 《宝可梦 剑》36,686）上全量通过 `spirv-val`。
+4. **OPPO Find X10 现场真机抽检通过**：
+   - 在剥离 `PATH=/usr/bin:/bin` 且省略 `--sdk` 条件下 `3.30 s` 产出 `356 MB` 免 JDK 《歧路旅人 2》APK（`p2-jdkfree`），`adb install -r` **`12 s` 直接覆盖安装**到已装 v0.1.0 包的 Find X10（免卸载、`firstInstallTime` 与存档保留），启动自动挂载 `5.87 GB` `.romfs` 稳定渲染 2,200+ 帧（`frame time p50 16.66 ms`，`GPU p50 13.14 ms`，`0 [RED]`）。
+   - 现场检查真实 Mac 存档目录捕获并修复 `DM_SAVE` 路径（`saves/<TID>/save/` 与 `save_device/`，与同级 `pso_archive/` / `pso_user.tsv` 隔离），拆分 `SaveVaultTypes.swift` 保持单文件 `< 800` 行，并真机跑通 Find X10 `export/` 拉取 → 预览恢复 → 机端 `sha256sum` 校验推送闭环。
 
 ### 下一步
-1. 推送 `phase-p2` 分支合入 `main`（可选：连接 OPPO Find X10 后再抽检一次免 JDK APK 覆盖安装与跨端存档中心真机闭环）。
+1. 推送 `phase-p2` 分支合入 `main`（如需发布 `v0.2.0` 可顺带打标）。
 2. 启动下一阶段：**Phase W（Windows 11 x64 原生重编译探索与启动器）** 或 **Phase I（iOS 共享壳出包）**。

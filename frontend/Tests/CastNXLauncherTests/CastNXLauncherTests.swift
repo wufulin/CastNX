@@ -318,7 +318,7 @@ final class CastNXLauncherTests: XCTestCase {
                 }
             }
 
-            let saveDir = try paths.saveDirectory(for: ot2.titleID)
+            let saveDir = try paths.macAccountSaveDirectory(for: ot2.titleID)
             try FileManager.default.createDirectory(at: saveDir, withIntermediateDirectories: true)
             try Data(repeating: 0x41, count: 65536).write(to: saveDir.appendingPathComponent("MJSaveData1"))
             let workDir = tmp.appendingPathComponent("build-work/\(ot2.titleID)", isDirectory: true)

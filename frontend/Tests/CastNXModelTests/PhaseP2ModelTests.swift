@@ -81,9 +81,9 @@ final class PhaseP2ModelTests: XCTestCase {
         try Data("nsp".utf8).write(to: nsp)
         store.handleDroppedURLs([nsp])
 
-        let saveDir = try paths.saveDirectory(for: tid)
-        try fm.createDirectory(at: saveDir, withIntermediateDirectories: true)
-        try Data("CHAPTER_1".utf8).write(to: saveDir.appendingPathComponent("MJSaveData1"))
+        let accountDir = try paths.macAccountSaveDirectory(for: tid)
+        try fm.createDirectory(at: accountDir, withIntermediateDirectories: true)
+        try Data("CHAPTER_1".utf8).write(to: accountDir.appendingPathComponent("MJSaveData1"))
 
         guard let game = store.library.entries.first else {
             XCTFail("Expected game in catalog")
@@ -99,7 +99,7 @@ final class PhaseP2ModelTests: XCTestCase {
         XCTAssertNotNil(snapMsg)
         XCTAssertEqual(store.saveCenter.overview?.snapshots.count, 1)
 
-        try Data("CHAPTER_2".utf8).write(to: saveDir.appendingPathComponent("MJSaveData1"))
+        try Data("CHAPTER_2".utf8).write(to: accountDir.appendingPathComponent("MJSaveData1"))
         let snap = try XCTUnwrap(store.saveCenter.overview?.snapshots.first)
         await store.saveCenter.inspectArchiveForRestore(snap.fileURL)
         XCTAssertEqual(store.saveCenter.pendingPreview?.titleIDMatchesTarget, true)
@@ -108,7 +108,7 @@ final class PhaseP2ModelTests: XCTestCase {
         let restoreMsg = await store.saveCenter.confirmRestorePendingPreviewToMac()
         XCTAssertNotNil(restoreMsg)
         XCTAssertNil(store.saveCenter.pendingPreview)
-        XCTAssertEqual(try String(contentsOf: saveDir.appendingPathComponent("MJSaveData1"), encoding: .utf8), "CHAPTER_1")
+        XCTAssertEqual(try String(contentsOf: accountDir.appendingPathComponent("MJSaveData1"), encoding: .utf8), "CHAPTER_1")
         // Snapshot list now includes both original snapshot AND pre-restore automatic backup!
         XCTAssertEqual(store.saveCenter.overview?.snapshots.count, 2)
         XCTAssertTrue(store.saveCenter.overview?.snapshots.contains { $0.origin == .preRestore } == true)

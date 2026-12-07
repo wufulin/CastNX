@@ -23,7 +23,10 @@
   - Google `apksigner verify --verbose --print-certs`：`Verified using v2 scheme (APK Signature Scheme v2): true`。
   - **密钥无缝继承校验**：直接读取本机 v0.1.0 OpenJDK `keytool` 生成的 `castnx-user.p12` 签名，证书 SHA-256 指纹与 `apksigner` 验签结果逐字节一致（`1aa1373a...`），保证用户升级至免 JDK 打包后可直接覆盖安装旧包而不丢存档。
   - `aapt2 dump badging` / `aapt2 dump xmltree` 与 `zipalign -c -P 16 -v 4`：全部返回 0 通过。
-- **待联机可选复核**：本次验收时 OPPO Find X10 未连接 USB；后续接入手机时可直接做一次免 JDK 产出 APK 的现场 `adb install` 覆盖装机抽检。
+- **OPPO Find X10 真机现场覆盖装机与运行实测（2026-12-07）**：
+  - 在 `env -i PATH=/usr/bin:/bin`（零 JDK、零 Android SDK、`--sdk` 省略）环境下，以既有 `castnx-user.p12` 从《歧路旅人 2》共享种子重打完整独立包 `OCTOPATH_TRAVELER_II_jdkfree.apk`（`372,918,165` 字节 / `356 MB`，`versionName=p2-jdkfree`，耗时 **`3.30 s`**）；全部 4 个 `.so`（`libdmhost_0100A3501946E000.so`、`libadrenotools.so`、`libhook_impl.so`、`libmain_hook.so`）通过 `16 KiB` 对齐与 `apksigner verify` v2 验签，证书 SHA-256（`1aa1373ab9bdfeac...`）与 v0.1.0 OpenJDK 产物逐字节一致。
+  - 在已装有 v0.1.0 版本的 OPPO Find X10（Android 17 / ColorOS V17.0.0）上执行 `adb install -r` 直接覆盖安装：**`12 s` 返回 `Success`**，免卸载、`firstInstallTime` 保持 `2026-12-06 17:04:15`（手机内部存档保留），`versionName` 更新为 `p2-jdkfree`。
+  - 现场拉起 `GameStart` → `GameActivity`，免手选自动挂载 `5.87 GB` 外置 `.romfs`，进入《歧路旅人 2》标题画面稳定渲染 2,200+ 帧（`frame time p50 16.66 ms`，`GPU p50 13.14 ms`，`0` 条 `[RED]` 报错）。
 
 ---
 
@@ -41,6 +44,9 @@
 
 ### 实测证据
 - **单元测试**：`PhaseP2CoreTests`（4/4 PASS）与 `PhaseP2ModelTests`（2/2 PASS）覆盖免 JDK OpenSSL 密钥生成、Mac 导出/预览/覆盖恢复（验证 `pre-restore-*.zip` 自动生成与 `phone-backups/` 保留）、模拟 ADB 校验推送、存档/密钥/外部源文件删除拦截、出包忙态拦截，以及清理 Android 导出副本后游戏库徽章同步更新。
+- **真机现场抽检与实盘修复（OPPO Find X10 · 2026-12-07）**：
+  - 现场检查真实 Mac 数据目录时捕获并闭环修复一项关键路径差异：`dm/mac/launcher.c` 实际将 `DM_ROOT` 设为 `CastNX/saves/<TID>/`（内含约 `181 MB` Metal `pso_archive/` 与 `pso_user.tsv`），而 `DM_SAVE` 为子目录 `CastNX/saves/<TID>/save/`（设备存档为 `save_device/`）。已修正 `CastNXPaths` 与 `SaveVaultManager` 仅读写 `save/` 与 `save_device/`，确保互推与恢复绝不打包或误删 `pso_archive/` 与 `pso_user.tsv`（已新增回归单测）。
+  - 执行 `CASTNX_LIVE_SAVE_TEST=1 swift test --filter testLiveSaveCenterBidirectionalRoundtripOnFindX10` 与 `CASTNX_LIVE_HARDWARE_TEST=1 swift test --filter testLiveHardwareProbeOnFindX10AndMac` 全绿通过：实时识别 `OPPO Find X10 · MT6993 · Android 17 · 剩余 152.4 GB · GPU Mali-G1-Ultra MC12` 与「免 JDK 精简打包」就绪；成功拉取 Find X10 `export/0100A3501946E000-20261206-222601.zip`、预览并安全恢复至隔离沙箱 `saves/0100A3501946E000/save/MJSystemData`（保留 `pso_archive/`），随后重打包并经机端 `sha256sum` 校验（`578188f68b1cf9d7...`）推回手机 `import/` 并清理测试临时包。
 - **WindowServer 实时截图走查**：`CastNXLauncherTests.testVisualWalkthroughScreenshotCapture` 捕获 `01`～`13` 全套 13 张实时截图并逐张视觉核验：
   - `11-save-center.png`：Mac/手机双卡、历史快照列表、互推按钮禁用/可用视觉层次与底部安全提示均清晰无遮挡。
   - `12-free-space-game.png`：5 项可释放类别与 3 项受保护类别（「游戏存档与手机备份快照 · 已加锁」、诊断日志、外部原始文件）同屏首屏完整可见，存档行无勾选框，勾选实时汇总字节数与底部永久删除警告准确。
@@ -73,4 +79,4 @@
 | `python3 -B tools/ci_check.py` | **PASSED**（含 DEX 模板校验、Token 零漂移、品牌隔离、Swift 四层边界与 `< 800` 行检查） |
 | `python3 -B tools/engine.py check` | **PASSED**（9 个补丁在 `f9c4792d9a86` 上全量干净应用，key `53e2453f0bf0`） |
 | `python3 -B -m unittest discover -s tools/tests -v` | **10/10 PASSED**（含免 JDK/SDK APK 构建 + `apksigner`/`aapt2`/`zipalign` 交叉校验） |
-| `swift test --package-path frontend` | **PASSED**（32 项：默认 29 通过 / 3 项环境开关跳过；开启截图走查 30 通过 / 2 项真机开关跳过，0 失败） |
+| `swift test --package-path frontend` | **PASSED**（33 项：默认 29 通过 / 4 项环境开关跳过；实机探针与真机存档互推专项全绿，0 失败） |

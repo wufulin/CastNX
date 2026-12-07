@@ -158,7 +158,7 @@ public struct SaveCenterView: View {
                             .foregroundStyle(CastNXTheme.textTertiary)
                     }
                 } else {
-                    Text("在 Mac 端游玩并存一次档后，存档会隔离保存在 CastNX/saves/\(game.titleID)/")
+                    Text("在 Mac 端游玩并存一次档后，存档会隔离保存在 CastNX/saves/\(game.titleID)/save/")
                         .font(.manrope(12, .regular))
                         .foregroundStyle(CastNXTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -71,13 +71,23 @@ final class PhaseP2CoreTests: XCTestCase {
         defer { try? fm.removeItem(at: tmp) }
 
         let tid = "0100A3501946E000"
-        let saveDir = try paths.saveDirectory(for: tid)
-        try fm.createDirectory(at: saveDir, withIntermediateDirectories: true)
-        try Data("SLOT1_V1".utf8).write(to: saveDir.appendingPathComponent("MJSaveData1"))
-        try Data("SYS_V1".utf8).write(to: saveDir.appendingPathComponent("MJSystemData"))
+        let saveRoot = try paths.saveDirectory(for: tid)
+        let accountDir = try paths.macAccountSaveDirectory(for: tid)
+        let psoDir = saveRoot.appendingPathComponent("pso_archive", isDirectory: true)
+        try fm.createDirectory(at: accountDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: psoDir, withIntermediateDirectories: true)
+        try Data("SLOT1_V1".utf8).write(to: accountDir.appendingPathComponent("MJSaveData1"))
+        try Data("SYS_V1".utf8).write(to: accountDir.appendingPathComponent("MJSystemData"))
+        // Plant real macOS DM_ROOT sibling caches (pso_archive / pso_user.tsv) to prove SaveVaultManager ignores and preserves them!
+        let psoCache = psoDir.appendingPathComponent("00000-336.mtl4a")
+        try Data(repeating: 0xCC, count: 4096).write(to: psoCache)
+        try Data("pso".utf8).write(to: saveRoot.appendingPathComponent("pso_user.tsv"))
 
         // 1. Export real Mac save into a CastNX/DroidPlay-compatible ZIP archive (`saves/<TID>/...`)
         let realVault = SaveVaultManager(paths: paths)
+        let overviewBefore = try await realVault.inspectGameSaves(titleID: tid)
+        XCTAssertEqual(overviewBefore.macFileCount, 2, "Must count only DM_SAVE (saves/<TID>/save/) and ignore pso_archive/pso_user.tsv")
+
         let exportedZip = tmp.appendingPathComponent("ot2-mac-backup.zip")
         _ = try await realVault.exportMacSaveArchive(titleID: tid, gameTitle: "OCTOPATH TRAVELER II", to: exportedZip)
         XCTAssertTrue(fm.fileExists(atPath: exportedZip.path))
@@ -88,10 +98,11 @@ final class PhaseP2CoreTests: XCTestCase {
         XCTAssertTrue(preview.titleIDMatchesTarget)
         XCTAssertEqual(preview.saveFileCount, 2)
         XCTAssertTrue(preview.sampleEntries.contains { $0.contains("MJSaveData1") })
+        XCTAssertFalse(preview.sampleEntries.contains { $0.contains("mtl4a") }, "Must NEVER bundle Metal PSO archives into save zip")
 
         // 3. Mutate Mac save to SLOT2, then restore exportedZip -> must auto-create pre-restore-*.zip AND restore SLOT1_V1!
-        try Data("SLOT2_MODIFIED".utf8).write(to: saveDir.appendingPathComponent("MJSaveData1"))
-        let phoneBackupDir = saveDir.appendingPathComponent("phone-backups", isDirectory: true)
+        try Data("SLOT2_MODIFIED".utf8).write(to: accountDir.appendingPathComponent("MJSaveData1"))
+        let phoneBackupDir = saveRoot.appendingPathComponent("phone-backups", isDirectory: true)
         try fm.createDirectory(at: phoneBackupDir, withIntermediateDirectories: true)
         let phoneSnap = phoneBackupDir.appendingPathComponent("keep-phone-snap.zip")
         try Data("phone".utf8).write(to: phoneSnap)
@@ -105,7 +116,8 @@ final class PhaseP2CoreTests: XCTestCase {
         XCTAssertNotNil(restoreReport.preRestoreBackupURL, "Must auto-backup existing Mac save before overwrite")
         XCTAssertTrue(fm.fileExists(atPath: restoreReport.preRestoreBackupURL!.path))
         XCTAssertTrue(fm.fileExists(atPath: phoneSnap.path), "phone-backups/ must NEVER be wiped during restore")
-        let restoredContent = try String(contentsOf: saveDir.appendingPathComponent("MJSaveData1"), encoding: .utf8)
+        XCTAssertTrue(fm.fileExists(atPath: psoCache.path), "pso_archive/ must NEVER be wiped during restore")
+        let restoredContent = try String(contentsOf: accountDir.appendingPathComponent("MJSaveData1"), encoding: .utf8)
         XCTAssertEqual(restoredContent, "SLOT1_V1")
 
         // 4. Verified push to phone via mocked ADB (ensures stale import/*.zip cleared & SHA-256 verified)
@@ -201,5 +213,76 @@ final class PhaseP2CoreTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: saveDir.appendingPathComponent("MJSaveData1").path), "Save file MUST remain untouched")
         XCTAssertTrue(fm.fileExists(atPath: macApp.path), "Unchecked Mac app must remain")
         XCTAssertTrue(fm.fileExists(atPath: externalSource.path), "External source file must NEVER be deleted")
+    }
+
+    func testLiveSaveCenterBidirectionalRoundtripOnFindX10() async throws {
+        guard ProcessInfo.processInfo.environment["CASTNX_LIVE_SAVE_TEST"] == "1" else {
+            throw XCTSkip("Set CASTNX_LIVE_SAVE_TEST=1 to run live Find X10 Save Center roundtrip.")
+        }
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("castnx-p2-live-save-\(UUID().uuidString)", isDirectory: true)
+        let paths = CastNXPaths(root: tmp)
+        try paths.ensureBaseDirectories()
+        defer { try? fm.removeItem(at: tmp) }
+
+        let adb = AdbClient(paths: paths)
+        let state = await adb.probeState()
+        guard let dev = state.activeDevice else {
+            throw XCTSkip("No authorized Android device connected (\(state.statusLabel))")
+        }
+
+        let tid = "0100A3501946E000"
+        let vault = SaveVaultManager(paths: paths)
+        let overview = try await vault.inspectGameSaves(titleID: tid, device: dev)
+        XCTAssertTrue(overview.phoneConnected)
+        XCTAssertTrue(overview.phonePackageInstalled, "Expected OCTOPATH II installed on \(dev.displayName)")
+        XCTAssertTrue(overview.hasPhoneExport, "Expected phone-exported save archive in export/ on \(dev.displayName)")
+        print("[LIVE SAVE] device=\(dev.displayName) pkg=\(overview.phonePackageName) exports=\(overview.phoneExportedArchives.map(\.fileName))")
+
+        // 1. Pull real phone export archive into sandbox & verify preview + safe restore to saves/<TID>/save/
+        let pulled = try await adb.backupPhoneSaves(serial: dev.serial, titleID: tid)
+        XCTAssertFalse(pulled.pulledFiles.isEmpty)
+        let latestArchive = try XCTUnwrap(pulled.pulledFiles.first)
+        let preview = try await vault.inspectArchive(at: latestArchive, expectedTitleID: tid)
+        XCTAssertEqual(preview.detectedTitleID, tid)
+        XCTAssertTrue(preview.titleIDMatchesTarget)
+        XCTAssertGreaterThan(preview.saveFileCount, 0)
+        print("[LIVE SAVE] pulled=\(latestArchive.lastPathComponent) files=\(preview.saveFileCount) sample=\(preview.sampleEntries)")
+
+        // Plant fake pso_archive beside save/ to confirm restore preserves it
+        let psoDir = try paths.saveDirectory(for: tid).appendingPathComponent("pso_archive", isDirectory: true)
+        try fm.createDirectory(at: psoDir, withIntermediateDirectories: true)
+        let psoSentinel = psoDir.appendingPathComponent("sentinel.mtl4a")
+        try Data("pso".utf8).write(to: psoSentinel)
+
+        let restore = try await vault.restoreArchiveToMac(
+            archiveURL: latestArchive,
+            titleID: tid,
+            gameTitle: "OCTOPATH TRAVELER II"
+        )
+        XCTAssertEqual(restore.restoredFileCount, preview.saveFileCount)
+        XCTAssertTrue(fm.fileExists(atPath: psoSentinel.path), "pso_archive/ must remain untouched")
+        let accountDir = try paths.macAccountSaveDirectory(for: tid)
+        XCTAssertTrue(fm.fileExists(atPath: accountDir.appendingPathComponent("MJSystemData").path))
+
+        // 2. Push Mac save back to Find X10 import/ with real on-device SHA-256 verification!
+        let pushed = try await vault.pushMacSaveToPhone(
+            titleID: tid,
+            gameTitle: "OCTOPATH TRAVELER II",
+            serial: dev.serial
+        )
+        XCTAssertEqual(pushed.sha256Hex.count, 64)
+        print("[LIVE SAVE] pushed -> \(pushed.remotePath) (\(pushed.sizeBytes) B, sha256=\(pushed.sha256Hex.prefix(16))...)")
+
+        // Verify inspectGameSaves sees the staged import on phone, then clean up staged test file from phone import/
+        let afterPush = try await vault.inspectGameSaves(titleID: tid, device: dev)
+        XCTAssertFalse(afterPush.phoneStagedImports.isEmpty)
+        if let adbBin = AdbClient.findAdbBinary(paths: paths) {
+            _ = await SystemCommandRunner().run(
+                executable: adbBin,
+                arguments: ["-s", dev.serial, "shell", "rm -f '\(pushed.remotePath)'"],
+                timeoutSeconds: 10
+            )
+        }
     }
 }
