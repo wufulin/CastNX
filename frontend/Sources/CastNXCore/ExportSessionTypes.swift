@@ -30,13 +30,25 @@ public enum ExportMilestoneKind: Int, CaseIterable, Codable, Identifiable, Senda
         }
     }
 
+    public func title(for platform: PlatformTarget) -> String {
+        if platform == .iOS {
+            switch self {
+            case .translateShaders: return "编译 iOS Metal 着色器"
+            case .linkAndPackage: return "编译游戏框架与签名共享壳"
+            case .installAndPushData: return "安装 CastNX 壳并同步数据"
+            default: return title
+            }
+        }
+        return title
+    }
+
     public static func milestones(for platform: PlatformTarget) -> [ExportMilestoneKind] {
         switch platform {
         case .macOS:
             return [.checkProfileAndExtract, .rewriteGameCode, .translateShaders, .linkAndPackage]
-        case .android:
+        case .android, .iOS:
             return [.checkProfileAndExtract, .rewriteGameCode, .translateShaders, .linkAndPackage, .installAndPushData]
-        case .windowsX64, .iOS:
+        case .windowsX64:
             return []
         }
     }
@@ -56,14 +68,16 @@ public enum ExportFailureKind: String, Codable, CaseIterable, Equatable, Sendabl
     case buildOrLinkFailed
     case installDeniedByUser
     case phoneOutOfSpace
+    case iosDeveloperModeRequired
+    case iosSigningFailed
 
     public var defaultMilestone: ExportMilestoneKind {
         switch self {
         case .noProfile, .toolDownloadFailed:
             return .checkProfileAndExtract
-        case .buildOrLinkFailed:
+        case .buildOrLinkFailed, .iosSigningFailed:
             return .linkAndPackage
-        case .installDeniedByUser, .phoneOutOfSpace:
+        case .installDeniedByUser, .phoneOutOfSpace, .iosDeveloperModeRequired:
             return .installAndPushData
         }
     }
@@ -75,14 +89,16 @@ public enum ExportFailureKind: String, Codable, CaseIterable, Equatable, Sendabl
         case .buildOrLinkFailed: return "保存完整报告"
         case .installDeniedByUser: return "重新安装"
         case .phoneOutOfSpace: return "空间够了，重试"
+        case .iosDeveloperModeRequired: return "已开启开发者模式，重试"
+        case .iosSigningFailed: return "重试签名安装"
         }
     }
 
     public var showsSecondaryRetry: Bool {
         switch self {
-        case .noProfile, .buildOrLinkFailed:
+        case .noProfile, .buildOrLinkFailed, .iosSigningFailed:
             return true
-        case .toolDownloadFailed, .installDeniedByUser, .phoneOutOfSpace:
+        case .toolDownloadFailed, .installDeniedByUser, .phoneOutOfSpace, .iosDeveloperModeRequired:
             return false
         }
     }
@@ -116,6 +132,10 @@ public struct ExportPlatformArtifacts: Equatable, Sendable {
     public let androidAPKURL: URL?
     public let androidRomfsURL: URL?
     public let androidPackageID: String?
+    public let iosFrameworkURL: URL?
+    public let iosRomfsImageURL: URL?
+    public let iosShellAppURL: URL?
+    public let iosShellBundleID: String?
     public let installedDeviceName: String?
 
     public init(
@@ -124,6 +144,10 @@ public struct ExportPlatformArtifacts: Equatable, Sendable {
         androidAPKURL: URL? = nil,
         androidRomfsURL: URL? = nil,
         androidPackageID: String? = nil,
+        iosFrameworkURL: URL? = nil,
+        iosRomfsImageURL: URL? = nil,
+        iosShellAppURL: URL? = nil,
+        iosShellBundleID: String? = nil,
         installedDeviceName: String? = nil
     ) {
         self.platform = platform
@@ -131,6 +155,10 @@ public struct ExportPlatformArtifacts: Equatable, Sendable {
         self.androidAPKURL = androidAPKURL
         self.androidRomfsURL = androidRomfsURL
         self.androidPackageID = androidPackageID
+        self.iosFrameworkURL = iosFrameworkURL
+        self.iosRomfsImageURL = iosRomfsImageURL
+        self.iosShellAppURL = iosShellAppURL
+        self.iosShellBundleID = iosShellBundleID
         self.installedDeviceName = installedDeviceName
     }
 }
@@ -148,6 +176,11 @@ public struct ExportBuildRequest: Equatable, Sendable {
     public let androidExternalRomfs: Bool
     public let targetDeviceSerial: String?
     public let targetDeviceName: String?
+    public let iosExportOnly: Bool
+    public let iosDeviceID: String?
+    public let iosDeviceName: String?
+    public let iosSigningTeamID: String?
+    public let iosShellBundleID: String
     public let exportRootDirectory: URL
     public let experimentalBuild: Bool
 
@@ -164,7 +197,12 @@ public struct ExportBuildRequest: Equatable, Sendable {
         targetDeviceSerial: String?,
         targetDeviceName: String?,
         exportRootDirectory: URL,
-        experimentalBuild: Bool = false
+        experimentalBuild: Bool = false,
+        iosExportOnly: Bool = false,
+        iosDeviceID: String? = nil,
+        iosDeviceName: String? = nil,
+        iosSigningTeamID: String? = nil,
+        iosShellBundleID: String = BrandConfig.iosShellBundleID
     ) {
         self.titleID = titleID
         self.displayName = displayName
@@ -179,6 +217,11 @@ public struct ExportBuildRequest: Equatable, Sendable {
         self.targetDeviceName = targetDeviceName
         self.exportRootDirectory = exportRootDirectory
         self.experimentalBuild = experimentalBuild
+        self.iosExportOnly = iosExportOnly
+        self.iosDeviceID = iosDeviceID
+        self.iosDeviceName = iosDeviceName
+        self.iosSigningTeamID = iosSigningTeamID
+        self.iosShellBundleID = iosShellBundleID
     }
 }
 
@@ -213,6 +256,7 @@ public struct PreflightCheckItem: Identifiable, Equatable, Sendable {
 public enum PreflightFixAction: Equatable, Sendable {
     case repairToolchain(ToolchainFixKind, buttonTitle: String)
     case openUsbGuide
+    case openIOSDeveloperModeGuide
     case retryCheck(buttonTitle: String)
     case importProdKeys
     case switchToExportOnly
@@ -221,6 +265,7 @@ public enum PreflightFixAction: Equatable, Sendable {
         switch self {
         case .repairToolchain(_, let title): return title
         case .openUsbGuide: return "如何开启 USB 调试"
+        case .openIOSDeveloperModeGuide: return "如何开启 iOS 开发者模式"
         case .retryCheck(let title): return title
         case .importProdKeys: return "导入 prod.keys"
         case .switchToExportOnly: return "改为只导出文件"

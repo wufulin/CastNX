@@ -353,6 +353,54 @@ final class CastNXLauncherTests: XCTestCase {
                 filename: "13-free-space-overview.png"
             )
             store.closeFreeSpace()
+
+            // 8. Phase I1 iOS 26+ Shared Shell Export Page & Completion Delivery Card
+            let samplePhone = AppleDeviceInfo(
+                id: "11111111-2222-3333-4444-555555555555",
+                udid: "00008120-0011223344556677",
+                name: "Test iPhone",
+                modelName: "iPhone 15",
+                productType: "iPhone15,4",
+                osVersion: "27.2.1",
+                transport: .wifi,
+                developerModeEnabled: true,
+                isPaired: true
+            )
+            let sampleTeam = AppleSigningTeam(
+                id: "TEAM123456",
+                displayName: "CastNX Team",
+                identityName: "Apple Development: user@example.com (CERT000001)",
+                supportsIncreasedMemory: true
+            )
+            store.appleDeviceStore.applySimulatedState(state: .ready([samplePhone]), signingTeams: [sampleTeam])
+            store.openExport(for: ot2)
+            store.exportSession.macSelected = false
+            store.exportSession.androidSelected = false
+            store.exportSession.iosSelected = true
+            store.exportSession.drawerExpanded = true
+            try await pumpAndSnapshot("14-export-ios-shell.png")
+
+            store.activeScreen = .session
+            store.exportSession.applySimulatedSession(
+                game: ot2,
+                phase: .completed,
+                platforms: [.macOS, .iOS],
+                currentPlatform: nil,
+                milestones: [:],
+                artifacts: [
+                    .macOS: ExportPlatformArtifacts(platform: .macOS, macAppURL: tmp.appendingPathComponent("exports/mac/OCTOPATH TRAVELER II.app")),
+                    .iOS: ExportPlatformArtifacts(
+                        platform: .iOS,
+                        iosFrameworkURL: paths.iosShellFrameworksDirectory.appendingPathComponent("DmGame0100A3501946E000.framework"),
+                        iosRomfsImageURL: paths.iosShellImagesDirectory.appendingPathComponent("0100A3501946E000/romfs.img"),
+                        iosShellBundleID: BrandConfig.iosShellBundleID,
+                        installedDeviceName: "iPhone 15（Test iPhone）"
+                    ),
+                ],
+                elapsedSeconds: 318,
+                logs: ["[iOS] ✓ CastNX 共享壳安装成功", "[iOS] ✓ romfs.img + DMMSLTR1 推送完成"]
+            )
+            try await pumpAndSnapshot("15-session-ios-completed.png")
         }
     }
 }

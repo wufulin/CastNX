@@ -27,7 +27,8 @@ public enum DiskSpaceProbe {
         hasCompressedNSZOrXCZ: Bool,
         hasExistingSeed: Bool,
         buildingMac: Bool,
-        buildingAndroid: Bool
+        buildingAndroid: Bool,
+        buildingIOS: Bool = false
     ) -> UInt64 {
         let baseSize = max(sourceBytes, 512 * 1024 * 1024)
         var needed: UInt64 = 0
@@ -39,6 +40,9 @@ public enum DiskSpaceProbe {
         }
         if buildingAndroid {
             needed += 1536 * 1024 * 1024 // APK + Vulkan shaders (romfs uses APFS clone)
+        }
+        if buildingIOS {
+            needed += 1536 * 1024 * 1024 // iOS game framework + DMMSLTR1 shader trailer (romfs uses APFS clone)
         }
         return max(needed, 2 * 1024 * 1024 * 1024)
     }
@@ -60,6 +64,7 @@ public enum ToolchainFixKind: String, Codable, Equatable, Sendable {
     case installDotnet10
     case installJdk21
     case installXcodeCLI
+    case installXcodegen
 }
 
 public struct ToolchainComponentStatus: Equatable, Identifiable, Sendable {
@@ -95,6 +100,8 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
     public let ndkPath: String?
     public let cmakePath: String?
     public let dexTemplatePath: String?
+    public let xcodegenPath: String?
+    public let iosSDKVersion: String?
 
     public init(
         pythonPath: String? = nil,
@@ -105,7 +112,9 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
         adbPath: String? = nil,
         ndkPath: String? = nil,
         cmakePath: String? = nil,
-        dexTemplatePath: String? = nil
+        dexTemplatePath: String? = nil,
+        xcodegenPath: String? = nil,
+        iosSDKVersion: String? = nil
     ) {
         self.pythonPath = pythonPath
         self.dotnetPath = dotnetPath
@@ -116,6 +125,8 @@ public struct ResolvedToolchainPaths: Equatable, Sendable {
         self.ndkPath = ndkPath
         self.cmakePath = cmakePath
         self.dexTemplatePath = dexTemplatePath
+        self.xcodegenPath = xcodegenPath
+        self.iosSDKVersion = iosSDKVersion
     }
 }
 
@@ -160,6 +171,7 @@ public struct ToolchainProbe: Sendable {
     public func probe(
         forMac: Bool,
         forAndroid: Bool,
+        forIOS: Bool = false,
         needsNszDecompressor: Bool = false
     ) async -> ToolchainReport {
         let fm = FileManager.default
@@ -207,6 +219,8 @@ public struct ToolchainProbe: Sendable {
         var ndkPath: String?
         var cmakePath: String?
         var dexTemplatePath: String?
+        var xcodegenPath: String?
+        var iosSDKVersion: String?
 
         if forMac {
             let metalRes = await runner.run(executable: "/usr/bin/xcrun", arguments: ["--find", "metal"], timeoutSeconds: 8)
@@ -272,6 +286,34 @@ public struct ToolchainProbe: Sendable {
             ))
         }
 
+        if forIOS {
+            let sdkRes = await runner.run(executable: "/usr/bin/xcrun", arguments: ["--sdk", "iphoneos", "--show-sdk-version"], timeoutSeconds: 8)
+            let sdkVer = sdkRes.succeeded ? sdkRes.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+            let sdkMajor = Int(sdkVer.split(separator: ".").first ?? "") ?? 0
+            let iosMetal = await runner.run(executable: "/usr/bin/xcrun", arguments: ["-sdk", "iphoneos", "--find", "metal"], timeoutSeconds: 8)
+            let devicectl = await runner.run(executable: "/usr/bin/xcrun", arguments: ["--find", "devicectl"], timeoutSeconds: 8)
+            let iosSDKReady = sdkMajor >= 26 && iosMetal.succeeded && devicectl.succeeded
+            iosSDKVersion = sdkVer.isEmpty ? nil : sdkVer
+            items.append(ToolchainComponentStatus(
+                name: "Xcode iOS 26+ SDK",
+                isReady: iosSDKReady,
+                resolvedPath: iosSDKReady ? iosMetal.stdout.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
+                detail: iosSDKReady
+                    ? "iOS \(sdkVer) SDK · Metal 4 · devicectl 已就绪"
+                    : "需要 Xcode 及 iOS 26+ SDK（当前检测到：\(sdkVer.isEmpty ? "无" : sdkVer)）",
+                fixKind: iosSDKReady ? nil : .installXcodeCLI
+            ))
+
+            xcodegenPath = findXcodegen(fm: fm)
+            items.append(ToolchainComponentStatus(
+                name: "XcodeGen",
+                isReady: xcodegenPath != nil,
+                resolvedPath: xcodegenPath,
+                detail: xcodegenPath != nil ? "已就绪" : "需要 xcodegen 生成 iOS 共享壳与框架工程",
+                fixKind: xcodegenPath != nil ? nil : .installXcodegen
+            ))
+        }
+
         let resolved = ResolvedToolchainPaths(
             pythonPath: pythonPath,
             dotnetPath: dotnetPath,
@@ -281,7 +323,9 @@ public struct ToolchainProbe: Sendable {
             adbPath: adbPath,
             ndkPath: ndkPath,
             cmakePath: cmakePath,
-            dexTemplatePath: dexTemplatePath
+            dexTemplatePath: dexTemplatePath,
+            xcodegenPath: xcodegenPath,
+            iosSDKVersion: iosSDKVersion
         )
         return ToolchainReport(components: items, resolved: resolved)
     }
@@ -356,6 +400,11 @@ public struct ToolchainProbe: Sendable {
             return CommandResult(exitCode: 1, stdout: "", stderr: "请安装 OpenJDK 21（brew install openjdk@21）")
         case .installXcodeCLI:
             return await runner.run(executable: "/usr/bin/xcode-select", arguments: ["--install"], timeoutSeconds: 30)
+        case .installXcodegen:
+            if FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/brew") {
+                return await runner.run(executable: "/opt/homebrew/bin/brew", arguments: ["install", "xcodegen"], timeoutSeconds: 300)
+            }
+            return CommandResult(exitCode: 1, stdout: "", stderr: "请安装 xcodegen（brew install xcodegen）")
         }
     }
 
@@ -481,6 +530,14 @@ public struct ToolchainProbe: Sendable {
             (NSHomeDirectory() as NSString).appendingPathComponent("Library/Android/sdk"),
         ])
         return candidates.first { fm.fileExists(atPath: $0) }
+    }
+
+    public func findXcodegen(fm: FileManager = .default) -> String? {
+        [
+            "/opt/homebrew/bin/xcodegen",
+            "/usr/local/bin/xcodegen",
+            paths.toolchainsDirectory.appendingPathComponent("bin/xcodegen").path,
+        ].first { fm.isExecutableFile(atPath: $0) }
     }
 
     private func findFirstSubdir(in dir: String, fm: FileManager) -> String? {

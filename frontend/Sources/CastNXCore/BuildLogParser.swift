@@ -171,12 +171,17 @@ public enum BuildLogParser {
     }
 
     public static func mapStageNameToMilestone(_ lowerText: String, platform: PlatformTarget) -> ExportMilestoneKind? {
-        if lowerText.contains("install") || lowerText.contains("adb") || lowerText.contains("transferring")
+        if lowerText.contains("install") || lowerText.contains("adb") || lowerText.contains("devicectl")
+            || lowerText.contains("transferring") || lowerText.contains("正在安装 castnx") || lowerText.contains("正在推送 romfs")
             || lowerText.contains("pushing ") || lowerText.contains("verified push") || lowerText.contains("chunk checksum")
-            || lowerText.contains("receipt on phone") || (lowerText.contains("romfs") && lowerText.contains("push")) {
-            return platform == .android ? .installAndPushData : nil
+            || lowerText.contains("receipt on phone") || (lowerText.contains("romfs") && lowerText.contains("push"))
+            || lowerText.contains("跳过重复传输") || lowerText.contains("同步 dlc") {
+            return (platform == .android || platform == .iOS) ? .installAndPushData : nil
         }
-        if lowerText.contains("game app") || lowerText.contains("pack") || lowerText.contains("apk") || lowerText.contains("host") || lowerText.contains("link") || lowerText.contains("codesign") || lowerText.contains("mac app") {
+        if lowerText.contains("game framework") || lowerText.contains("game app") || lowerText.contains("pack")
+            || lowerText.contains("apk") || lowerText.contains("host") || lowerText.contains("link")
+            || lowerText.contains("codesign") || lowerText.contains("mac app") || lowerText.contains("xcodebuild")
+            || lowerText.contains("castnxshell") || lowerText.contains("dmmsltr1") || lowerText.contains("着色器尾部") {
             return .linkAndPackage
         }
         if lowerText.contains("shader") || lowerText.contains("spv") || lowerText.contains("metal") || lowerText.contains("xlate") || lowerText.contains("msl") {
@@ -211,13 +216,35 @@ public enum BuildLogParser {
         let joined = logs.suffix(80).joined(separator: "\n")
         let lower = joined.lowercased()
 
+        if platform == .iOS && (lower.contains("developer mode") || lower.contains("开发者模式") || lower.contains("enable developer mode")) {
+            return ExportFailureInfo(
+                kind: .iosDeveloperModeRequired,
+                platform: platform,
+                milestone: .installAndPushData,
+                headline: "iPhone / iPad 尚未开启「开发者模式」",
+                detail: "请在设备上打开 设置 → 隐私与安全性 → 开发者模式 并重启后重试；已编译好的游戏框架不会重做"
+            )
+        }
+
+        if platform == .iOS && (lower.contains("provisioning") || lower.contains("signing") || lower.contains("code sign") || lower.contains("签名编译失败") || lower.contains("development team")) {
+            return ExportFailureInfo(
+                kind: .iosSigningFailed,
+                platform: platform,
+                milestone: .linkAndPackage,
+                headline: "iOS 共享壳签名未通过",
+                detail: "请在 Xcode → Settings → Accounts 确认 Apple ID 登录状态并勾选目标开发团队后重试"
+            )
+        }
+
         if lower.contains("no space left on device") || lower.contains("install_failed_insufficient_storage") || lower.contains("insufficient storage") {
             return ExportFailureInfo(
                 kind: .phoneOutOfSpace,
                 platform: platform,
                 milestone: .installAndPushData,
                 headline: "手机剩余空间不足，无法完成安装或推送",
-                detail: "清理手机空间后点「空间够了，重试」，已编译完成的 APK 和着色器不会重做"
+                detail: platform == .iOS
+                    ? "清理 iPhone / iPad 空间后点「空间够了，重试」，已编译的游戏框架与着色器不会重做"
+                    : "清理手机空间后点「空间够了，重试」，已编译完成的 APK 和着色器不会重做"
             )
         }
 

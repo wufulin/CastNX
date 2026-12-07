@@ -27,12 +27,12 @@ public enum PlatformTarget: String, CaseIterable, Codable, Identifiable, Sendabl
         }
     }
 
-    /// Whether the macOS MVP launcher can directly build for this platform.
+    /// Whether the macOS launcher can directly build for this platform.
     public var isSupportedInMacMVP: Bool {
         switch self {
-        case .macOS, .android:
+        case .macOS, .android, .iOS:
             return true
-        case .windowsX64, .iOS:
+        case .windowsX64:
             return false
         }
     }
@@ -46,7 +46,7 @@ public enum PlatformTarget: String, CaseIterable, Codable, Identifiable, Sendabl
         case .windowsX64:
             return "由后续 Windows 启动器提供（x64 重编译）"
         case .iOS:
-            return "后续版本提供（需 iOS 26+）"
+            return "共享壳一次签名装多款（iOS 26+ · Metal 4）"
         }
     }
 }

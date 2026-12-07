@@ -13,6 +13,10 @@ ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
   - NX2Apple — https://github.com/LNPANDY/NX2Apple
     MIT License, Copyright (c) 2026 seedds; Copyright (c) 2026 jhaizhou;
     Copyright (c) 2026 LNPANDY and NX2Apple contributors
+    (engine.py patch queue, iOS Route C shared shell & DeviceControl/ShellInstall patterns,
+    DMMSLTR1 shader trailer, and GPU BC-to-ASTC 4x4 transcoding patches)
+  - bcdec — https://github.com/iOrange/bcdec
+    MIT License / The Unlicense, Copyright (c) 2022 Sergii "iOrange" Kudlai
   - MacNativeGames (optional Mac per-game engine) — https://github.com/ly05010419/MacNativeGames
     MIT License, Copyright (c) 2026 MacNativeGames contributors
   - kid-with-sword-remake (optional OoT NS2 engine) — https://github.com/cheemu21/kid-with-sword-remake

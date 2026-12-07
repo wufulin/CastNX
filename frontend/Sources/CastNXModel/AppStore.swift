@@ -16,6 +16,7 @@ public final class AppStore: ObservableObject {
     public let library: LibraryStore
     public let engineStatus: EngineStatusStore
     public let deviceStore: AndroidDeviceStore
+    public let appleDeviceStore: AppleDeviceStore
     public let artworkStore: ArtworkStore
     public let exportSession: ExportSessionStore
     public let saveCenter: SaveCenterStore
@@ -47,12 +48,14 @@ public final class AppStore: ObservableObject {
             runner: commandRunner
         )
         self.deviceStore = AndroidDeviceStore(paths: paths, runner: commandRunner)
+        self.appleDeviceStore = AppleDeviceStore(paths: paths, runner: commandRunner)
         self.artworkStore = ArtworkStore(paths: paths, transport: artworkTransport)
         self.exportSession = ExportSessionStore(
             paths: paths,
             library: library,
             engineStatus: engineStatus,
-            deviceStore: deviceStore
+            deviceStore: deviceStore,
+            appleDeviceStore: appleDeviceStore
         )
         self.saveCenter = SaveCenterStore(
             paths: paths,
@@ -90,6 +93,7 @@ public final class AppStore: ObservableObject {
         }
         if startDevicePolling {
             deviceStore.startPolling(intervalSeconds: 3.0)
+            appleDeviceStore.startPolling(intervalSeconds: 6.0)
         }
     }
 

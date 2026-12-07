@@ -3,8 +3,8 @@
 //
 // Modified for CastNX (2026):
 //   - Adapted from S2Arm's `ExportSessionView` to CastNX's multi-platform build session spec
-//     (`docs/02-ui-ux-design-spec.md` §4.5, `P1.6`): platform queue pills, real elapsed/ETA/speed,
-//     all 5 structured failure recovery cards, sanitized diagnostic summary copy, and Android notices.
+//     (`docs/02-ui-ux-design-spec.md` §4.5, `P1.6` & `I1`): platform queue pills (Mac / Android / iOS),
+//     real elapsed/ETA/speed, structured failure recovery cards, sanitized diagnostic summary copy, and notices.
 
 import CastNXCore
 import CastNXModel
@@ -46,8 +46,8 @@ public struct ExportSessionView: View {
                         platformCardsSection(game: game)
                     }
 
-                    if session.phase == .completed && session.platformQueue.contains(.android) {
-                        androidCompletionNotices
+                    if session.phase == .completed && (session.platformQueue.contains(.android) || session.platformQueue.contains(.iOS)) {
+                        mobileCompletionNotices
                     }
 
                     logDrawer
@@ -125,7 +125,13 @@ public struct ExportSessionView: View {
             (icon, text, color, border) = ("○", waitLabel, CastNXTheme.textSecondary, CastNXTheme.border)
         }
 
-        let platName = plat == .macOS ? "这台 Mac" : "Android"
+        let platName: String
+        switch plat {
+        case .macOS: platName = "这台 Mac"
+        case .android: platName = "Android"
+        case .iOS: platName = "iOS 共享壳"
+        case .windowsX64: platName = "Windows"
+        }
         return Text("\(icon) \(platName) · \(text)")
             .font(.manrope(12.5, .bold))
             .foregroundStyle(color)
@@ -215,18 +221,30 @@ public struct ExportSessionView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var androidCompletionNotices: some View {
+    private var mobileCompletionNotices: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("卸载游戏会删除内部存档（可在游戏暂停菜单 ≡ 导出存档备份）· 产物包含游戏内容，仅限自用，请勿分享")
-                .font(.manrope(12.5, .medium))
-                .foregroundStyle(Color(red: 0.992, green: 0.902, blue: 0.541))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.07)))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.24), lineWidth: 1))
+            if session.platformQueue.contains(.android) {
+                Text("卸载游戏会删除内部存档（可在游戏暂停菜单 ≡ 导出存档备份）· 产物包含游戏内容，仅限自用，请勿分享")
+                    .font(.manrope(12.5, .medium))
+                    .foregroundStyle(Color(red: 0.992, green: 0.902, blue: 0.541))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.24), lineWidth: 1))
+            }
+            if session.platformQueue.contains(.iOS) {
+                Text("iOS 共享壳存档位于「文件」App → CastNX → games/<TitleID>/save · 个人免费签名需每 7 天续签（付费开发者账号有效期 1 年）· 产物仅限自用，请勿分享")
+                    .font(.manrope(12.5, .medium))
+                    .foregroundStyle(Color(red: 0.992, green: 0.902, blue: 0.541))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.24), lineWidth: 1))
+            }
 
-            Text("第一次在手机上打开会编译着色器，需要等待一会儿")
+            Text("第一次在移动设备上打开游戏会编译管线缓存，需要等待一会儿")
                 .font(.manrope(12.5, .medium))
                 .foregroundStyle(Color(red: 0.749, green: 0.890, blue: 0.992))
                 .padding(.horizontal, 12)

@@ -104,7 +104,7 @@ def check_forbidden_assets(files: list[Path], errors: list[str]) -> None:
 
 
 def check_brand_isolation(errors: list[str]) -> None:
-    code_dirs = ["frontend/Sources", "tools", "scripts", "patches", "design"]
+    code_dirs = ["frontend/Sources", "ios-shell", "tools", "scripts", "patches", "design"]
     self_path = Path(__file__).resolve()
     code_exts = {".swift", ".py", ".c", ".h", ".m", ".mm", ".cpp", ".sh", ".json", ".patch", ".diff"}
     for rel_dir in code_dirs:
