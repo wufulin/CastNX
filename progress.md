@@ -222,5 +222,22 @@
 3. **关闭 `W1`**：已在 [feature_list.json](feature_list.json) 将 `W1` 状态更新为 `done`。
 
 ### 下一步
-1. 合入 PR #7（`phase-w1-design-w0-benchmark` → `main`）。
-2. 为 Kirikae 实现 `friend:u` 空好友服务，将《宝可梦 剑》在 RTX 4060 上推进至实机出画并记录真实帧率。
+1. 合入 PR #7（`phase-w1-design-w0-benchmark` → `main`）（✅ 已合入 `e63a238`）。
+2. 为 Kirikae 实现 `friend:u` 空好友服务，将《宝可梦 剑》在 RTX 4060 上推进至实机出画并记录真实帧率（✅ 已完成，见下方记录）。
+
+---
+
+## 2026-12-08 · PR #7 合入 `main` 与 Kirikae MIT `friend:*` 插件 RTX 4060 实测
+
+### 已完成
+1. **PR #7 合入主干（`e63a238`）**：合并解决 `origin/main`（Phase I1 iOS `v0.3.0`）两处冲突，经 12 项引擎补丁、`ci_check.py`、19/19 Python 测试、26/26 Rust 测试与 25 项 Swift 测试全绿后合入 `main`。
+2. **最小 MIT Kirikae `--plugin`（[tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs](tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs) + [stage_plugin.py](tools/kirikae_plugins/stage_plugin.py)）**：
+   - 为 `kirikae-rt/src/services/mod.rs` 幂等提供 10 行 `services::register` 服务注册钩子，并实现离线 `friend:*`（`IServiceCreator` / `IFriendService` / `INotificationService`），同步接入 [tools/windows_kirikae_build.py](tools/windows_kirikae_build.py) 与 [tools/w0_benchmark.py](tools/w0_benchmark.py)。
+3. **RTX 4060 实机推进至 `1920×1080` Vulkan 首帧呈出与 `100.0%` Native 命中**（详录见 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)）：
+   - **Pass 3（Pass 1 `.profile` + `castnx-friend-plugin`）**：`44.98 s` 重编，零崩溃越过 `friend:u` cmd 0 / `GetFriendList`，成功在 RTX 4060 创建 `1920×1080`（`B8G8R8A8_SRGB` / `MAILBOX`）Vulkan 交换链、编译 `6` 条管线、执行 `34` 次提交 / `6` 次 draw / `117` 次 clear 并**呈出首帧**（`display: first frame presented`），Native 命中率从 `1.13%` 跃升至 **`66.99%`**。
+   - **合并 PGO（Pass 1+3 共 `254` 项地址 + `castnx-friend-plugin`）**：重编耗时降至 **`27.14 s`**（较 Pass 1 提速 **7.55×**），实测 **`35,174,463` native calls / `0` interpreted（`100.0%` Native 执行）**。
+   - 精准定位下一处上游运行时阻塞点：首帧呈出后 `InterProcessEventImplByHorizon::TryWait` 对未知句柄 `0x20046` 轮询 `SVC 0x18`，属 `kirikae-rt` 上游事件句柄生命周期问题，稳态帧率诚实保持 `未测`。
+
+### 下一步
+1. 可向 `Cor3Duo/kirikae` 上游反馈 `services::register` 插件服务钩子、`friend:u` 离线空服务与 `0x20046` 事件句柄复现日志；或补充《王国之泪》1.2.1 /《马力欧卡丁车世界》实测以闭环 `W0`。
+2. 进入 **Phase W2 / W3**（`droidplay-core` x64 宿主与 Windows ↔ ARM64 跨端存档迁移）。

@@ -146,6 +146,32 @@ GPU1:
             # Unmeasured fields must remain explicitly "未测", never fabricated
             self.assertIn("未测", md)
 
+    def test_kirikae_friend_plugin_staging_is_idempotent(self) -> None:
+        sys.path.insert(0, str(ROOT / "tools" / "kirikae_plugins"))
+        import stage_plugin  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            fake_kirikae = d / "kirikae-0.1.2" / "kirikae.exe"
+            services_mod = fake_kirikae.parent / "runtime" / "crates" / "rt" / "src" / "services" / "mod.rs"
+            services_mod.parent.mkdir(parents=True)
+            fake_kirikae.write_bytes(b"MZ")
+            services_mod.write_text(
+                "use std::sync::Arc;\npub fn open(name: &str) -> Arc<dyn Service> {\n    unimplemented!()\n}\n",
+                encoding="utf-8",
+            )
+            out_dir = d / "staged"
+            stage_plugin.stage_plugin(fake_kirikae, out_dir)
+            first_mod = services_mod.read_text(encoding="utf-8")
+            self.assertIn("pub fn register(", first_mod)
+            self.assertTrue((out_dir / "src" / "lib.rs").is_file())
+            cargo = (out_dir / "Cargo.toml").read_text(encoding="utf-8")
+            self.assertNotIn("__KIRIKAE_RT_PATH__", cargo)
+            self.assertIn("runtime/crates/rt", cargo)
+            # Second invocation must remain strictly idempotent
+            stage_plugin.stage_plugin(fake_kirikae, out_dir)
+            self.assertEqual(services_mod.read_text(encoding="utf-8"), first_mod)
+
 
 if __name__ == "__main__":
     unittest.main()

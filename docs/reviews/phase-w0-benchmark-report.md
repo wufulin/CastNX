@@ -22,6 +22,8 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | `kirikae v0.1.2`（MIT/Apache-2.0） | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（Pass 1 · 无 `.profile`） | `204.95 s`（冷缓存） | `418.42 MiB`（`438,749,184 B`） | `21.16 GiB`（含解包+`romfs.bin`） | `43.6 s` | `0.0 / 0.0 fps`（首帧前中断） | `2.14%`（40s 采样；10s–40s 中位 `1.13%`） | `booted` | Vulkan 正常挂载 RTX 4060；45.5s 在 `friend:u` cmd 0 桩函数处空指针崩溃，并产出 `1,213 B` `.profile` |
 | `kirikae v0.1.2`（MIT/Apache-2.0） | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（Pass 2 · PGO `.profile`） | `86.44 s`（热 `CARGO_TARGET_DIR`，**2.37× 提速**） | `418.95 MiB`（`439,302,656 B`） | `21.16 GiB` | `3.1 s`（**14.06× 提速**） | 未测（6.3s 首帧前中断） | 未测（10s 统计周期前抵达 `friend:u`） | `booted` | PGO 彻底消除 39.5s 解释器循环；6.3s 抵达同一 `friend:u` cmd 0 桩崩溃点 |
+| `kirikae v0.1.2` + MIT `castnx-friend-plugin` | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（Pass 3 · Pass-1 PGO + 插件） | `44.98 s` | `418.96 MiB`（`439,310,848 B`） | `21.16 GiB` | `3.4 s` | 首帧已呈出（`1 frame`；稳态帧率未测） | `66.99%`（`56.0M` native / `22.4M` interp） | `booted` | 越过 `friend:u` 零崩溃，拉起 `1920×1080` Vulkan 交换链（6 draws / 6 pipelines）并呈出首帧；随后卡在上游 `WaitSynchronization` 未知句柄 `0x20046` |
+| `kirikae v0.1.2` + MIT `castnx-friend-plugin` | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（合并 PGO `254` 项 + 插件） | **`27.14 s`**（**7.55× 提速**） | `419.54 MiB`（`439,922,688 B`） | `21.16 GiB` | `< 10 s` 至首帧 | 首帧已呈出（`1 frame`；稳态帧率未测） | **`100.0%`**（`35,174,463` native / **`0` interp**） | `booted` | 合并 Pass 1+3 `.profile` 实现零解释器回退；第 2 帧阻塞点同为上游 `WaitSynchronization` 句柄 `0x20046` |
 | `totk-pc-recomp`（MIT） | 《塞尔达传说：王国之泪》（`0100F2C0115B6000`） | `1.2.1` | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | RTX 4060 已确认满足 `VK_EXT_external_memory_host=true`；待提供本机游戏包后实测 |
 | `mkw-recomp`（MIT） | 《马力欧卡丁车世界》 | — | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`；待提供 Switch 2 游戏包后实测 |
 
@@ -48,10 +50,15 @@
   - 结论：`.profile` 二次 PGO 对 Kirikae 商用 3D 大作的启动/热路径效果极显著，CastNX Windows 出包页应把「导入 `.profile` 加速二次重编」保留为显式一键入口。
 
 ### 3.3 实测阻塞点与空间优化建议（直接指导 Phase W2）
-1. **`friend:u` 服务桩缺失导致《宝可梦 剑》首帧前崩溃**：
-   - 精确堆栈：`friend:u command 0 is stubbed` → `guest access to unmapped address 0x0 on thread 81 near pc=sdk+0x1d6bec (nn::friends::GetFriendList)`。
-   - **可落地修复路径**：Kirikae v0.1.2 原生支持 `--plugin <crate dir>`（`install()` 优先注册自定义服务实现），后续可通过提交上游 PR 或维护 MIT `--plugin` 补丁实现 `friend:u` 空好友列表服务（`CreateFriendService` + `GetFriendList -> count=0`），无需分叉引擎。
-2. **解包双份空间开销（~9.5 GiB 可省）**：
+1. **`friend:u` 服务桩缺失已通过 MIT `--plugin` 解决，推进至 RTX 4060 `1920×1080` 首帧呈出与 `100%` Native 命中**：
+   - 新增最小 MIT 插件 [tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs](../../tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs) 与 [stage_plugin.py](../../tools/kirikae_plugins/stage_plugin.py)（向 `kirikae-rt/src/services/mod.rs` 幂等注入 10 行 `services::register` 注册钩子，并实现离线 `IServiceCreator` / `IFriendService` / `INotificationService`）。
+   - 实测《宝可梦 剑》完全越过 `friend:u` cmd 0 与 `IFriendService` cmd `10101`（`GetFriendList`），在 RTX 4060 上成功创建 `1920×1080`（`B8G8R8A8_SRGB` / `MAILBOX`）Vulkan 交换链、编译 `6` 条管线、执行 `34` 次 GPU 提交 / `6` 次 draw / `117` 次 clear / `31` 次 copy / `16 MiB` 上传并**呈出首帧**（`display: first frame presented`，`frame000001.png` 为开场黑屏淡入帧）。
+   - 合并 Pass 1（`109` 项）+ Pass 3（`147` 项）共 `254` 项 `.profile` 地址后，热重编降至 **`27.14 s`**，且实现 **`35,174,463` native calls / `0` interpreted（`100.0%` Native 执行）**。
+   - **重要工程发现**：Kirikae 每次运行只写出当次新落入解释器的地址，CastNX 后续应在多轮 PGO 时自动**合并历次 `.profile`** 而非覆盖。
+2. **下一处上游运行时阻塞点（第 2 帧停滞，诚实留待上游修复）**：
+   - 首帧呈出后，线程 `guest-83` 在 `nn::os::detail::InterProcessEventImplByHorizon::TryWait` 对未知句柄 `0x20046` 循环调用 `SVC 0x18`（`WaitSynchronization`，每 10 秒约 `1,010 万` 次），其余工作线程挂起在 `WaitProcessWideKeyAtomic`，导致无法推进至第 2 帧（稳态可玩帧率诚实保持 `未测`）。
+   - 经排除 `ipc.rs` `copy_handle` 后确认该句柄生命周期问题属 `kirikae-rt` 上游内核/事件子系统范围，遵循 `AGENTS.md` 不在本仓分叉重写上游内核。
+3. **解包双份空间开销（~9.5 GiB 可省）**：
    - 实测 `D:\CastNX-Data\w0-dumps\PokemonSword-base` 占用 `20,394,545,355 B`（`18.99 GiB`），原因是 `nx_extract` 解出的松散 `romfs/`（`9.48 GiB`，41,702 文件）与 `kirikae` 打包的 `romfs.bin`（`9.48 GiB`）并存；共享 `CARGO_TARGET_DIR` 占 `1.32 GiB`，单次游戏构建目录占 `0.84 GiB`。
    - **优化**：Phase W2 流水线在 `romfs.bin` 落盘后自动回收松散 `romfs/`（或支持直出 `.dnsp`），可将单款 10 GiB 游戏峰值占用从 `21.16 GiB` 压至 `~11.7 GiB`。
 
