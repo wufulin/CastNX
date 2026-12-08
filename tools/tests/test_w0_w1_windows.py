@@ -71,16 +71,27 @@ class PhaseW0W1Tests(unittest.TestCase):
 Devices:
 ========
 GPU0:
-        apiVersion         = 1.3.289 (4206881)
+        apiVersion         = 1.4.311
+        vendorID           = 0x8086
+        deviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+        deviceName         = Intel(R) Iris(R) Xe Graphics
+        driverInfo         = 101.6790
+GPU1:
+        apiVersion         = 1.3.278
         vendorID           = 0x10de
+        deviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
         deviceName         = NVIDIA GeForce RTX 4060 Laptop GPU
-        driverInfo         = 566.14
+        driverInfo         = 555.97
 """
         parsed = W0.parse_vulkaninfo_summary(vk_sample)
         self.assertIsNotNone(parsed)
         assert parsed is not None
         self.assertEqual(parsed["device_name"], "NVIDIA GeForce RTX 4060 Laptop GPU")
+        self.assertEqual(parsed["api_version"], "1.3.278")
         self.assertTrue(parsed["meets_vulkan_1_3"])
+        self.assertEqual(len(parsed["all_gpus"]), 2)
+        self.assertTrue(W0.is_gnu_coreutils_link_path(r"C:\Program Files\Git\usr\bin\link.exe"))
+        self.assertFalse(W0.is_gnu_coreutils_link_path(r"D:\BuildTools\VC\Tools\MSVC\14.41\bin\Hostx64\x64\link.exe"))
 
         exts = W0.parse_vulkan_extensions("VK_EXT_external_memory_host\nVK_EXT_mesh_shader\n")
         self.assertTrue(exts["VK_EXT_external_memory_host"])

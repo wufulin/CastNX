@@ -55,34 +55,64 @@ def _run_capture(cmd: list[str], timeout: int = 15) -> tuple[int, str, str]:
 
 
 def parse_vulkaninfo_summary(text: str) -> dict[str, Any] | None:
-    """Parse `vulkaninfo --summary` stdout into structured GPU/Vulkan version metadata."""
-    device_name: str | None = None
-    api_version: str | None = None
-    driver_info: str | None = None
-    vendor_id: str | None = None
+    """Parse `vulkaninfo --summary` stdout, preferring discrete GPUs on hybrid (Optimus) laptops."""
+    gpus: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+
     for raw in text.splitlines():
         line = raw.strip()
+        if re.match(r"^GPU\d+:$", line):
+            if cur and cur.get("api_version"):
+                gpus.append(cur)
+            cur = {"device_name": None, "api_version": None, "driver_info": None, "vendor_id": None, "device_type": None}
+            continue
         if "=" not in line:
             continue
+        if cur is None:
+            cur = {"device_name": None, "api_version": None, "driver_info": None, "vendor_id": None, "device_type": None}
         key, val = (p.strip() for p in line.split("=", 1))
-        if key == "apiVersion" and api_version is None:
-            api_version = val.split()[0] if val else None
-        elif key == "deviceName" and device_name is None:
-            device_name = val
-        elif key == "driverInfo" and driver_info is None:
-            driver_info = val
-        elif key == "vendorID" and vendor_id is None:
-            vendor_id = val
-    if not api_version:
+        if key == "apiVersion" and cur["api_version"] is None:
+            cur["api_version"] = val.split()[0] if val else None
+        elif key == "deviceName" and cur["device_name"] is None:
+            cur["device_name"] = val
+        elif key == "driverInfo" and cur["driver_info"] is None:
+            cur["driver_info"] = val
+        elif key == "vendorID" and cur["vendor_id"] is None:
+            cur["vendor_id"] = val
+        elif key == "deviceType" and cur["device_type"] is None:
+            cur["device_type"] = val
+
+    if cur and cur.get("api_version"):
+        gpus.append(cur)
+    if not gpus:
         return None
-    parts = [int(p) for p in re.findall(r"\d+", api_version)[:2]]
+
+    def _rank(gpu: dict[str, Any]) -> tuple[int, int]:
+        dt = (gpu.get("device_type") or "").upper()
+        is_discrete = 1 if "DISCRETE_GPU" in dt else 0
+        parts = [int(p) for p in re.findall(r"\d+", gpu["api_version"])[:2]]
+        meets = 1 if (len(parts) >= 2 and (parts[0], parts[1]) >= (1, 3)) else 0
+        return (is_discrete, meets)
+
+    chosen = max(gpus, key=_rank)
+    parts = [int(p) for p in re.findall(r"\d+", chosen["api_version"])[:2]]
     meets_1_3 = len(parts) >= 2 and (parts[0], parts[1]) >= (1, 3)
     return {
-        "device_name": device_name or "Vulkan GPU",
-        "api_version": api_version,
+        "device_name": chosen["device_name"] or "Vulkan GPU",
+        "api_version": chosen["api_version"],
         "meets_vulkan_1_3": meets_1_3,
-        "driver_info": driver_info,
-        "vendor_id": vendor_id,
+        "driver_info": chosen["driver_info"],
+        "vendor_id": chosen["vendor_id"],
+        "device_type": chosen["device_type"],
+        "all_gpus": [
+            {
+                "device_name": g["device_name"] or "Vulkan GPU",
+                "api_version": g["api_version"],
+                "device_type": g["device_type"],
+                "driver_info": g["driver_info"],
+            }
+            for g in gpus
+        ],
     }
 
 
@@ -154,12 +184,15 @@ def _find_openssl() -> str | None:
     return None
 
 
+def is_gnu_coreutils_link_path(path_str: str) -> bool:
+    """Reject Git/MSYS/Cygwin GNU `link.exe` (hardlink utility), which is NOT MSVC linker."""
+    norm = path_str.replace("\\", "/").lower()
+    return "/git/usr/bin/link.exe" in norm or "/usr/bin/link.exe" in norm or "/msys" in norm
+
+
 def _find_msvc_vswhere() -> str | None:
     if os.name != "nt":
         return None
-    link = shutil.which("link.exe")
-    if link:
-        return link
     vswhere = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe")
     if vswhere.is_file():
         rc, out, _ = _run_capture([
@@ -169,6 +202,11 @@ def _find_msvc_vswhere() -> str | None:
         ])
         if rc == 0 and out.strip():
             return out.strip()
+    link = shutil.which("link.exe")
+    if link and not is_gnu_coreutils_link_path(link):
+        rc, out, err = _run_capture([link, "/?"], timeout=5)
+        if "microsoft" in (out + err).lower() and "linker" in (out + err).lower():
+            return link
     return None
 
 

@@ -67,35 +67,76 @@ pub struct VulkanDeviceSummary {
     pub driver_info: Option<String>,
 }
 
-/// Parses `vulkaninfo --summary` stdout to extract GPU name and Vulkan API version without guessing.
+/// Parses `vulkaninfo --summary` stdout, preferring discrete GPUs on Optimus/hybrid laptops.
 pub fn parse_vulkaninfo_summary(stdout: &str) -> Option<VulkanDeviceSummary> {
-    let mut device_name: Option<String> = None;
-    let mut api_version: Option<String> = None;
-    let mut driver_info: Option<String> = None;
+    #[derive(Default)]
+    struct GpuBlock {
+        device_name: Option<String>,
+        api_version: Option<String>,
+        driver_info: Option<String>,
+        device_type: Option<String>,
+    }
+
+    let mut blocks: Vec<GpuBlock> = Vec::new();
+    let mut cur: Option<GpuBlock> = None;
 
     for raw in stdout.lines() {
         let line = raw.trim();
+        if line.starts_with("GPU") && line.ends_with(':') && line[3..line.len() - 1].bytes().all(|b| b.is_ascii_digit()) {
+            if let Some(prev) = cur.take() {
+                if prev.api_version.is_some() {
+                    blocks.push(prev);
+                }
+            }
+            cur = Some(GpuBlock::default());
+            continue;
+        }
         if let Some((k, v)) = line.split_once('=') {
+            let block = cur.get_or_insert_with(GpuBlock::default);
             let key = k.trim();
             let val = v.trim();
-            if key == "apiVersion" && api_version.is_none() {
-                api_version = Some(val.split_whitespace().next().unwrap_or(val).to_string());
-            } else if key == "deviceName" && device_name.is_none() {
-                device_name = Some(val.to_string());
-            } else if key == "driverInfo" && driver_info.is_none() {
-                driver_info = Some(val.to_string());
+            if key == "apiVersion" && block.api_version.is_none() {
+                block.api_version = Some(val.split_whitespace().next().unwrap_or(val).to_string());
+            } else if key == "deviceName" && block.device_name.is_none() {
+                block.device_name = Some(val.to_string());
+            } else if key == "driverInfo" && block.driver_info.is_none() {
+                block.driver_info = Some(val.to_string());
+            } else if key == "deviceType" && block.device_type.is_none() {
+                block.device_type = Some(val.to_string());
             }
         }
     }
+    if let Some(last) = cur {
+        if last.api_version.is_some() {
+            blocks.push(last);
+        }
+    }
+    if blocks.is_empty() {
+        return None;
+    }
 
-    let api = api_version?;
-    let name = device_name.unwrap_or_else(|| "Vulkan GPU".into());
+    let chosen = blocks
+        .into_iter()
+        .max_by_key(|b| {
+            let discrete = b
+                .device_type
+                .as_deref()
+                .is_some_and(|t| t.contains("DISCRETE_GPU"));
+            let meets = b
+                .api_version
+                .as_deref()
+                .is_some_and(|v| version_at_least(v, 1, 3));
+            (discrete, meets)
+        })?;
+
+    let api = chosen.api_version?;
+    let name = chosen.device_name.unwrap_or_else(|| "Vulkan GPU".into());
     let meets = version_at_least(&api, 1, 3);
     Some(VulkanDeviceSummary {
         device_name: name,
         api_version: api,
         meets_vulkan_1_3: meets,
-        driver_info,
+        driver_info: chosen.driver_info,
     })
 }
 
@@ -530,12 +571,16 @@ fn probe_vulkan_summary() -> Option<VulkanDeviceSummary> {
     parse_vulkaninfo_summary(&text)
 }
 
+pub fn is_gnu_coreutils_link_path(path: &Path) -> bool {
+    let norm = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
+    norm.contains("/git/usr/bin/link.exe")
+        || norm.contains("/usr/bin/link.exe")
+        || norm.contains("/msys")
+}
+
 fn probe_msvc_linker() -> Option<PathBuf> {
     if !cfg!(target_os = "windows") {
         return None;
-    }
-    if let Some(link) = which_binary("link.exe") {
-        return Some(link);
     }
     let vswhere = PathBuf::from(
         r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe",
@@ -556,6 +601,21 @@ fn probe_msvc_linker() -> Option<PathBuf> {
             let install_path = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if !install_path.is_empty() {
                 return Some(PathBuf::from(install_path));
+            }
+        }
+    }
+    if let Some(link) = which_binary("link.exe") {
+        if !is_gnu_coreutils_link_path(&link) {
+            if let Ok(out) = Command::new(&link).arg("/?").output() {
+                let text = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                )
+                .to_ascii_lowercase();
+                if text.contains("microsoft") && text.contains("linker") {
+                    return Some(link);
+                }
             }
         }
     }
@@ -625,5 +685,27 @@ GPU0:
         let sample = "apiVersion = 1.2.198\ndeviceName = Legacy GPU\n";
         let vk = parse_vulkaninfo_summary(sample).unwrap();
         assert!(!vk.meets_vulkan_1_3);
+    }
+
+    #[test]
+    fn prefers_discrete_rtx_4060_over_integrated_gpu_and_rejects_git_link_exe() {
+        let optimus = "\
+GPU0:
+        apiVersion         = 1.4.311
+        deviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+        deviceName         = Intel(R) Iris(R) Xe Graphics
+        driverInfo         = 101.6790
+GPU1:
+        apiVersion         = 1.3.278
+        deviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+        deviceName         = NVIDIA GeForce RTX 4060 Laptop GPU
+        driverInfo         = 555.97
+";
+        let vk = parse_vulkaninfo_summary(optimus).unwrap();
+        assert_eq!(vk.device_name, "NVIDIA GeForce RTX 4060 Laptop GPU");
+        assert_eq!(vk.api_version, "1.3.278");
+        assert!(vk.meets_vulkan_1_3);
+        assert!(is_gnu_coreutils_link_path(Path::new(r"C:\Program Files\Git\usr\bin\link.exe")));
+        assert!(!is_gnu_coreutils_link_path(Path::new(r"C:\BuildTools\VC\Tools\MSVC\14.40\bin\Hostx64\x64\link.exe")));
     }
 }
