@@ -5,19 +5,28 @@ import {
   PREVIEW_ADB_PRESETS,
   availableEnginesForGame,
   cancelExportSession,
+  createSaveSnapshot,
+  exportSaveArchive,
   freeStorageParts,
   generateAndBackupKeystore,
   getAppSnapshot,
   importDroppedPaths,
   importKeystore,
+  inspectGameSaves,
+  launchGameOnPhone,
   launchWindowsGame,
   listenBuildEvents,
   listenNativeDrop,
-  listSaveSnapshots,
+  migrateSaveBetweenEngines,
   openPathPicker,
+  openSaveDialog,
+  previewSaveArchive,
   probeAdbDevices,
   probeHostAndToolchains,
+  pullPhoneSaves,
+  pushSaveToPhone,
   recordExportCompletion,
+  restoreSaveArchive,
   revealInExplorer,
   setPreviewPreset,
   startExportSession,
@@ -109,6 +118,7 @@ function renderPreviewBar() {
       <button class="rv-btn ${state.view === "export" ? "on" : ""}" data-preview="export">出包页</button>
       <button class="rv-btn ${state.view === "progress" ? "on" : ""}" data-preview="progress">进度页</button>
       <button class="rv-btn ${state.modal?.kind === "keystore" ? "on" : ""}" data-preview="keystore">D-004 密钥</button>
+      <button class="rv-btn ${state.modal?.kind === "saves" ? "on" : ""}" data-preview="saves">存档中心</button>
       <button class="rv-btn ${state.modal?.kind === "storage" ? "on" : ""}" data-preview="storage">释放空间</button>
     </span>
     <span class="preview-group">
@@ -368,11 +378,21 @@ async function openStorageModal() {
   render();
 }
 
-async function openSaveCenterModal() {
+async function openSaveCenterModal(preserveBanners = false) {
   const game = state.selectedGame;
   if (!game) return;
-  const snapshots = await listSaveSnapshots(game.titleId);
-  state.modal = { kind: "saves", snapshots };
+  const overview = await inspectGameSaves(game.titleId);
+  const prev = preserveBanners && state.modal?.kind === "saves" ? state.modal : {};
+  state.modal = {
+    kind: "saves",
+    overview,
+    snapshots: overview.snapshots || [],
+    pendingPreview: prev.pendingPreview || null,
+    restoreTargetSlot: prev.restoreTargetSlot || "droidplayShared",
+    bannerOk: prev.bannerOk || null,
+    phoneHint: prev.phoneHint || null,
+    bannerErr: prev.bannerErr || null,
+  };
   render();
 }
 
@@ -387,6 +407,7 @@ document.addEventListener("click", async (ev) => {
     else if (mode === "export") await openExportPage();
     else if (mode === "progress") await launchExportSession();
     else if (mode === "keystore") state.modal = { kind: "keystore", importAck: false, backupDone: false };
+    else if (mode === "saves") await openSaveCenterModal();
     else if (mode === "storage") await openStorageModal();
     render();
     return;
@@ -565,6 +586,122 @@ document.addEventListener("click", async (ev) => {
         state.devicePopoverOpen = false;
         await openSaveCenterModal();
         break;
+      case "save-refresh":
+        await openSaveCenterModal(false);
+        showToast("已刷新本地与手机存档状态");
+        break;
+      case "save-snapshot": {
+        const game = state.selectedGame;
+        const snap = await createSaveSnapshot(game.titleId, game.title, target.dataset.slot);
+        state.modal.bannerOk = `已创建本地快照：${snap.fileName}`;
+        state.modal.bannerErr = null;
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-export-slot": {
+        const game = state.selectedGame;
+        const slot = target.dataset.slot;
+        const dest = await openSaveDialog(`${game.titleId}-${slot === "kirikae" ? "kirikae" : "win"}-save.zip`);
+        if (dest) {
+          const n = await exportSaveArchive(game.titleId, game.title, slot, dest);
+          state.modal.bannerOk = `已导出 ${n} 个存档文件至 ${dest}`;
+          state.modal.bannerErr = null;
+          render();
+        } else if (!IS_LIVE_TAURI) {
+          state.modal.bannerOk = "示例模式：已导出跨端通用存档 .zip";
+          render();
+        }
+        break;
+      }
+      case "save-migrate": {
+        const game = state.selectedGame;
+        const rep = await migrateSaveBetweenEngines(game.titleId, game.title, target.dataset.from, target.dataset.to);
+        state.modal.bannerOk = rep.message;
+        state.modal.bannerErr = null;
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-pick-import": {
+        const game = state.selectedGame;
+        const picked = await openPathPicker(false);
+        const p = Array.isArray(picked) ? picked[0] : picked || (!IS_LIVE_TAURI ? `${game.titleId}-mac-save.zip` : null);
+        if (p) {
+          state.modal.pendingPreview = await previewSaveArchive(p, game.titleId);
+          state.modal.bannerErr = null;
+          render();
+        }
+        break;
+      }
+      case "save-preview-path": {
+        const game = state.selectedGame;
+        state.modal.pendingPreview = await previewSaveArchive(target.dataset.path, game.titleId);
+        state.modal.bannerErr = null;
+        render();
+        break;
+      }
+      case "save-clear-preview":
+        state.modal.pendingPreview = null;
+        render();
+        break;
+      case "save-set-target":
+        state.modal.restoreTargetSlot = target.dataset.slot;
+        render();
+        break;
+      case "save-confirm-restore": {
+        const game = state.selectedGame;
+        const prev = state.modal.pendingPreview;
+        if (!prev) break;
+        const rep = await restoreSaveArchive(game.titleId, game.title, prev.archivePath, state.modal.restoreTargetSlot);
+        state.modal.pendingPreview = null;
+        state.modal.bannerOk = rep.message;
+        state.modal.bannerErr = null;
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-pull-phone": {
+        const game = state.selectedGame;
+        const serial = state.modal.overview?.phoneSerial;
+        if (!serial) break;
+        const rep = await pullPhoneSaves(game.titleId, serial);
+        state.modal.bannerOk = rep.message;
+        state.modal.bannerErr = null;
+        if (rep.latestArchivePath) {
+          state.modal.pendingPreview = await previewSaveArchive(rep.latestArchivePath, game.titleId);
+        }
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-push-phone": {
+        const game = state.selectedGame;
+        const serial = state.modal.overview?.phoneSerial;
+        if (!serial) break;
+        const rep = await pushSaveToPhone(game.titleId, game.title, serial, target.dataset.slot, null);
+        state.modal.bannerOk = rep.message;
+        state.modal.phoneHint = rep.phoneStepsHint;
+        state.modal.bannerErr = null;
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-push-archive": {
+        const game = state.selectedGame;
+        const serial = state.modal.overview?.phoneSerial;
+        if (!serial) break;
+        const rep = await pushSaveToPhone(game.titleId, game.title, serial, null, target.dataset.path);
+        state.modal.bannerOk = rep.message;
+        state.modal.phoneHint = rep.phoneStepsHint;
+        state.modal.bannerErr = null;
+        await openSaveCenterModal(true);
+        break;
+      }
+      case "save-launch-phone": {
+        const game = state.selectedGame;
+        const serial = state.modal.overview?.phoneSerial;
+        if (serial) {
+          const ok = await launchGameOnPhone(game.titleId, serial);
+          showToast(ok ? `已在手机启动 ${game.title}` : "无法启动手机游戏，请检查锁屏状态");
+        }
+        break;
+      }
       case "launch-win":
         if (state.selectedGame?.windowsExePath) {
           await launchWindowsGame(state.selectedGame.windowsExePath, state.selectedGame.titleId);

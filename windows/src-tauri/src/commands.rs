@@ -9,7 +9,11 @@ use castnx_core::engine_layout::{self, EngineSyncState};
 use castnx_core::keystore::{self, CastNXPreferences, KeystoreBackupStatus};
 use castnx_core::paths::CastNXPaths;
 use castnx_core::prod_keys::{self, ProdKeysValidationResult};
-use castnx_core::save_vault::{self, SaveArchivePreview, SaveRestoreReport, SaveSnapshotRecord};
+use castnx_core::save_adb::{self, GameSaveOverview, PhonePullReport, SaveTransferReport};
+use castnx_core::save_vault::{
+    self, SaveArchivePreview, SaveMigrationReport, SaveRestoreReport, SaveSlotKind,
+    SaveSnapshotRecord,
+};
 use castnx_core::storage::{
     self, GameStorageSurvey, StorageDeletablePartId, StorageFreeResult,
 };
@@ -389,11 +393,44 @@ pub fn free_storage_parts(
 }
 
 #[tauri::command]
+pub fn inspect_game_saves(
+    state: State<'_, AppState>,
+    title_id: String,
+) -> Result<GameSaveOverview, String> {
+    let dev = save_adb::first_connected_device(&state.paths);
+    save_adb::inspect_game_saves(&state.paths, &title_id, dev.as_ref()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn list_save_snapshots(
     state: State<'_, AppState>,
     title_id: String,
 ) -> Vec<SaveSnapshotRecord> {
     save_vault::list_snapshots(&state.paths, &title_id)
+}
+
+#[tauri::command]
+pub fn create_save_snapshot(
+    state: State<'_, AppState>,
+    title_id: String,
+    game_title: String,
+    slot: SaveSlotKind,
+) -> Result<SaveSnapshotRecord, String> {
+    let prefix = format!("win-{}-", slot.short_slug());
+    save_vault::create_slot_snapshot(&state.paths, &title_id, &game_title, slot, &prefix)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_save_archive(
+    state: State<'_, AppState>,
+    title_id: String,
+    game_title: String,
+    slot: SaveSlotKind,
+    dest_path: String,
+) -> Result<usize, String> {
+    save_vault::pack_slot_to_archive(&state.paths, &title_id, &game_title, slot, Path::new(&dest_path))
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -408,14 +445,68 @@ pub fn preview_save_archive(
 pub fn restore_save_archive(
     state: State<'_, AppState>,
     title_id: String,
+    game_title: String,
     archive_path: String,
+    target_slot: Option<SaveSlotKind>,
 ) -> Result<SaveRestoreReport, String> {
-    let dest = state
-        .paths
-        .kirikae_save_dir(&title_id)
-        .map_err(|e| e.to_string())?;
-    save_vault::restore_archive_with_rollback(&state.paths, &title_id, Path::new(&archive_path), &dest)
+    let slot = target_slot.unwrap_or(SaveSlotKind::DroidplayShared);
+    save_vault::restore_archive_to_slot(
+        &state.paths,
+        &title_id,
+        &game_title,
+        Path::new(&archive_path),
+        slot,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn migrate_save_between_engines(
+    state: State<'_, AppState>,
+    title_id: String,
+    game_title: String,
+    from_slot: SaveSlotKind,
+    to_slot: SaveSlotKind,
+) -> Result<SaveMigrationReport, String> {
+    save_vault::migrate_between_slots(&state.paths, &title_id, &game_title, from_slot, to_slot)
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn pull_phone_saves(
+    state: State<'_, AppState>,
+    title_id: String,
+    serial: String,
+) -> Result<PhonePullReport, String> {
+    save_adb::pull_phone_saves(&state.paths, &serial, &title_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn push_save_to_phone(
+    state: State<'_, AppState>,
+    title_id: String,
+    game_title: String,
+    serial: String,
+    slot: Option<SaveSlotKind>,
+    archive_path: Option<String>,
+) -> Result<SaveTransferReport, String> {
+    if let Some(arch) = archive_path.as_deref().filter(|s| !s.trim().is_empty()) {
+        save_adb::push_archive_to_phone(&state.paths, Path::new(arch), &title_id, &serial)
+            .map_err(|e| e.to_string())
+    } else {
+        let s = slot.unwrap_or(SaveSlotKind::DroidplayShared);
+        save_adb::push_slot_to_phone(&state.paths, &title_id, &game_title, s, &serial)
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+pub fn launch_game_on_phone(
+    state: State<'_, AppState>,
+    title_id: String,
+    serial: String,
+) -> bool {
+    save_adb::launch_game_on_phone(&state.paths, &serial, &title_id)
 }
 
 #[tauri::command]

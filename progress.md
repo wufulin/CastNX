@@ -263,5 +263,25 @@
    - 在 [windows_engines.rs](windows/crates/castnx-core/src/windows_engines.rs)、[x64_toolchain.rs](windows/crates/castnx-core/src/x64_toolchain.rs)、[toolchain.rs](windows/crates/castnx-core/src/toolchain.rs)、[commands.rs](windows/src-tauri/src/commands.rs) 与 [windows/ui](windows/ui/views.js) 正式开放 `droidplay-x64`（四端同源 `DM_SAVE`，支持 Switch 1/2 完整更新与 DLC），关闭 [feature_list.json](feature_list.json) 中的 `W2`。
 
 ### 下一步
-1. 进入 **Phase W3**（Windows `kirikae` / 特调引擎 ↔ `droidplay-core` ARM64/x64 跨端存档迁移工具；`droidplay-x64` 与 Mac / iOS / Android 已原生共用 `DM_SAVE` 布局）。
+1. 进入 **Phase W3**（Windows `kirikae` / 特调引擎 ↔ `droidplay-core` ARM64/x64 跨端存档迁移工具；`droidplay-x64` 与 Mac / iOS / Android 已原生共用 `DM_SAVE` 布局）（✅ **已完成**，见下方记录）。
 2. 按需向上游 `enjoyerofslop/droidplay-core` 回馈 `patches/windows_x64/` 核心补丁，并继续补充 `W0`（`totk-pc-recomp` / `mkw-recomp`）实测。
+
+---
+
+## 2026-12-09 · Phase W3（ARM64 家族 ↔ Windows 11 x64 跨端存档迁移与双向实机验收）全部完成
+
+### 已完成（详录见 [docs/reviews/phase-w3-save-migration-report.md](docs/reviews/phase-w3-save-migration-report.md)）
+1. **纯 Rust 跨平台存档库与 ADB 同步引擎（`windows/crates/castnx-core/`）**：
+   - 新增 [save_types.rs](windows/crates/castnx-core/src/save_types.rs)、[save_adb.rs](windows/crates/castnx-core/src/save_adb.rs) 并升级 [save_vault.rs](windows/crates/castnx-core/src/save_vault.rs) 与 [paths.rs](windows/crates/castnx-core/src/paths.rs)：完整实现与 Android `GameAppSaves.java` / macOS `SaveVaultManager.swift` 字节兼容的 `saves/<TID>/`（及可选 `saves/<TID>_device/`）便携 ZIP 打包/预览/安全恢复，支持 `droidplay-x64`（`DM_SAVE`）↔ `Cor3Duo/kirikae`（`<tid_lower>/account-0000000070736e65/` 与 `device-*`）↔ 特调平铺包一键双向转换；覆盖前自动写入 `win-snapshots/pre-restore-*.zip` 并清理目标旧文件与残留 `save.work/`；补全 Windows 端 ADB 手机存档拉取、`sha256sum` 校验推送与唤醒手机游戏。
+   - 在 [castnx-core-cli/src/main.rs](windows/crates/castnx-core-cli/src/main.rs) 开放 `save-inspect` / `save-export` / `save-preview` / `save-restore` / `save-migrate` / `save-pull-phone` / `save-push-phone` 全部子命令。
+2. **Windows 启动器跨端存档中心 & macOS 端 Windows 布局兼容**：
+   - 升级 [commands.rs](windows/src-tauri/src/commands.rs)、[main.rs](windows/src-tauri/src/main.rs) 与 [save_center_view.js](windows/ui/save_center_view.js) / [views.js](windows/ui/views.js) / [app.js](windows/ui/app.js) / [bridge.js](windows/ui/bridge.js)，提供三卡片状态总览（`droidplay-x64` / `Kirikae AOT` / `Android 手机`）、一键引擎互转、覆盖前预览与目标槽位切换、SHA-256 手机互推及锁保护历史快照管理。
+   - 增强 macOS [SaveVaultManager.swift](frontend/Sources/CastNXCore/SaveVaultManager.swift) 支持直接导入 Windows `Kirikae` 布局并自动清理 `save.work/`。
+3. **Mac (ARM64) ↔ Win11 (RTX 4060 x64) 实机双向迁移与读档验收通过（《宝可梦 剑》v1.3.2）**：
+   - **Mac → Win11**：本机 Apple Silicon `P剑.app` 实机创建训练家 `CastNX` 并在化朗镇保存 `save/main`（`1,603,146 B`，`00:07`，SHA-256 `5b0ef6ca…`）→ 导出便携 ZIP → Win11 `castnx-core-cli.exe` 恢复至 `droidplay-x64` 并同步迁移至 `Kirikae`（两处 SHA-256 均精确为 `5b0ef6ca…`）→ Win11 RTX 4060 `PokemonSword-W2` 实机跳过语言选择直接进客厅读档（`REPORT` 确认上一次记录 `2026/12/09 00:07`），移动并写出新版 Win11 存档（`00:20`，SHA-256 变更为 `5270ffbd…`）。
+   - **Win11 → Mac**：Win11 导出新版 ZIP 回传 Mac 并恢复（自动写入 `pre-restore-0100ABF008968000-*.zip` 保留原 `00:07` Mac 存档）→ Mac `P剑.app` 实机读档进客厅，`REPORT` 画面清晰显示 **`上一次的记录 2026/12/09 00:20`**。
+4. **关闭 `W3`**：已在 [feature_list.json](feature_list.json) 将 `W3` 状态更新为 `done`（全项目 28 项任务已完成 27 项，仅余 `W0` 待补充单作特调实测）。
+
+### 下一步
+1. 推送 `phase-w3-save-migration` 分支并创建 PR 合入 `main`。
+2. 按需收尾 `W0`（补充 `totk-pc-recomp` / `mkw-recomp` 实测或收敛 `W0` 范围）并打标发布新版本。

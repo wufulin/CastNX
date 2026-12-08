@@ -1,4 +1,5 @@
 // Pure HTML view renderers for CastNX Windows 11 x64 Launcher (tokens.css + design spec §4).
+import { renderSaveCenterModal } from "./save_center_view.js";
 
 export function esc(str) {
   return String(str ?? "")
@@ -318,7 +319,7 @@ export function renderExportView(state) {
 
             ${showCrossArchSaveWarn ? `
               <div class="banner-warn">
-                ⚠ 跨引擎存档提示：${esc(selectedWinEngine.shortName)} 与 Android（droidplay-core / dm/host）目前使用独立存档布局，互推转换将在 Phase W3 提供。
+                ⚠ 跨引擎存档提示：${esc(selectedWinEngine.shortName)} 与 Android（droidplay-core / dm/host）使用独立存档目录；可在「存档中心」一键双向转换并自动写入回滚备份。
               </div>
             ` : ""}
 
@@ -568,34 +569,7 @@ export function renderModal(state) {
   }
 
   if (modal.kind === "saves") {
-    const game = state.selectedGame;
-    const snaps = modal.snapshots || [];
-    return `
-      <div class="modal-card wide">
-        <h3>跨端存档中心 · ${esc(game?.title || "")}</h3>
-        <p class="modal-sub">
-          所有本地快照使用纯 Rust ZIP 校验并在覆盖前自动写入 <span class="mono">pre-restore-*.zip</span> 回滚备份。
-          Windows（Kirikae / 特调）与 Android（droidplay-core）之间的跨架构存档自动转换归入 Phase W3。
-        </p>
-        <div class="section-label">已存档快照（${snaps.length}）</div>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${snaps.length === 0
-            ? `<div class="space-row"><span style="color:var(--castnx-color-text-secondary)">暂无备份快照。在手机游戏暂停菜单 ≡ 点「导出存档」后即可在此管理。</span></div>`
-            : snaps.map((sn) => `
-              <div class="space-row">
-                <span class="chip ${sn.origin === "preRestore" ? "warn" : "ok"}">${sn.origin === "preRestore" ? "恢复前备份" : sn.origin === "phone" ? "手机导出" : "Windows"}</span>
-                <div style="flex:1;min-width:0">
-                  <div class="mono" style="font-size:12.5px;font-weight:700">${esc(sn.fileName)}</div>
-                </div>
-                <b class="mono">${formatBytes(sn.sizeBytes)}</b>
-              </div>
-            `).join("")}
-        </div>
-        <div class="modal-footer">
-          <button class="btn md primary" data-action="close-modal">关闭</button>
-        </div>
-      </div>
-    `;
+    return renderSaveCenterModal(state, esc, formatBytes);
   }
 
   return "";

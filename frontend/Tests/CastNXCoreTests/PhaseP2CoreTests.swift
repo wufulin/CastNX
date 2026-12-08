@@ -285,4 +285,48 @@ final class PhaseP2CoreTests: XCTestCase {
             )
         }
     }
+
+    func testSaveVaultRestoresWindowsKirikaeLayoutAndCleansSaveWork() async throws {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("castnx-w3-kirikae-mac-\(UUID().uuidString)", isDirectory: true)
+        let paths = CastNXPaths(root: tmp)
+        try paths.ensureBaseDirectories()
+        defer { try? fm.removeItem(at: tmp) }
+
+        let tid = "0100ABF008968000"
+        let stage = tmp.appendingPathComponent("kirikae-src", isDirectory: true)
+        let kAcct = stage.appendingPathComponent("0100abf008968000/account-0000000070736e65", isDirectory: true)
+        let kDev = stage.appendingPathComponent("0100abf008968000/device-0000000000000000", isDirectory: true)
+        try fm.createDirectory(at: kAcct, withIntermediateDirectories: true)
+        try fm.createDirectory(at: kDev, withIntermediateDirectories: true)
+        try Data("win-kirikae-main".utf8).write(to: kAcct.appendingPathComponent("main"))
+        try Data("win-kirikae-dev".utf8).write(to: kDev.appendingPathComponent("device.bin"))
+
+        let zipURL = tmp.appendingPathComponent("kirikae-0100ABF008968000.zip")
+        let zipRes = await SystemCommandRunner().run(
+            executable: "/usr/bin/zip",
+            arguments: ["-rq", zipURL.path, "0100abf008968000"],
+            workingDirectory: stage,
+            timeoutSeconds: 30
+        )
+        XCTAssertTrue(zipRes.succeeded)
+
+        // Plant a stale save.work directory to confirm restore cleans it
+        let workDir = try paths.saveDirectory(for: tid).appendingPathComponent("save.work", isDirectory: true)
+        try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+        try Data("stale".utf8).write(to: workDir.appendingPathComponent("main"))
+
+        let vault = SaveVaultManager(paths: paths)
+        let report = try await vault.restoreArchiveToMac(
+            archiveURL: zipURL,
+            titleID: tid,
+            gameTitle: "Pokemon Sword"
+        )
+        XCTAssertEqual(report.restoredFileCount, 2)
+        let acctDir = try paths.macAccountSaveDirectory(for: tid)
+        let devDir = try paths.macDeviceSaveDirectory(for: tid)
+        XCTAssertEqual(try Data(contentsOf: acctDir.appendingPathComponent("main")), Data("win-kirikae-main".utf8))
+        XCTAssertEqual(try Data(contentsOf: devDir.appendingPathComponent("device.bin")), Data("win-kirikae-dev".utf8))
+        XCTAssertFalse(fm.fileExists(atPath: workDir.path), "Stale save.work/ must be cleared on restore")
+    }
 }
