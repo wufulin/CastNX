@@ -41,7 +41,10 @@ def sha256_file(path: Path) -> str:
 def hash_java_sources(java_dir: Path) -> tuple[str, list[str]]:
     if not java_dir.is_dir():
         raise FileNotFoundError(f"Java source directory not found: {java_dir}")
-    files = sorted(p for p in java_dir.rglob("*.java") if p.is_file())
+    files = sorted(
+        (p for p in java_dir.rglob("*.java") if p.is_file()),
+        key=lambda p: p.relative_to(java_dir).as_posix(),
+    )
     if not files:
         raise FileNotFoundError(f"No .java files found under {java_dir}")
     h = hashlib.sha256()

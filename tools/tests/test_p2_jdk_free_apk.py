@@ -35,10 +35,14 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
         """Pack a CastNX standalone game APK with PATH stripped of JDK/SDK and no --sdk argument."""
         tid = "0100A3501946E000"
         no_jdk_env = {
-            "PATH": "/usr/bin:/bin",
+            "PATH": (os.environ.get("SYSTEMROOT", r"C:\Windows") + r"\System32") if os.name == "nt" else "/usr/bin:/bin",
             "HOME": os.environ.get("HOME", ""),
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        if os.name == "nt":
+            for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA"):
+                if k in os.environ:
+                    no_jdk_env[k] = os.environ[k]
         with tempfile.TemporaryDirectory(prefix="castnx-p2-nojdk-") as td:
             d = Path(td)
             so_path = d / f"libdmhost_{tid}.so"
@@ -134,7 +138,14 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
                     self.assertEqual(za.returncode, 0, za.stdout + za.stderr)
 
     def test_two_games_packaged_without_jdk_have_distinct_castnx_packages(self) -> None:
-        no_jdk_env = {"PATH": "/usr/bin:/bin", "HOME": os.environ.get("HOME", "")}
+        no_jdk_env = {
+            "PATH": (os.environ.get("SYSTEMROOT", r"C:\Windows") + r"\System32") if os.name == "nt" else "/usr/bin:/bin",
+            "HOME": os.environ.get("HOME", ""),
+        }
+        if os.name == "nt":
+            for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA"):
+                if k in os.environ:
+                    no_jdk_env[k] = os.environ[k]
         tids = ("0100A3501946E000", "0100ABF008968000")
         with tempfile.TemporaryDirectory(prefix="castnx-p2-dual-") as td:
             d = Path(td)

@@ -927,7 +927,7 @@ index 0000000..a8b66ae
 +
 +def hash_java_sources(java_dir: Path) -> str:
 +    h = hashlib.sha256()
-+    for p in sorted(java_dir.rglob("*.java")):
++    for p in sorted(java_dir.rglob("*.java"), key=lambda item: item.relative_to(java_dir).as_posix()):
 +        if not p.is_file():
 +            continue
 +        rel = p.relative_to(java_dir).as_posix()

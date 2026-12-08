@@ -107,6 +107,14 @@ GPU1:
         self.assertEqual(stats["fps_max"], 30.0)
         self.assertEqual(stats["native_ratio_pct_p50"], 98.8)
 
+        v012_stats = W0.parse_kirikae_stats(
+            "kirikae: [  10s] 0 frames (0.0 fps, 0.0 without the limit, longest 0 ms), GPU: 3 submits; 1474560 native calls, 95711232 interpreted\n"
+            "kirikae: [  40s] 120 frames (12.0 fps, 18.5 without the limit, longest 90 ms), GPU: 4 submits; 8633344 native calls, 395687936 interpreted\n"
+        )
+        self.assertEqual(v012_stats["sample_count"], 2)
+        self.assertEqual(v012_stats["unthrottled_fps_p50"], 9.25)
+        self.assertAlmostEqual(v012_stats["native_ratio_pct_p50"], 1.83, places=2)
+
     def test_w0_record_and_honest_report_rendering(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)

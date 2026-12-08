@@ -179,5 +179,26 @@
 - `swift test --package-path frontend`：**PASSED**（0 失败）
 
 ### 下一步（切至 RTX 4060 Windows 11 x64 机器执行）
-1. 在 RTX 4060 机器拉取本分支，执行 `powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1` 完成 Windows 11 x64 原生编译、测试与宿主/Vulkan 1.3 画像采集，并启动 `castnx-win.exe` 实机体验。
-2. 按 [docs/06-windows-w1-design.md](docs/06-windows-w1-design.md) 第 5 节执行 **W0** 候选引擎（`kirikae`、`totk-pc-recomp`、`mkw-recomp`）实机基准并用 `tools/w0_benchmark.py render-report` 生成 `docs/reviews/phase-w0-benchmark-report.md`，随后更新 `feature_list.json` 关闭 `W0` 与 `W1`。
+1. 在 RTX 4060 机器拉取本分支，执行 `powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1` 完成 Windows 11 x64 原生编译、测试与宿主/Vulkan 1.3 画像采集，并启动 `castnx-win.exe` 实机体验（✅ 已在 `wufulin win11` 跑通，见下方记录）。
+2. 按 [docs/06-windows-w1-design.md](docs/06-windows-w1-design.md) 第 5 节执行 **W0** 候选引擎（`kirikae`、`totk-pc-recomp`、`mkw-recomp`）实机基准并用 `tools/w0_benchmark.py render-report` 生成 `docs/reviews/phase-w0-benchmark-report.md`（⏳ `kirikae` 已在《宝可梦 剑》完成 Pass 1 + Pass 2 PGO 实测并出报告，`totk-pc-recomp` / `mkw-recomp` 待补测）。
+
+---
+
+## 2026-12-08 · RTX 4060 Windows 11 x64 实机联调（W1 原生构建验收 + W0 Kirikae Pass 1/2 PGO 基准）
+
+### 已完成（详录见 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)）
+1. **远程环境部署与 W1 Windows 11 x64 原生构建全绿**：
+   - 在 `wufulin win11`（`NVIDIA GeForce RTX 4060 Laptop GPU` / Vulkan `1.3.278` / `20` 线程 / `31.63 GiB` RAM，数据与工具链全部隔离在 `D:`）注册 Paseo 工作区 `CastNX · Win11 4060 (Phase W)`（`D:\CastNX`），完成 Rust `1.100.1`、VS 2022 Build Tools C++（`D:\BuildTools`）、`.NET SDK 10.0.404`、`droidplay-core`（9 补丁）与 `Cor3Duo/kirikae v0.1.2` 就绪。
+   - `tools\windows_verify.ps1` 全 5 步通过（`ci_check.py`、`engine.py check`、`w0_benchmark.py profile`、`cargo test` 26/26、`cargo build -p castnx-win` 6m 27s 产出 `castnx-win.exe`）；实机启动 `castnx-win.exe` 验证 WebView2 窗口（`TITLE=CastNX`）正常运行并优雅退出。
+2. **W0 · `Cor3Duo/kirikae v0.1.2`《宝可梦 剑》（`0100ABF008968000` v1.0.0）Pass 1 + Pass 2 PGO 实测**：
+   - 经局域网传入完整《宝可梦 剑》本体 XCI（`10,622,726,144 B`）、更新 NSP（`3,145,514,571 B`）与 2 个 DLC，使用 `.NET 10` `nx_extract.exe` 解密后 `kirikae info` 测得 **`9,795,824` 条 ARM64 指令中 `97.39%` 静态提升**。
+   - **Pass 1（无 `.profile`）**：冷构建 **`204.95 s`**（`418.42 MiB` EXE，单轮空间 `21.16 GiB`）；RTX 4060 Vulkan 正常初始化，`43.6 s` 抵达 `hid 525`、`45.5 s` 在 `friend:u` cmd 0 桩函数处空指针崩溃（`nn::friends::GetFriendList`），产出 `1,213 B` `.profile`。
+   - **Pass 2（使用 Pass 1 `.profile` PGO）**：热缓存重编仅 **`86.44 s`**（**2.37× 提速**），启动至 Vulkan / `hid 525` 由 `43.6 s` 降至 **`3.1 s`（14.06× 提速）**；核验 `kirikae` 源码确认 `KIRIKAE_SAVES` 环境变量直控存档根目录。
+3. **现场捕获并修复 4 项 Windows 真机跨平台问题**：
+   - 双显卡 Optimus 核显/独显优先级与 Git GNU `link.exe` 误判（`b2ec917`）；
+   - 修复 [tools/build_dex_template.py](tools/build_dex_template.py) 与 `patches/android/0005`（`mkapk.py`）在 Windows `WindowsPath` 大小写不敏感排序下导致的 `classes.dex` 模板 SHA-256 漂移，使 Windows 11 无需 Mac/JDK 即可通过全部 15 项 Python 测试；
+   - 扩展 [tools/w0_benchmark.py](tools/w0_benchmark.py) 解析 Kirikae v0.1.2 真实日志（`native calls, ... interpreted` / `without the limit`）并修正 MSVC 未装文案。
+
+### 下一步
+1. 若要补齐 W0 其余两款特调引擎，可在 `wufulin win11` 传入《王国之泪》1.2.1 与《马力欧卡丁车世界》实测 `totk-pc-recomp` / `mkw-recomp` 并回填 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)。
+2. 针对 Kirikae 实测暴露的 `friend:u` cmd 0 缺失桩，评估通过 Kirikae `--plugin`（或上游 PR）补齐空好友服务，并启动 **W1 Windows 实机双出包验收**（`castnx-win.exe` 界面内出 Windows `.exe` 与免 JDK Android `.apk`）。

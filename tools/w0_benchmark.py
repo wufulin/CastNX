@@ -132,8 +132,12 @@ def parse_kirikae_stats(log_text: str) -> dict[str, Any]:
     native_pct_samples: list[float] = []
 
     fps_re = re.compile(r"(\d+(?:\.\d+)?)\s*fps", re.IGNORECASE)
-    unthrot_re = re.compile(r"\((\d+(?:\.\d+)?)\s*(?:unthrottled|fps)", re.IGNORECASE)
+    unthrot_re = re.compile(
+        r"(?:(\d+(?:\.\d+)?)\s+without\s+the\s+limit|\((\d+(?:\.\d+)?)\s*unthrottled)",
+        re.IGNORECASE,
+    )
     native_re = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*native", re.IGNORECASE)
+    calls_re = re.compile(r"(\d+)\s+native\s+calls?\s*,\s*(\d+)\s+interpreted", re.IGNORECASE)
 
     for line in log_text.splitlines():
         m_fps = fps_re.search(line)
@@ -141,10 +145,20 @@ def parse_kirikae_stats(log_text: str) -> dict[str, Any]:
             fps_samples.append(float(m_fps.group(1)))
         m_un = unthrot_re.search(line)
         if m_un:
-            unthrottled_samples.append(float(m_un.group(1)))
+            val = m_un.group(1) or m_un.group(2)
+            if val is not None:
+                unthrottled_samples.append(float(val))
         m_nat = native_re.search(line)
         if m_nat:
             native_pct_samples.append(float(m_nat.group(1)))
+        else:
+            m_calls = calls_re.search(line)
+            if m_calls:
+                native_calls = int(m_calls.group(1))
+                interp_calls = int(m_calls.group(2))
+                total = native_calls + interp_calls
+                if total > 0:
+                    native_pct_samples.append(round((native_calls / total) * 100.0, 2))
 
     def _median(vals: list[float]) -> float | None:
         if not vals:
@@ -460,7 +474,7 @@ def render_markdown_report(host_profile: dict[str, Any] | None, records: list[di
             f"| GPU / Vulkan 版本 | {_fmt(vk.get('device_name'))} · Vulkan {_fmt(vk.get('api_version'))}（驱动 {_fmt(vk.get('driver_info'))}） |",
             f"| 关键 Vulkan 扩展 | `VK_EXT_external_memory_host`: {exts.get('VK_EXT_external_memory_host', '未测')} · `VK_EXT_mesh_shader`: {exts.get('VK_EXT_mesh_shader', '未测')} |",
             f"| 磁盘可用空间 | {_fmt(free_gib, ' GiB')} |",
-            f"| Rust / MSVC / .NET 10 / OpenSSL | Rust: {(tc.get('rustc') or {}).get('version') or '未装'} · MSVC: {'已就绪' if (tc.get('msvc') or {}).get('present') else '未测'} · .NET: {(tc.get('dotnet') or {}).get('version') or '未装'} · OpenSSL: {'已就绪' if (tc.get('openssl') or {}).get('present') else '未装'} |",
+            f"| Rust / MSVC / .NET 10 / OpenSSL | Rust: {(tc.get('rustc') or {}).get('version') or '未装'} · MSVC: {'已就绪' if (tc.get('msvc') or {}).get('present') else '未装'} · .NET: {(tc.get('dotnet') or {}).get('version') or '未装'} · OpenSSL: {'已就绪' if (tc.get('openssl') or {}).get('present') else '未装'} |",
             "",
         ])
     else:

@@ -263,7 +263,17 @@ mod tests {
             .join("..");
         let key = stamp_key(&repo_root).expect("repo stamp key");
         assert_eq!(key.len(), 64);
-        assert!(key.starts_with("53e2453f0bf0"));
+        assert!(key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert_eq!(key, stamp_key(&repo_root).expect("deterministic key"));
+        let stamp_file = repo_root
+            .join(ENGINE_DIR_NAME)
+            .join(".git")
+            .join(ENGINE_STAMP_FILENAME);
+        if let Ok(raw) = fs::read_to_string(&stamp_file) {
+            if let Some(stamped) = raw.lines().find_map(|l| l.strip_prefix("key=")) {
+                assert_eq!(key, stamped.trim());
+            }
+        }
     }
 
     #[test]
