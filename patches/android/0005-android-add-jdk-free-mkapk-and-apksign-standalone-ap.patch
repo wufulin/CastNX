@@ -21,7 +21,7 @@ new file mode 100644
 index 0000000..bd42aef
 --- /dev/null
 +++ b/dm/android/tools/apksign.py
-@@ -0,0 +1,502 @@
+@@ -0,0 +1,514 @@
 +# MIT License
 +# Copyright (c) 2026 seedds (from shirai91/nx2android nxnative/dm/android/apk/apksign.py)
 +#
@@ -180,7 +180,19 @@ index 0000000..bd42aef
 +
 +
 +def _find_openssl() -> str | None:
-+    for cand in ("/usr/bin/openssl", shutil.which("openssl")):
++    cands: list[str | None] = []
++    if os.name == "nt":
++        cands.extend([
++            r"C:\Program Files\Git\usr\bin\openssl.exe",
++            r"C:\Program Files (x86)\Git\usr\bin\openssl.exe",
++        ])
++        local = os.environ.get("LOCALAPPDATA", "")
++        if local:
++            cands.append(str(Path(local) / r"Programs\Git\usr\bin\openssl.exe"))
++    else:
++        cands.extend(["/usr/bin/openssl", "/opt/homebrew/bin/openssl"])
++    cands.append(shutil.which("openssl"))
++    for cand in cands:
 +        if cand and os.path.isfile(cand) and os.access(cand, os.X_OK):
 +            return cand
 +    return None
