@@ -455,18 +455,24 @@ pub fn probe_toolchains(
         }
 
         let py = find_python_binary(paths);
-        resolved.python_path = py.as_ref().map(|p| p.to_string_lossy().to_string());
+        let py_ver = py.as_deref().and_then(probe_python_version);
+        let py_ok = py_ver.as_deref().is_some_and(|v| version_at_least(v, 3, 12));
+        resolved.python_path = if py_ok {
+            py.as_ref().map(|p| p.to_string_lossy().to_string())
+        } else {
+            None
+        };
         components.push(ToolchainComponentStatus {
             id: "python".into(),
             name: "Python 3.12+ 隔离环境".into(),
-            is_ready: py.is_some(),
-            resolved_path: resolved.python_path.clone(),
-            detail: if py.is_some() {
-                "Python 已就绪".into()
-            } else {
-                "需要 Python 3.12+（运行 droidplay-core 与免 JDK mkapk）".into()
+            is_ready: py_ok,
+            resolved_path: py.as_ref().map(|p| p.to_string_lossy().to_string()),
+            detail: match py_ver.as_deref() {
+                Some(v) if py_ok => format!("Python {v} 已就绪"),
+                Some(v) => format!("当前为 Python {v}，droidplay-core 需要 Python 3.12+"),
+                None => "需要 Python 3.12+（运行 droidplay-core 与免 JDK mkapk）".into(),
             },
-            fix_kind: if py.is_some() {
+            fix_kind: if py_ok {
                 None
             } else {
                 Some(WindowsToolchainFixKind::SetupPythonVenv)
@@ -681,6 +687,21 @@ fn find_android_sdk_dir(paths: &CastNXPaths) -> Option<PathBuf> {
     cands
         .into_iter()
         .find(|p| p.join("platform-tools").is_dir() || p.join("ndk").is_dir())
+}
+
+fn probe_python_version(py: &Path) -> Option<String> {
+    let out = Command::new(py).arg("--version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let raw = format!(
+        "{} {}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    raw.split_whitespace()
+        .find(|tok| tok.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        .map(str::to_string)
 }
 
 fn find_python_binary(paths: &CastNXPaths) -> Option<PathBuf> {
