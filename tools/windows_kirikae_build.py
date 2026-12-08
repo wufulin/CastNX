@@ -141,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repo-root", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--profile", default=None, help="Optional .profile path for PGO rebuild")
     ap.add_argument("--auto-profile", action="store_true", help="Reuse *.profile found in --out if present")
+    ap.add_argument("--no-plugin", action="store_true", help="Disable CastNX MIT friend:u Kirikae plugin")
     args = ap.parse_args(argv)
 
     tid = BC.normalize_title_id(args.title_id)
@@ -168,6 +169,20 @@ def main(argv: list[str] | None = None) -> int:
     cmd = [args.kirikae, "build", str(kirikae_input), "-o", str(out_dir)]
     if profile:
         cmd.extend(["--profile", profile])
+    if not args.no_plugin:
+        stager = repo_root / "tools" / "kirikae_plugins" / "stage_plugin.py"
+        if stager.is_file():
+            try:
+                sys.path.insert(0, str(stager.parent))
+                import stage_plugin  # type: ignore
+                staged = stage_plugin.stage_plugin(
+                    Path(args.kirikae),
+                    data_root / "build-work" / "castnx-friend-plugin",
+                )
+                cmd.extend(["--plugin", str(staged)])
+                print(f"[CastNX] 启用 MIT 离线 friend:* 插件：{staged}", flush=True)
+            except Exception as exc:
+                print(f"[CastNX] 警告：跳过 friend:* 插件（{exc}）", file=sys.stderr, flush=True)
 
     env = os.environ.copy()
     env.setdefault("CASTNX_DATA_DIR", str(data_root))

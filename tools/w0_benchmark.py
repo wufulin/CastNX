@@ -339,6 +339,8 @@ def cmd_kirikae(args: argparse.Namespace) -> int:
     build_cmd = [args.kirikae, "build", args.input, "-o", str(game_out)]
     if args.profile:
         build_cmd.extend(["--profile", args.profile])
+    if args.plugin:
+        build_cmd.extend(["--plugin", args.plugin])
 
     t0 = time.monotonic()
     res = subprocess.run(
@@ -558,6 +560,7 @@ def build_parser() -> argparse.ArgumentParser:
     sk.add_argument("--game-name", required=True, help="Game display name")
     sk.add_argument("--game-version", default=None)
     sk.add_argument("--profile", default=None, help="Optional .profile path for 2nd PGO pass")
+    sk.add_argument("--plugin", default=None, help="Optional Kirikae --plugin crate directory")
     sk.add_argument("--run-seconds", type=int, default=0, help="Optional timed KIRIKAE_STATS=1 run seconds")
     sk.add_argument("--stats-input", default=None, help="Optional KIRIKAE_INPUT script")
     sk.add_argument("--out", required=True, help="Output directory for build and benchmark.json")
