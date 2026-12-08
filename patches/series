@@ -11,3 +11,8 @@ android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch
 apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch
 apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch
 apple/0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch
+windows_x64/0001-tools-add-x64-target-to-nso_asm-and-Windows-fallback.patch
+windows_x64/0002-host-add-DM_X64-JIT-bridge-constructor-registration-.patch
+windows_x64/0003-gfx_vk-add-Win32-surface-discrete-GPU-selection-and-.patch
+windows_x64/0004-windows_x64-add-dynarmic-JIT-host-Win32-Vulkan-front.patch
+windows_x64/0005-scripts-add-build_windows_x64_from_nsp.py-packer-for.patch

@@ -87,3 +87,17 @@
   - `windows/crates/castnx-core` 为纯 Rust 跨平台核心层（零 GUI 依赖），与 macOS `CastNXCore` 保持标识、路径隔离、`EngineLayout` SHA-256 stamp key、输入归组、D-004 密钥门禁、锁存档清理等规则一致；
   - `windows/ui/` 严格保持离线零外部网络依赖，使用本地 `tokens.css` 与 `Manrope-Variable.ttf`；
   - Windows 端 Android 免 JDK 打包需额外识别 Git for Windows 自带的 `openssl.exe`（`C:\Program Files\Git\usr\bin\openssl.exe` 等）或回退 `keytool`，由 `castnx-core` 探针与自检显式覆盖。
+
+## D-010 · Phase W2 Windows 11 x64 四端同源宿主路线：`droidplay-core` + `dynarmic`（2026-12-08）
+
+- **背景**：W0 实测表明 `Cor3Duo/kirikae v0.1.2` 在《宝可梦 剑》上虽可通过 MIT `friend:*` 插件 + 合并 PGO 达成 `1920×1080` 首帧呈出与 `100.0%` Native 命中，但受上游事件句柄生命周期缺陷阻塞，尚未达到稳定进局；同时 `kirikae` 拥有独立的 Rust HLE 与存档目录，与 ARM64 三端不共享 Profile 或存档。上游 `enjoyerofslop/droidplay-core` 已发布 [plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md) 蓝图但尚未落地代码。
+- **选项**：
+  1. **沿上游 `dm/windows_x64/` 蓝图共建 `droidplay-core` Windows x64 宿主（`llvm-mingw` + `lioncash/dynarmic` + 1:1 `fastmem_pointer=0` + `svc #(0x4000+id); ret` AAPCS64↔Win64 桥 + 复用 `dm/host` 与 `gfx_vk.c`）**，改动固化为本仓 `patches/windows_x64/` 补丁队列并优先回馈上游；
+  2. 继续在 CastNX 内部修补 `kirikae` 上游运行时分叉；
+  3. 从零编写全新的 x64 HLE/图形宿主。
+- **结论**：选 **1**（完全遵循 D-001「不重写引擎、优先回馈上游」与 D-008「仅支持 Windows 11 x64」）。
+- **核心技术定案**：
+  - **工具链与许可证**：使用便携版 `mstorsjo/llvm-mingw`（`x86_64-w64-mingw32` UCRT，ISC / Apache-2.0 with LLVM exception，内置 `clang`/`clang++`/`lld`/`winpthreads`，零 UAC 安装至用户工具目录）编译 `dm/host`（`-std=gnu11`）与 `lioncash/dynarmic`（**0BSD**，仅额外引入 header-only Boost **BSL-1.0**），全链路无 GPL/AGPL。
+  - **1:1 内存模型**：配置 `dynarmic::A64::UserConfig::fastmem_pointer = 0`（`r13 = 0`），使 guest 虚拟地址与宿主指针严格 1:1 一致；配合 Windows 向量化异常处理（VEH，`AddVectoredExceptionHandler`）优先于 dynarmic 的 SEH 捕获 `PAGE_READONLY` 写故障，直接支持 `nvn_dirty.c` 脏页写保护追踪。
+  - **AAPCS64 ↔ Win64 桥接与 `DM_TARGET=x64`**：`patch_nso.py` 新增 `DM_TARGET=x64`（保留 `CUTS`/`MATCH_CUTS`/`OBS`/`SPIN`/`FRAME_STEP`，跳过由 dynarmic 原生处理的 `x18`/`tpidr`/`svc`/`cntpct` 改写）；所有 1,149 个 HLE/libc 导入与 ~477 个 NVN 入口统一映射到 8 字节 guest 桥接桩 `svc #(0x4000 + id); ret`，经由构建期生成的类型安全适配器转发至宿主 x64 函数；宿主回调 guest（`nnMain`、`DT_INIT`、`CreateSystemEvent`、音频/分配器回调）经哨兵 `LR` 与可重入嵌套 `Jit` 池完成。
+  - **严格阶段门禁**：先在 RTX 4060 真机完成 **Phase W2.0（`dynarmic` 最小 Spike）** 验证 5 项底层不变量，通过后再进入 **W2.1（`gfx_null.c` 无头启动至帧循环）**、**W2.2（Win32 窗口 + `gfx_vk.c` Vulkan 渲染 + WASAPI + XInput）**与 **W2.3（打包器 + Windows 启动器 `droidplay-x64` 可选引擎接入）**。

@@ -240,4 +240,28 @@
 
 ### 下一步
 1. 可向 `Cor3Duo/kirikae` 上游反馈 `services::register` 插件服务钩子、`friend:u` 离线空服务与 `0x20046` 事件句柄复现日志；或补充《王国之泪》1.2.1 /《马力欧卡丁车世界》实测以闭环 `W0`。
-2. 进入 **Phase W2 / W3**（`droidplay-core` x64 宿主与 Windows ↔ ARM64 跨端存档迁移）。
+2. 进入 **Phase W2 / W3**（`droidplay-core` x64 宿主与 Windows ↔ ARM64 跨端存档迁移）（✅ **Phase W2 已完成**，见下方记录）。
+
+---
+
+## 2026-12-08 · Phase W2（`droidplay-core` Windows 11 x64 四端同源宿主 `droidplay-x64`）全链路落地与 RTX 4060 实机验收通过
+
+### 已完成（详录见 [docs/reviews/phase-w2-droidplay-x64-report.md](docs/reviews/phase-w2-droidplay-x64-report.md)）
+1. **架构决策与许可合规（D-010）**：
+   - 追加决策 [D-010](docs/05-decision-log.md) 与设计文档 [docs/07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md)，选定 `llvm-mingw`（UCRT x86_64 Clang，ISC / Apache-2.0 WITH LLVM-exception）+ `lioncash/dynarmic`（0BSD）+ `Boost` 头文件（BSL-1.0），同步更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)。
+2. **W2.0 · `dynarmic` 探针验证**：
+   - 在 `wufulin win11`（`D:\CastNX-Data\toolchains\`）编译安装 `dynarmic`（`a41c3802`）与 `llvm-mingw`（Clang 23.1.7），`t_x64_spike.cpp` **6/6** 通过（含真实《宝可梦 剑》`sdk` `strlen`、TLS/SVC、10 参+浮点+嵌套回调用、4 线程 `ExclusiveMonitor` 与 VEH `PAGE_READONLY` 脏页追踪）。
+3. **W2.1 · `dm/windows_x64/` 核心宿主与无头启动**：
+   - 新增 `DM_TARGET=x64` 改写支持（`nso_asm.py`/`patch_nso.py`）、29 个 Darwin/POSIX 兼容头、`plat_windows.c`、`x64_bridge.{h,c}`、`x64_jit.{h,cpp}`、743 槽 NVN 适配器生成器及 `libvpx` 通用 C 配置生成器，并在共享 `dm/host` + `hle_nvn.c` 完成 `constructor(101)` 注册顺序、`dm_x64_thread_exit` 优雅退线程与 NTFS 事务存档恢复适配。
+   - 无头启动（`DM_GFX=null`）实测《宝可梦 剑》v1.3.2 + 2 DLC 102.1 ms 加载 4 模块（`426` 强制接管、`stubs=0`），稳态呈出 600+ 帧（p50 `33.60 ms`），0 `[RED]`。
+4. **W2.2 · Win32 Vulkan 渲染 + WASAPI 音频 + XInput/键盘（RTX 4060 实机 3D 验证）**：
+   - 复用 `dm/android/gfx_vk.c`（最小化 `VK_KHR_win32_surface` 守卫 + 双显卡独立 GPU 优先选择，支持 `DM_VK_GPU` 覆盖），新增 `vk_driver_win.c`、`front_windows.c`（Win32 窗口、sRGB 交换链、XInput 4 手柄与键盘映射）与 `audio_wasapi.c`（WASAPI 共享事件模式 + 无设备静默回退）。
+   - **RTX 4060 实机 60 s 3D 实测**：完整通过语言选择 → 角色确认 → 存档提示 → 伽勒尔体育场洛兹 3D 开场过场，1920×1080 锁定 **`30.0 FPS`（p50 `33.35 ms` / p95 `41.12 ms`）**，GPU 负载 **`3.63–11.65 ms`**（热缓存复启仅 **`1.79 ms`**），`143` 条图形管线 0 失败并落盘 `1.28 MB` `pipeline.cache`（热启动 `157 ms` 重建，提速 ~15×），`10,000` 次 WASAPI 5 ms 音频回调 **`0` underrun / `0.0 ms` 补零**，6 张 1920×1080 实机截图目视核验零瑕疵。
+5. **W2.3 · 打包脚本、锁版本补丁队列与 Windows 启动器开放 `droidplay-x64`**：
+   - 新增 `engine/scripts/build_windows_x64_from_nsp.py`（复用 `build-seeds`、`DM_TARGET=x64` 重写与 Vulkan SPIR-V 缓存），实机 40 s 产出 `PokemonSword-W2`（`14.36 MiB` EXE + `castnx-win.json` + `Launch.bat` + `README-SELF-USE-ONLY.txt`）并通过 `Launch.bat` 冒烟启动。
+   - 全量导出 5 份规范补丁至 `patches/windows_x64/` 并登记于 [patches/series](patches/series) 与 [patches/README.md](patches/README.md)，`python3 -B tools/engine.py sync --force && python3 -B tools/engine.py check` **17/17 补丁零漂移通过**。
+   - 在 [windows_engines.rs](windows/crates/castnx-core/src/windows_engines.rs)、[x64_toolchain.rs](windows/crates/castnx-core/src/x64_toolchain.rs)、[toolchain.rs](windows/crates/castnx-core/src/toolchain.rs)、[commands.rs](windows/src-tauri/src/commands.rs) 与 [windows/ui](windows/ui/views.js) 正式开放 `droidplay-x64`（四端同源 `DM_SAVE`，支持 Switch 1/2 完整更新与 DLC），关闭 [feature_list.json](feature_list.json) 中的 `W2`。
+
+### 下一步
+1. 进入 **Phase W3**（Windows `kirikae` / 特调引擎 ↔ `droidplay-core` ARM64/x64 跨端存档迁移工具；`droidplay-x64` 与 Mac / iOS / Android 已原生共用 `DM_SAVE` 布局）。
+2. 按需向上游 `enjoyerofslop/droidplay-core` 回馈 `patches/windows_x64/` 核心补丁，并继续补充 `W0`（`totk-pc-recomp` / `mkw-recomp`）实测。

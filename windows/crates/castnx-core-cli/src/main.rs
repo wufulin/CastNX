@@ -37,13 +37,19 @@ fn main() -> ExitCode {
         }
         "probe" => {
             let repo = args.get(1).map(PathBuf::from);
+            let eng = match args.get(2).map(String::as_str) {
+                Some("kirikae") => WindowsEngineOption::Kirikae,
+                Some("totk") | Some("totk-pc-recomp") => WindowsEngineOption::TotkPcRecomp,
+                Some("mkw") | Some("mkw-recomp") => WindowsEngineOption::MkwRecomp,
+                _ => WindowsEngineOption::DroidplayX64,
+            };
             let paths = CastNXPaths::resolved();
             let report = toolchain::probe_toolchains(
                 &paths,
                 repo.as_deref(),
                 true,
                 true,
-                Some(WindowsEngineOption::Kirikae),
+                Some(eng),
             );
             println!("{}", serde_json::to_string_pretty(&report).unwrap());
             ExitCode::SUCCESS

@@ -25,7 +25,7 @@ pub enum WindowsEngineOption {
     TotkPcRecomp,
     /// adriadam10/mkw-recomp — Tuned Mario Kart World Switch 2 1.0.0 / 1.8.0 / 1.9.0 (MIT).
     MkwRecomp,
-    /// enjoyerofslop/droidplay-core x64 host (dynarmic 0BSD + MIT) — Planned Phase W2.
+    /// enjoyerofslop/droidplay-core x64 host (dynarmic 0BSD + MIT) — Phase W2 four-platform unified.
     DroidplayX64,
 }
 
@@ -33,7 +33,14 @@ pub enum WindowsEngineOption {
 #[serde(rename_all = "camelCase")]
 pub enum EngineAvailability {
     ReadyForW0W1,
+    ReadyForW2,
     PlannedW2,
+}
+
+impl EngineAvailability {
+    pub fn is_ready(self) -> bool {
+        matches!(self, Self::ReadyForW0W1 | Self::ReadyForW2)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,18 +111,18 @@ impl WindowsEngineOption {
             },
             Self::DroidplayX64 => WindowsEngineDescriptor {
                 id: self,
-                display_name: "droidplay-core x64 宿主（dynarmic JIT · W2 规划中）".into(),
-                short_name: "droidplay x64（W2）".into(),
+                display_name: "droidplay-core x64 宿主（dynarmic JIT · 四端同源）".into(),
+                short_name: "droidplay x64（四端同源）".into(),
                 repository_slug: "enjoyerofslop/droidplay-core".into(),
                 spdx_license: "MIT + 0BSD".into(),
                 is_tuned: false,
-                availability: EngineAvailability::PlannedW2,
+                availability: EngineAvailability::ReadyForW2,
                 supported_generation: None,
-                accepted_inputs: "与 Android / Mac 共享 build-seeds 与 NSP / .nup".into(),
-                save_badge: "W2 完成后与 Mac / Android / iOS 四端同源".into(),
+                accepted_inputs: "NSP / XCI / NSZ / XCZ / .nup 或共享 build-seeds（支持本体 + 更新 + DLC）".into(),
+                save_badge: "四端同源 · 与 Mac / iOS / Android 存档互通".into(),
                 shares_save_with_android: true,
                 peak_disk_gib: 16,
-                notes: "上游尚在设计阶段（plan_windows_x64.md），完成后可实现四端同源 Profile 与存档".into(),
+                notes: "复用 dm/host HLE、167+ 游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通".into(),
             },
         }
     }
@@ -154,28 +161,24 @@ pub fn available_windows_engines(
     for tuned in tuned_windows_engines(title_id) {
         options.push(tuned.descriptor());
     }
+    options.push(WindowsEngineOption::DroidplayX64.descriptor());
     if generation == SwitchGeneration::Switch1 {
         options.push(WindowsEngineOption::Kirikae.descriptor());
     }
-    options.push(WindowsEngineOption::DroidplayX64.descriptor());
     options
 }
 
 /// Selects the default Windows engine for a given game:
 /// - Tuned engine when TitleID matches TotK or MKW Switch 2;
-/// - Kirikae for other Switch 1 games;
-/// - None for Switch 2 games without a tuned x64 engine yet (Android build still works).
+/// - droidplay-core x64 (Phase W2) for all other Switch 1 / Switch 2 games (four-platform unified).
 pub fn default_windows_engine(
     title_id: &str,
-    generation: SwitchGeneration,
+    _generation: SwitchGeneration,
 ) -> Option<WindowsEngineOption> {
     if let Some(first_tuned) = tuned_windows_engines(title_id).into_iter().next() {
         return Some(first_tuned);
     }
-    match generation {
-        SwitchGeneration::Switch1 => Some(WindowsEngineOption::Kirikae),
-        SwitchGeneration::Switch2 => None,
-    }
+    Some(WindowsEngineOption::DroidplayX64)
 }
 
 /// Cross-architecture save incompatibility notice when Windows + Android are co-selected (or Android exists).
@@ -266,10 +269,8 @@ pub fn build_command_plan(
                             .into(),
                     )
                 })?;
-            if engine.descriptor().availability == EngineAvailability::PlannedW2 {
-                return Err(PlanError::EngineNotAvailable(
-                    "droidplay-core x64 宿主处于 W2 规划中".into(),
-                ));
+            if !engine.descriptor().availability.is_ready() {
+                return Err(PlanError::EngineNotAvailable(engine.descriptor().display_name));
             }
             let safe_name = crate::sanitize_filename(&request.display_name);
             let out_dir = export_root.join("windows").join(&safe_name);
@@ -440,9 +441,63 @@ pub fn build_command_plan(
                         summary: format!("启动 MKW Recomp 构建器（目标目录 {}）", out_dir.display()),
                     })
                 }
-                WindowsEngineOption::DroidplayX64 => Err(PlanError::EngineNotAvailable(
-                    "droidplay-core x64 宿主处于 W2 规划中".into(),
-                )),
+                WindowsEngineOption::DroidplayX64 => {
+                    let python = tools
+                        .python_path
+                        .clone()
+                        .ok_or_else(|| PlanError::MissingTool("Python 3.12+ 隔离环境".into()))?;
+                    let script = repo_root
+                        .join(brand::ENGINE_DIR_NAME)
+                        .join("scripts")
+                        .join("build_windows_x64_from_nsp.py");
+                    let seed_dir = paths.build_seed_dir(&tid).ok();
+                    let reused_seed = seed_dir.as_ref().is_some_and(|d| d.join("seed.json").is_file());
+                    let input_arg = if reused_seed {
+                        seed_dir.unwrap().to_string_lossy().to_string()
+                    } else {
+                        request.source_path.clone()
+                    };
+                    let save_dir = paths.dm_host_save_dir(&tid).map_err(|_| PlanError::InvalidTitleId(tid.clone()))?;
+                    let mut args = vec![
+                        "-B".into(),
+                        script.to_string_lossy().to_string(),
+                        input_arg,
+                        "--title-id".into(),
+                        tid.clone(),
+                        "--out".into(),
+                        out_dir.to_string_lossy().to_string(),
+                        "--save-dir".into(),
+                        save_dir.to_string_lossy().to_string(),
+                        "--save-seed".into(),
+                        paths.build_seeds_dir().to_string_lossy().to_string(),
+                        "--progress".into(),
+                        "json".into(),
+                    ];
+                    if request.requires_prod_keys && !reused_seed && paths.prod_keys_file().is_file() {
+                        args.push("-k".into());
+                        args.push(paths.prod_keys_file().to_string_lossy().to_string());
+                    }
+                    if let Some(v) = tools.llvm_mingw_dir.as_deref() { args.extend(["--llvm-mingw".into(), v.to_string()]); }
+                    if let Some(v) = tools.dynarmic_dir.as_deref() { args.extend(["--dynarmic".into(), v.to_string()]); }
+                    if let Some(v) = tools.dynarmic_build_dir.as_deref() { args.extend(["--dynarmic-build".into(), v.to_string()]); }
+                    if let Some(v) = tools.cmake_path.as_deref() { args.extend(["--cmake".into(), v.to_string()]); }
+                    if let Some(v) = tools.ninja_path.as_deref() { args.extend(["--ninja".into(), v.to_string()]); }
+                    if let Some(v) = tools.glslc_path.as_deref() { args.extend(["--glslc".into(), v.to_string()]); }
+                    if request.experimental_build { args.push("--experimental".into()); }
+                    env_overrides.insert("DM_SAVE".into(), save_dir.to_string_lossy().to_string());
+                    env_overrides.insert("PYTHONUNBUFFERED".into(), "1".into());
+                    inject_dotnet_env(tools, paths, &mut env_overrides);
+                    Ok(PlannedCommand {
+                        platform,
+                        executable: python,
+                        arguments: args,
+                        env_overrides,
+                        output_dir: out_dir.to_string_lossy().to_string(),
+                        working_dir: repo_root.to_string_lossy().to_string(),
+                        reused_seed,
+                        summary: format!("droidplay-x64 原生宿主打包（四端同源）→ {}", out_dir.display()),
+                    })
+                }
             }
         }
         PlatformTarget::Android => {
@@ -605,12 +660,47 @@ mod tests {
         );
         assert_eq!(
             default_windows_engine("0100A3501946E000", SwitchGeneration::Switch1),
-            Some(WindowsEngineOption::Kirikae)
+            Some(WindowsEngineOption::DroidplayX64)
         );
         assert_eq!(
             default_windows_engine("0400486024DEC000", SwitchGeneration::Switch2),
-            None
+            Some(WindowsEngineOption::DroidplayX64)
         );
+    }
+
+    #[test]
+    fn droidplay_x64_plan_uses_dm_host_save_and_w2_packer() {
+        let paths = CastNXPaths::new("/tmp/castnx-w2-test");
+        let tools = ResolvedWindowsToolchains {
+            python_path: Some("/usr/bin/python3".into()),
+            llvm_mingw_dir: Some("D:\\CastNX-Data\\toolchains\\llvm-mingw".into()),
+            dynarmic_dir: Some("D:\\CastNX-Data\\toolchains\\dynarmic-install".into()),
+            glslc_path: Some("D:\\CastNX-Data\\toolchains\\glslc.exe".into()),
+            ..Default::default()
+        };
+        let req = WindowsExportRequest {
+            title_id: "0100ABF008968000".into(),
+            display_name: "Pokemon Sword".into(),
+            source_path: "D:\\Games\\PokemonSword".into(),
+            switch_generation: SwitchGeneration::Switch1,
+            requires_prod_keys: true,
+            platforms: vec![PlatformTarget::WindowsX64],
+            windows_engine: Some(WindowsEngineOption::DroidplayX64),
+            kirikae_profile_path: None,
+            android_export_only: true,
+            android_external_romfs: false,
+            target_device_serial: None,
+            target_device_name: None,
+            export_root_dir: None,
+            experimental_build: false,
+        };
+        let plan = build_command_plan(PlatformTarget::WindowsX64, &req, &paths, Path::new("/repo"), &tools).unwrap();
+        assert_eq!(plan.executable, "/usr/bin/python3");
+        assert!(plan.arguments.iter().any(|a| a.ends_with("build_windows_x64_from_nsp.py")));
+        assert!(plan.arguments.contains(&"--llvm-mingw".to_string()));
+        assert!(plan.arguments.contains(&"--dynarmic".to_string()));
+        assert!(plan.env_overrides["DM_SAVE"].contains("0100ABF008968000"));
+        assert!(plan.env_overrides["DM_SAVE"].ends_with("save"));
     }
 
     #[test]

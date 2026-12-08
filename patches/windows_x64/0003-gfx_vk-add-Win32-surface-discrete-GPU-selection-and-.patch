@@ -1,0 +1,263 @@
+From c59e5c8e0f320ca96035f35cc55d31bfd0680d7f Mon Sep 17 00:00:00 2001
+From: wufulin <wufulinit@gmail.com>
+Date: Tue, 8 Dec 2026 21:30:38 +0800
+Subject: [PATCH] gfx_vk: add Win32 surface, discrete GPU selection, and
+ Windows guards
+
+Enable dm/android/gfx_vk.c on Windows 11 x64 via VK_KHR_win32_surface,
+prefer discrete GPUs (with DM_VK_GPU override) on hybrid laptops, and
+guard Android-only KGSL clock floor, O_TMPFILE file-backing, and
+AHardwareBuffer paths under DM_WINDOWS_X64.
+
+Upstream-Status: Pending
+Reason: Share the production Vulkan NVN replay engine between Android and Windows 11 x64 (Phase W2)
+---
+ dm/android/gfx_vk.c            | 34 ++++++++++++++++++++++++++++++++--
+ dm/android/gfx_vk.h            | 12 +++++++++++-
+ dm/android/gfx_vk_fileback.inc |  8 ++++++++
+ dm/android/gfx_vk_floor.inc    |  7 +++++++
+ dm/android/gfx_vk_gmem.inc     | 27 +++++++++++++++++++++++++++
+ 5 files changed, 85 insertions(+), 3 deletions(-)
+
+diff --git a/dm/android/gfx_vk.c b/dm/android/gfx_vk.c
+index 31c37be..7b49253 100644
+--- a/dm/android/gfx_vk.c
++++ b/dm/android/gfx_vk.c
+@@ -138,7 +138,12 @@ static int vk_try(char *why, size_t nwhy) {
+     uint32_t ni = 0; vkEnumerateInstanceExtensionProperties(NULL, &ni, NULL);
+     VkExtensionProperties *ie = calloc(ni ? ni : 1, sizeof *ie); vkEnumerateInstanceExtensionProperties(NULL, &ni, ie);
+     const char *iext[2]; uint32_t nie = 0;
+-    if (has_ext(ie, ni, "VK_KHR_surface") && has_ext(ie, ni, "VK_KHR_android_surface")) { iext[nie++] = "VK_KHR_surface"; iext[nie++] = "VK_KHR_android_surface"; g_vk.has_surface = 1; }
++#ifdef DM_WINDOWS_X64
++#define DM_VK_SURFACE_EXT "VK_KHR_win32_surface"
++#else
++#define DM_VK_SURFACE_EXT "VK_KHR_android_surface"
++#endif
++    if (has_ext(ie, ni, "VK_KHR_surface") && has_ext(ie, ni, DM_VK_SURFACE_EXT)) { iext[nie++] = "VK_KHR_surface"; iext[nie++] = DM_VK_SURFACE_EXT; g_vk.has_surface = 1; }
+     free(ie);
+     VkApplicationInfo ai = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "nxnative", .apiVersion = VK_API_VERSION_1_1};
+     VkInstanceCreateInfo ic = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &ai, .enabledExtensionCount = nie, .ppEnabledExtensionNames = iext};
+@@ -146,9 +151,34 @@ static int vk_try(char *why, size_t nwhy) {
+     VkResult r = forced ? VK_ERROR_INITIALIZATION_FAILED : vkCreateInstance(&ic, NULL, &g_vk.inst);
+     if (r != VK_SUCCESS) { g_vk.inst = VK_NULL_HANDLE; return vk_failed(why, nwhy, "no Vulkan instance", "vkCreateInstance", r, forced); }
+     vk_driver_instance(g_vk.inst);
++#ifdef DM_WINDOWS_X64
++    uint32_t npd = 0; r = vkEnumeratePhysicalDevices(g_vk.inst, &npd, NULL);
++    if ((forced = vk_driver_fail("gpu")) || (r != VK_SUCCESS && r != VK_INCOMPLETE) || !npd)
++        return vk_failed(why, nwhy, "no GPU", r != VK_SUCCESS && r != VK_INCOMPLETE ? "vkEnumeratePhysicalDevices" : NULL, r, forced);
++    VkPhysicalDevice pds[16]; if (npd > 16) npd = 16;
++    r = vkEnumeratePhysicalDevices(g_vk.inst, &npd, pds);
++    if ((r != VK_SUCCESS && r != VK_INCOMPLETE) || !npd)
++        return vk_failed(why, nwhy, "no GPU", "vkEnumeratePhysicalDevices", r, 0);
++    const char *want_gpu = getenv("DM_VK_GPU");
++    uint32_t pick = 0; int best_score = -1;
++    for (uint32_t i = 0; i < npd; i++) {
++        VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(pds[i], &p);
++        LOG("[vk] GPU[%u]: %s (type=%u, vendor=%#x, device=%#x, Vulkan %u.%u.%u)", i, p.deviceName, (unsigned)p.deviceType, p.vendorID, p.deviceID,
++            VK_API_VERSION_MAJOR(p.apiVersion), VK_API_VERSION_MINOR(p.apiVersion), VK_API_VERSION_PATCH(p.apiVersion));
++        int score = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 100
++                  : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 50 : 10;
++        if (want_gpu && *want_gpu) {
++            char idx_s[16]; snprintf(idx_s, sizeof idx_s, "%u", i);
++            if (!strcmp(want_gpu, idx_s) || strstr(p.deviceName, want_gpu)) score += 1000;
++        }
++        if (score > best_score) { best_score = score; pick = i; }
++    }
++    g_vk.pd = pds[pick];
++#else
+     uint32_t n = 1; r = vkEnumeratePhysicalDevices(g_vk.inst, &n, &g_vk.pd);
+     if ((forced = vk_driver_fail("gpu")) || (r != VK_SUCCESS && r != VK_INCOMPLETE) || !n)
+         return vk_failed(why, nwhy, "no GPU", r != VK_SUCCESS && r != VK_INCOMPLETE ? "vkEnumeratePhysicalDevices" : NULL, r, forced);
++#endif
+     vkGetPhysicalDeviceProperties(g_vk.pd, &g_vk.props); vkGetPhysicalDeviceMemoryProperties(g_vk.pd, &g_vk.mp);
+     if (VK_API_VERSION_MINOR(g_vk.props.apiVersion) >= 1 || VK_API_VERSION_MAJOR(g_vk.props.apiVersion) > 1) {
+         VkPhysicalDeviceSubgroupProperties sg = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+@@ -178,7 +208,7 @@ static int vk_try(char *why, size_t nwhy) {
+     if (has_ext(de, nd, "VK_KHR_swapchain")) { dext[nde++] = "VK_KHR_swapchain"; g_vk.has_swapchain = 1; }
+     // A DM_VK_DRIVER driver must offer what the window needs (front_android.c vk_init refuses a device without it); the system's driver goes on without, as before
+     if (vk_driver_name() && ((forced = vk_driver_fail("extensions")) || !g_vk.has_surface || !g_vk.has_swapchain)) {
+-        free(de); return vk_failed(why, nwhy, forced ? "no window extensions" : !g_vk.has_surface ? "no VK_KHR_android_surface" : "no VK_KHR_swapchain", NULL, VK_SUCCESS, forced); }
++        free(de); return vk_failed(why, nwhy, forced ? "no window extensions" : !g_vk.has_surface ? "no " DM_VK_SURFACE_EXT : "no VK_KHR_swapchain", NULL, VK_SUCCESS, forced); }
+     { const char *e = getenv("DM_VK_PRESENT_TIMING");   // frames start on the display's vsyncs and are shown at a time given with them (gfx_vk_vsync.inc); Android's loader implements it on every driver
+       if (g_vk.has_swapchain && has_ext(de, nd, "VK_GOOGLE_display_timing") && !(e && *e == '0')) { dext[nde++] = "VK_GOOGLE_display_timing"; g_vk.has_display_timing = 1; } }
+     // NVN vertex streams step per N instances (gfx_vk_draw.inc pipe_get). The KHR extension (core in Vulkan 1.4) has the EXT's structures and type values: a device that
+diff --git a/dm/android/gfx_vk.h b/dm/android/gfx_vk.h
+index 352152b..5bc4b51 100644
+--- a/dm/android/gfx_vk.h
++++ b/dm/android/gfx_vk.h
+@@ -2,7 +2,13 @@
+ #pragma once
+ #include <pthread.h>
+ #include <stdint.h>
++#ifdef DM_WINDOWS_X64
++#define VK_USE_PLATFORM_WIN32_KHR 1
++#define VKB_SURFACE_FN(X) X(vkCreateWin32SurfaceKHR)
++#else
+ #define VK_USE_PLATFORM_ANDROID_KHR 1
++#define VKB_SURFACE_FN(X) X(vkCreateAndroidSurfaceKHR)
++#endif
+ #define VK_NO_PROTOTYPES 1   // every vk* below is a pointer, filled from the driver vk_driver.c opens: the system's, or DM_VK_DRIVER's
+ #include <vulkan/vulkan.h>
+ 
+@@ -15,7 +21,7 @@
+     X(vkCmdCopyImage) X(vkCmdCopyImageToBuffer) X(vkCmdDispatch) X(vkCmdDispatchIndirect) X(vkCmdDraw) X(vkCmdDrawIndexed) X(vkCmdDrawIndexedIndirect) X(vkCmdEndQuery) X(vkCmdEndRenderPass) \
+     X(vkCmdPipelineBarrier) X(vkCmdPushConstants) X(vkCmdResetQueryPool) X(vkCmdResolveImage) X(vkCmdSetBlendConstants) X(vkCmdSetDepthBias) \
+     X(vkCmdSetScissor) X(vkCmdSetStencilCompareMask) X(vkCmdSetStencilReference) X(vkCmdSetStencilWriteMask) X(vkCmdSetViewport) X(vkCmdWriteTimestamp) \
+-    X(vkCreateAndroidSurfaceKHR) X(vkCreateBuffer) X(vkCreateBufferView) X(vkCreateCommandPool) X(vkCreateComputePipelines) X(vkCreateDescriptorPool) \
++    VKB_SURFACE_FN(X) X(vkCreateBuffer) X(vkCreateBufferView) X(vkCreateCommandPool) X(vkCreateComputePipelines) X(vkCreateDescriptorPool) \
+     X(vkCreateDescriptorSetLayout) X(vkCreateDevice) X(vkCreateFence) X(vkCreateFramebuffer) X(vkCreateGraphicsPipelines) X(vkCreateImage) \
+     X(vkCreateImageView) X(vkCreatePipelineCache) X(vkCreatePipelineLayout) X(vkCreateQueryPool) X(vkCreateRenderPass) X(vkCreateSampler) \
+     X(vkCreateSemaphore) X(vkCreateShaderModule) X(vkCreateSwapchainKHR) X(vkDestroyBuffer) X(vkDestroyBufferView) X(vkDestroyCommandPool) X(vkDestroyDescriptorPool) \
+@@ -29,7 +35,11 @@
+     X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetPipelineCacheData) X(vkGetQueryPoolResults) X(vkGetSwapchainImagesKHR) X(vkInvalidateMappedMemoryRanges) X(vkMapMemory) X(vkQueuePresentKHR) \
+     X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetCommandPool) X(vkResetDescriptorPool) X(vkResetFences) X(vkUnmapMemory) X(vkUpdateDescriptorSets) \
+     X(vkWaitForFences)
++#ifdef DM_WINDOWS_X64
++#define VKB_DECL(f) extern PFN_##f f;
++#else
+ #define VKB_DECL(f) extern __attribute__((visibility("hidden"))) PFN_##f f;
++#endif
+ VKB_FNS_GLOBAL(VKB_DECL) VKB_FNS(VKB_DECL)
+ #undef VKB_DECL
+ // vk_driver.c. vk_driver_dirs (the front end, before the device is made): DM_VK_DRIVER is looked for relative to ext, the folder env.txt is in, and copied into internal.
+diff --git a/dm/android/gfx_vk_fileback.inc b/dm/android/gfx_vk_fileback.inc
+index 8b41b56..655418e 100644
+--- a/dm/android/gfx_vk_fileback.inc
++++ b/dm/android/gfx_vk_fileback.inc
+@@ -12,6 +12,13 @@
+ // - A range raw global memory places later is cut out of the file (gm_seg_insert → fb_placed: its blocks punched); a pool's Finalize gives its pieces back to
+ //   anonymous memory with their bytes and punches them (fb_gone). Whole-guest backing (android/guest-file, q150) wrote about 100 MB/s because the game keeps
+ //   rewriting its heap; pools written once per area load should cost a load's worth of writes.
++#ifdef DM_WINDOWS_X64
++static int fb_kinds(void) { return 0; }
++static void fb_take(const void *mem, uint64_t size, int flags) { (void)mem; (void)size; (void)flags; }
++static void fb_placed(uintptr_t lo, uintptr_t hi) { (void)lo; (void)hi; }
++static void fb_gone(const void *mem) { (void)mem; }
++static void fb_stat(void) {}
++#else
+ #include "pool_fileback.h"   // the rules, checked on the host (dm/tools/tests/test_pool_fileback.py)
+ #include <sys/syscall.h>
+ #define FB_AUTO_GIB 14
+@@ -155,3 +162,4 @@ static void fb_stat(void) {   // the periodic line (mtl_mem_stat), when on
+         (unsigned long long)pools, n, in / 1048576.0, blocks / 1048576.0, cp / 1048576.0, cut / 1048576.0, back / 1048576.0, (fb_io_written() - g_fb_io0) / 1048576.0, (unsigned long long)fail,
+         (unsigned long long)atomic_load(&g_fbz_waits));
+ }
++#endif
+diff --git a/dm/android/gfx_vk_floor.inc b/dm/android/gfx_vk_floor.inc
+index 985347b..79b25bf 100644
+--- a/dm/android/gfx_vk_floor.inc
++++ b/dm/android/gfx_vk_floor.inc
+@@ -7,6 +7,12 @@
+ // process's /dev/kgsl-3d* descriptors (the driver's own, found in /proc/self/fd) and the ioctl. The rule reaches the GMU only while the context is registered with it (after
+ // its first submission, again after the GPU slept), so it is sent again every 30 presents. Written after BananaNative's vka_dev.c (MIT, Banana Native contributors), which does
+ // this through VK_QCOM_queue_perf_hint or this ioctl; neither the S25 Edge's nor the Fold 8's driver lists the extension. No root: the constraint is the process's own contexts'.
++#ifdef DM_WINDOWS_X64
++static void fl_before_device(void) {}
++static void fl_device_made(void) {}
++static void fl_poll(uint64_t presents) { (void)presents; }
++static void fl_stats(void) {}
++#else
+ #include <dirent.h>
+ #include <sys/ioctl.h>
+ #include "gpu_floor.h"
+@@ -48,3 +54,4 @@ static void fl_device_made(void) {   // the one line a report shows: taken, refu
+ }
+ static void fl_poll(uint64_t presents) { if (g_fl.n && presents % 30 == 0) gf_apply(&g_fl, fl_set); }
+ static void fl_stats(void) { if (g_fl.n) LOG("[vk] GPU clock floor (DM_VK_GPU_FLOOR=%d): %llu constraints sent, %llu refused (cumulative)", g_fl.pct, (unsigned long long)g_fl.sent, (unsigned long long)g_fl.refused); }
++#endif
+diff --git a/dm/android/gfx_vk_gmem.inc b/dm/android/gfx_vk_gmem.inc
+index b5e4a9a..f2d629b 100644
+--- a/dm/android/gfx_vk_gmem.inc
++++ b/dm/android/gfx_vk_gmem.inc
+@@ -41,8 +41,13 @@ typedef struct { VkStructureType sType; void *pNext; VkBool32 memoryMapPlaced, m
+ typedef struct { VkStructureType sType; void *pNext; VkDeviceSize minPlacedMemoryMapAlignment; } VkPhysicalDeviceMapMemoryPlacedPropertiesEXT;
+ typedef struct { VkStructureType sType; const void *pNext; void *pPlacedAddress; } VkMemoryMapPlacedInfoEXT;
+ #endif
++#ifdef DM_WINDOWS_X64
++typedef struct AHardwareBuffer AHardwareBuffer;
++static inline void AHardwareBuffer_release(AHardwareBuffer *b) { (void)b; }
++#else
+ #include <android/hardware_buffer.h>
+ #include <sys/socket.h>
++#endif
+ #ifndef MADV_POPULATE_READ
+ #define MADV_POPULATE_READ 22
+ #endif
+@@ -59,7 +64,9 @@ typedef struct { uintptr_t lo, hi; const void *pool; VkDeviceMemory m; VkBuffer
+ static void gm_np_made(void); static uint32_t gm_np_slot(VkBuffer b, VkDeviceSize n); static void gm_np_free(uint32_t s); static void gm_np_stat(void);   // gfx_vk_gmem_noptr.inc
+ static int g_gm_on;   // the device has a route (gm_feat_take, gm_device_made); gm_on also asks gm_game
+ static int g_gm_mode, g_gm_has_placed, g_gm_has_ahb;   // the route: 1 placed maps, 2 AHardwareBuffers; what the device offers
++#ifndef DM_WINDOWS_X64
+ static PFN_vkGetAndroidHardwareBufferPropertiesANDROID g_gm_ahbp;
++#endif
+ static PFN_vkMapMemory2KHR g_gm_map2; static PFN_vkUnmapMemory2KHR g_gm_unmap2; static PFN_vkGetBufferDeviceAddressKHR g_gm_bda;
+ static VkPhysicalDeviceBufferDeviceAddressFeaturesKHR g_gm_bdq; static VkPhysicalDeviceMapMemoryPlacedFeaturesEXT g_gm_mpq;   // what the device offers
+ static VkPhysicalDeviceBufferDeviceAddressFeaturesKHR g_gm_bde; static VkPhysicalDeviceMapMemoryPlacedFeaturesEXT g_gm_mpe;   // what it is made with
+@@ -78,6 +85,9 @@ static int gm_store_wait(void) { static int v = -1; if (v < 0) { const char *e =
+ static int gm_env(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_VK_RAW_GMEM"); v = e && *e == '1'; } return v; }
+ static int gm_game(void) { return gm_env(); }   // (the game's own choice, through its android_defaults.txt)
+ static int gm_want(const VkExtensionProperties *e, uint32_t n) {
++#ifdef DM_WINDOWS_X64
++    (void)e; (void)n; return 0;
++#else
+     if (!gm_env()) return 0;
+     { const char *a = getenv("DM_VK_RAW_GMEM_ANYGPU"); uint32_t v = g_vk.props.vendorID;   // 0x5143 Qualcomm, 0x144d Samsung, 0x13b5 Arm
+       if (v != 0x5143 && v != 0x144d && v != 0x13b5 && !(a && *a == '1')) {
+@@ -89,6 +99,7 @@ static int gm_want(const VkExtensionProperties *e, uint32_t n) {
+     const char *gf = getenv("DM_GUEST_FILE"); if (ok && gf && *gf == '1') { LOG("[RED] [vk] raw global memory: off with DM_GUEST_FILE=1 (a placed pool would replace a virtual pool's alias of its pages)"); return 0; }
+     if (!ok) LOG("[RED] [vk] raw global memory: DM_VK_RAW_GMEM=1, but this GPU lacks VK_KHR_buffer_device_address, or both VK_EXT_map_memory_placed and VK_ANDROID_external_memory_android_hardware_buffer: raw loads read 0");
+     return ok;
++#endif
+ }
+ static void *gm_feat_query(void *next) {   // into vkGetPhysicalDeviceFeatures2's chain
+     g_gm_bdq = (VkPhysicalDeviceBufferDeviceAddressFeaturesKHR){.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES_KHR, .pNext = next};
+@@ -121,8 +132,12 @@ static const char *gm_cap_str(void) { static char b[96]; snprintf(b, sizeof b, "
+ static void gm_device_made(void) {   // the device has the extensions: their entry points, the allocation limits and the memory type a pool's pages take
+     g_gm_map2 = (PFN_vkMapMemory2KHR)vkGetDeviceProcAddr(g_vk.dev, "vkMapMemory2KHR"); g_gm_unmap2 = (PFN_vkUnmapMemory2KHR)vkGetDeviceProcAddr(g_vk.dev, "vkUnmapMemory2KHR");
+     g_gm_bda = (PFN_vkGetBufferDeviceAddressKHR)vkGetDeviceProcAddr(g_vk.dev, "vkGetBufferDeviceAddressKHR");
++#ifdef DM_WINDOWS_X64
++    if (!g_gm_bda || !g_gm_map2 || !g_gm_unmap2) { LOG("[RED] [vk] raw global memory: the extensions' entry points are missing: off"); return; }
++#else
+     g_gm_ahbp = (PFN_vkGetAndroidHardwareBufferPropertiesANDROID)vkGetDeviceProcAddr(g_vk.dev, "vkGetAndroidHardwareBufferPropertiesANDROID");
+     if (!g_gm_bda || (g_gm_mode == 1 ? !g_gm_map2 || !g_gm_unmap2 : !g_gm_ahbp)) { LOG("[RED] [vk] raw global memory: the extensions' entry points are missing: off"); return; }
++#endif
+     VkPhysicalDeviceMapMemoryPlacedPropertiesEXT pp = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAP_MEMORY_PLACED_PROPERTIES_EXT};
+     VkPhysicalDeviceMaintenance3Properties m3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &pp};
+     VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &m3}; vkGetPhysicalDeviceProperties2(g_vk.pd, &p2);
+@@ -225,6 +240,9 @@ static int gm_place1(uintptr_t lo, size_t n, gm_seg *s) {   // [lo, lo + n) as o
+         t_gn.what = 9; t_gn.mbs = 16.0 / ((gm_now() - r0) / 1e9) + (double)(sum & 0); t_gn.ms = dt / 1e6; }
+     return 1;
+ }
++#ifdef DM_WINDOWS_X64
++static int gm_place1_ahb(uintptr_t lo, size_t n, gm_seg *s) { (void)lo; (void)n; (void)s; return 0; }
++#else
+ // The AHardwareBuffer route: the dma-buf of a BLOB buffer, which AHardwareBuffer_sendHandleToUnixSocket passes as the first descriptor of its native handle (the public way to it)
+ static int gm_ahb_fd(AHardwareBuffer *b) {
+     int sv[2], fd = -1; if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)) return -1;
+@@ -283,6 +301,7 @@ static int gm_place1_ahb(uintptr_t lo, size_t n, gm_seg *s) {   // as gm_place1,
+         t_gn.what = 9; t_gn.mbs = 16.0 / ((gm_now() - r0) / 1e9) + (double)(sum & 0); t_gn.ms = dt / 1e6; }
+     return 1;
+ }
++#endif
+ static void gm_note_log(const gm_note *g) {   // t_gn, outside the swap
+     switch (g->what) {
+     case 1: LOG("[RED] [vk] raw global memory: vkCreateBuffer of %zu bytes failed: the pool at %#lx stays anonymous", g->n, (unsigned long)g->lo); break;
+@@ -378,10 +397,18 @@ static int gm_seg_giveback(const gm_seg *s) {
+         VkMemoryUnmapInfoKHR ui = {.sType = VK_STRUCTURE_TYPE_MEMORY_UNMAP_INFO_KHR, .flags = g_gm_mpq.memoryUnmapReserve ? VK_MEMORY_UNMAP_RESERVE_BIT_EXT : 0, .memory = s->m};
+         g_gm_unmap2(g_vk.dev, &ui);
+         vkDestroyBuffer(g_vk.dev, s->b, NULL); vkFreeMemory(g_vk.dev, s->m, NULL); }
++#ifdef DM_WINDOWS_X64
++    {
++        void *a = mmap((void *)s->lo, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
++        if (a != (void *)s->lo) die("raw global memory: pool memory %#lx+%#zx could not be given back (errno %d)", (unsigned long)s->lo, len, errno);
++        memcpy(a, t, len); munmap(t, len);
++    }
++#else
+     if (mremap(t, len, len, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)s->lo) != (void *)s->lo) {
+         void *a = mmap((void *)s->lo, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+         if (a != (void *)s->lo) die("raw global memory: pool memory %#lx+%#zx could not be given back (errno %d)", (unsigned long)s->lo, len, errno);
+         memcpy(a, t, len); munmap(t, len); }
++#endif
+     if (s->ahb) { vkDestroyBuffer(g_vk.dev, s->b, NULL); vkFreeMemory(g_vk.dev, s->m, NULL); AHardwareBuffer_release(s->ahb); }   // the mapping is ours: the pages replaced it first
+     gm_np_free(s->slot); free(s->rd);
+     g_gm_given++;
