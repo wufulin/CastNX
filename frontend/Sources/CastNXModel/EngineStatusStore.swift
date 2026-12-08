@@ -139,9 +139,9 @@ public final class EngineStatusStore: ObservableObject {
         try? keystoreManager.savePreferences(prefs, fileManager: fileManager)
     }
 
-    public func probeToolchain(forMac: Bool, forAndroid: Bool, needsNsz: Bool) async -> ToolchainReport {
+    public func probeToolchain(forMac: Bool, forAndroid: Bool, forIOS: Bool = false, needsNsz: Bool) async -> ToolchainReport {
         let probe = ToolchainProbe(paths: paths, repoRoot: repoRoot, runner: runner)
-        let report = await probe.probe(forMac: forMac, forAndroid: forAndroid, needsNszDecompressor: needsNsz)
+        let report = await probe.probe(forMac: forMac, forAndroid: forAndroid, forIOS: forIOS, needsNszDecompressor: needsNsz)
         lastToolchainReport = report
         return report
     }

@@ -164,7 +164,31 @@ public final class ExportPipelineRunner: @unchecked Sendable {
             }
             return (python, args, androidDir, reusedSeed)
 
-        case .windowsX64, .iOS:
+        case .iOS:
+            let script = engineRoot.appendingPathComponent("scripts/build_ipa_from_nsp.py").path
+            let workDir = paths.root
+                .appendingPathComponent("build-work", isDirectory: true)
+                .appendingPathComponent(request.titleID, isDirectory: true)
+            let fwDir = paths.iosShellFrameworksDirectory
+            let bundleID = try BrandConfig.iosGameBundleID(for: request.titleID)
+            var args = [
+                script,
+                inputDir.path,
+                "--shell-framework", fwDir.path,
+                "--work-dir", workDir.path,
+                "--bundle-id", bundleID,
+                "--save-seed", paths.buildSeedsDirectory.path,
+                "--progress", "json",
+            ]
+            if request.requiresProdKeys && !reusedSeed {
+                args.append(contentsOf: ["-k", paths.prodKeysFile.path])
+            }
+            if request.experimentalBuild {
+                args.append("--provisional")
+            }
+            return (python, args, fwDir, reusedSeed)
+
+        case .windowsX64:
             throw ExportPipelineError.unsupportedPlatform(platform)
         }
     }
@@ -184,6 +208,17 @@ public final class ExportPipelineRunner: @unchecked Sendable {
         )
         try FileManager.default.createDirectory(at: cmd.outputDirectory, withIntermediateDirectories: true)
         let env = buildEnvironment(toolchain: toolchain)
+
+        if platform == .iOS {
+            return try await runIOSShellBuild(
+                cmd: cmd,
+                request: request,
+                toolchain: toolchain,
+                environment: env,
+                installOnlyRetry: installOnlyRetry,
+                onLine: onLine
+            )
+        }
 
         let exitCode = try await streamProcess(
             executable: cmd.executable,
@@ -235,9 +270,135 @@ public final class ExportPipelineRunner: @unchecked Sendable {
                 installedDeviceName: request.androidExportOnly ? nil : request.targetDeviceName
             )
 
-        case .windowsX64, .iOS:
+        case .iOS:
+            let tid = try BrandConfig.normalizeTitleID(request.titleID)
+            let fw = paths.iosShellFrameworksDirectory.appendingPathComponent("DmGame\(tid).framework", isDirectory: true)
+            let romfs = paths.iosShellImagesDirectory
+                .appendingPathComponent(tid, isDirectory: true)
+                .appendingPathComponent("romfs.img", isDirectory: false)
+            let app = paths.iosShellDerivedDataDirectory
+                .appendingPathComponent("Build/Products/Release-iphoneos/CastNX.app", isDirectory: true)
+            return ExportPlatformArtifacts(
+                platform: .iOS,
+                iosFrameworkURL: fileManager.fileExists(atPath: fw.path) ? fw : nil,
+                iosRomfsImageURL: fileManager.fileExists(atPath: romfs.path) ? romfs : nil,
+                iosShellAppURL: fileManager.fileExists(atPath: app.path) ? app : nil,
+                iosShellBundleID: request.iosShellBundleID,
+                installedDeviceName: request.iosExportOnly ? nil : request.iosDeviceName
+            )
+
+        case .windowsX64:
             throw ExportPipelineError.unsupportedPlatform(platform)
         }
+    }
+
+    private func runIOSShellBuild(
+        cmd: (executable: String, arguments: [String], outputDirectory: URL, reusedSeed: Bool),
+        request: ExportBuildRequest,
+        toolchain: ResolvedToolchainPaths,
+        environment: [String: String],
+        installOnlyRetry: Bool,
+        onLine: @escaping @Sendable (String) -> Void
+    ) async throws -> ExportPlatformArtifacts {
+        let fm = FileManager.default
+        let tid = try BrandConfig.normalizeTitleID(request.titleID)
+        let expectedFramework = paths.iosShellFrameworksDirectory
+            .appendingPathComponent("DmGame\(tid).framework", isDirectory: true)
+        let expectedMslCache = paths.iosShellFrameworksDirectory
+            .appendingPathComponent(".msl-cache/\(tid).json", isDirectory: false)
+
+        final class CapturedPaths: @unchecked Sendable {
+            private let lock = NSLock()
+            var romfsPath: String?
+            var aocPath: String?
+            func ingest(_ line: String) {
+                var text = line
+                if line.hasPrefix("{"),
+                   let data = line.data(using: .utf8),
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let msg = obj["msg"] as? String {
+                    text = msg
+                }
+                lock.lock()
+                defer { lock.unlock() }
+                if let range = text.range(of: "game files: ") {
+                    romfsPath = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                } else if let range = text.range(of: "add-on content: ") {
+                    aocPath = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+        }
+
+        let captured = CapturedPaths()
+        let canReuseFramework = installOnlyRetry
+            && fm.fileExists(atPath: expectedFramework.appendingPathComponent("game.manifest.json").path)
+            && fm.fileExists(atPath: expectedMslCache.path)
+
+        if canReuseFramework {
+            onLine("[iOS] 复用已编译好的 \(expectedFramework.lastPathComponent)，直接进入共享壳签名与传输…")
+        } else {
+            let exitCode = try await streamProcess(
+                executable: cmd.executable,
+                arguments: cmd.arguments,
+                environment: environment,
+                workingDirectory: repoRoot,
+                onLine: { line in
+                    captured.ingest(line)
+                    onLine(line)
+                }
+            )
+            if isCancelled {
+                throw ExportPipelineError.cancelled
+            }
+            guard exitCode == 0 else {
+                throw ExportPipelineError.processFailed(exitCode: exitCode)
+            }
+        }
+
+        let seedDir = try? paths.buildSeedDirectory(for: tid)
+        let seedPkgVer: String? = seedDir.flatMap { dir in
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("seed.json")),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let ver = obj["pkg_ver"] as? String, !ver.isEmpty else {
+                return nil
+            }
+            return ver
+        }
+        let romfsCandidates: [URL] = [
+            captured.romfsPath.map { URL(fileURLWithPath: $0) },
+            seedPkgVer.flatMap { ver in seedDir?.appendingPathComponent("extract/\(ver)/RomFS.img", isDirectory: false) },
+            seedDir?.appendingPathComponent("RomFS.img", isDirectory: false),
+        ].compactMap { $0 }
+        guard let sourceRomfs = romfsCandidates.first(where: { fm.fileExists(atPath: $0.path) }) else {
+            throw IOSShellInstallError.missingRomfsSource(tid)
+        }
+        let aocCandidates: [URL] = [
+            captured.aocPath.map { URL(fileURLWithPath: $0, isDirectory: true) },
+            seedDir?.appendingPathComponent("extract/aoc", isDirectory: true),
+            seedDir?.appendingPathComponent("aoc", isDirectory: true),
+        ].compactMap { $0 }
+        let sourceAoc = aocCandidates.first { fm.fileExists(atPath: $0.path) }
+
+        guard let python = toolchain.pythonPath else {
+            throw ExportPipelineError.missingPython
+        }
+        let installer = IOSShellInstall(paths: paths, repoRoot: repoRoot)
+        let outcome = try await installer.installOrExport(
+            request: request,
+            sourceRomfs: sourceRomfs,
+            sourceAoc: sourceAoc,
+            pythonPath: python,
+            environment: environment,
+            onLine: onLine
+        )
+        return ExportPlatformArtifacts(
+            platform: .iOS,
+            iosFrameworkURL: outcome.frameworkURL,
+            iosRomfsImageURL: outcome.romfsImageURL,
+            iosShellAppURL: outcome.shellAppURL,
+            iosShellBundleID: outcome.bundleID,
+            installedDeviceName: outcome.installedDeviceName
+        )
     }
 
     private func streamProcess(

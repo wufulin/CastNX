@@ -208,7 +208,7 @@
         {
           "id": "I1",
           "title": "复用 NX2Apple ShellInstall / DeviceControl",
-          "status": "todo",
+          "status": "done",
           "verify": "一款游戏在 iPhone 上进局"
         }
       ]

@@ -119,6 +119,23 @@ public struct ExportEngineDrawerView: View {
                     }
                 }
 
+                if session.iosSelected {
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("iOS")
+                            .font(.manrope(13, .heavy))
+                            .foregroundStyle(CastNXTheme.platformIOS)
+                            .frame(width: 68, alignment: .leading)
+
+                        engineRadioButton(
+                            selected: true,
+                            label: "通用引擎（Metal 4 · Route C 共享壳）",
+                            saveTag: "DMMSLTR1 尾部",
+                            sharesSave: true,
+                            recommended: false
+                        ) {}
+                    }
+                }
+
                 if showSaveWarn {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")

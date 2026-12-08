@@ -108,6 +108,7 @@ def check_forbidden_assets(files: list[Path], errors: list[str]) -> None:
 def check_brand_isolation(errors: list[str]) -> None:
     code_dirs = [
         "frontend/Sources",
+        "ios-shell",
         "windows/crates",
         "windows/src-tauri/src",
         "windows/ui",

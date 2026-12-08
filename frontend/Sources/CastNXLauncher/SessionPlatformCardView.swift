@@ -3,8 +3,8 @@
 //
 // Modified for CastNX (2026):
 //   - Split from S2Arm's `ExportSessionView` to keep every Swift file well under 800 lines.
-//   - Renders CastNX Mac (①–④) and Android (①–⑤) milestone progress cards and completion delivery cards
-//     matching `docs/02-ui-ux-design-spec.md` §4.5 (with zero share/distribute entry points).
+//   - Renders CastNX Mac (①–④), Android (①–⑤), and iOS 26+ Shared Shell (①–⑤) milestone progress cards
+//     and completion delivery cards matching `docs/02-ui-ux-design-spec.md` §4.5 (with zero share/distribute entry points).
 
 import CastNXCore
 import CastNXModel
@@ -30,9 +30,9 @@ public struct SessionPlatformCardView: View {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(CastNXTheme.color(for: platform))
                     .frame(width: 4, height: 14)
-                Image(systemName: platform == .macOS ? "desktopcomputer" : "iphone.gen3")
+                Image(systemName: platformIconName)
                     .font(.system(size: 13, weight: .semibold))
-                Text(platform == .macOS ? "这台 Mac" : "Android 独立 APK")
+                Text(platformTitle)
                     .font(.manrope(14, .heavy))
                     .foregroundStyle(CastNXTheme.textPrimary)
                 Spacer()
@@ -62,7 +62,7 @@ public struct SessionPlatformCardView: View {
                 let st = session.milestoneStates[platform]?[ms] ?? .pending
                 let label: String = (platform == .android && ms == .checkProfileAndExtract && session.reusedSeedForAndroid)
                     ? "检查 Profile 与解包（复用 Mac 阶段结果）"
-                    : ms.title
+                    : ms.title(for: platform)
                 milestoneRow(ms: ms, label: label, state: st)
             }
         }
@@ -135,6 +135,8 @@ public struct SessionPlatformCardView: View {
                 .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
                 .disabled(appURL == nil)
             }
+        } else if platform == .iOS {
+            iosCompletionBody(artifacts: artifacts, macPrimary: macPrimary)
         } else {
             let installedDevice = artifacts.installedDeviceName
             if let deviceName = installedDevice {
@@ -212,6 +214,94 @@ public struct SessionPlatformCardView: View {
                     .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func iosCompletionBody(artifacts: ExportPlatformArtifacts, macPrimary: Bool) -> some View {
+        let bundleID = artifacts.iosShellBundleID ?? BrandConfig.iosShellBundleID
+        if let deviceName = artifacts.installedDeviceName {
+            Text("已将 CastNX 共享壳与游戏镜像同步到 \(deviceName)")
+                .font(.manrope(13, .semibold))
+                .foregroundStyle(CastNXTheme.textSecondary)
+
+            pathBox("\(bundleID) · Documents/games/\(game.titleID)/romfs.img")
+
+            HStack(spacing: 8) {
+                if macPrimary {
+                    Button("在 iOS 设备打开") {
+                        launchIOSShell()
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                } else {
+                    Button("在 iOS 设备打开") {
+                        launchIOSShell()
+                    }
+                    .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+                }
+
+                Button("在访达中显示") {
+                    if let target = artifacts.iosFrameworkURL ?? artifacts.iosRomfsImageURL {
+                        MacDesktopHelpers.revealInFinder(target)
+                    }
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                .disabled(artifacts.iosFrameworkURL == nil && artifacts.iosRomfsImageURL == nil)
+            }
+        } else {
+            Text("已导出 iOS 游戏框架与带 DMMSLTR1 着色器尾部的镜像")
+                .font(.manrope(13, .semibold))
+                .foregroundStyle(CastNXTheme.textSecondary)
+
+            let pathsText = [artifacts.iosFrameworkURL?.path, artifacts.iosRomfsImageURL?.path]
+                .compactMap { $0 }
+                .joined(separator: "\n")
+            pathBox(pathsText)
+
+            HStack(spacing: 8) {
+                Button("在访达中显示") {
+                    if let target = artifacts.iosFrameworkURL ?? artifacts.iosRomfsImageURL {
+                        MacDesktopHelpers.revealInFinder(target)
+                    }
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                .disabled(artifacts.iosFrameworkURL == nil && artifacts.iosRomfsImageURL == nil)
+
+                Button("连接 iPhone 后安装") {
+                    if appStore.appleDeviceStore.activeDevice != nil {
+                        session.iosExportOnly = false
+                        session.beginSession(for: game, experimentalBuild: false, installOnlyRetry: true)
+                    } else {
+                        appStore.showToast("请先连接并信任 iOS 26+ 设备")
+                    }
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+            }
+        }
+    }
+
+    private func launchIOSShell() {
+        Task {
+            let res = await appStore.appleDeviceStore.launchShellOnActiveDevice(autoPlayTitleID: game.titleID)
+            appStore.showToast(res.succeeded ? "已在 iOS 设备上启动 CastNX" : "请在设备上解锁后点击 CastNX 图标打开")
+        }
+    }
+
+    private var platformIconName: String {
+        switch platform {
+        case .macOS: return "desktopcomputer"
+        case .android: return "iphone.gen3"
+        case .iOS: return "ipad.and.iphone"
+        case .windowsX64: return "pc"
+        }
+    }
+
+    private var platformTitle: String {
+        switch platform {
+        case .macOS: return "这台 Mac"
+        case .android: return "Android 独立 APK"
+        case .iOS: return "iPhone / iPad 共享壳"
+        case .windowsX64: return "Windows 11 x64"
         }
     }
 
