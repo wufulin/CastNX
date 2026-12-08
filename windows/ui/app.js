@@ -17,6 +17,7 @@ import {
   openPathPicker,
   probeAdbDevices,
   probeHostAndToolchains,
+  recordExportCompletion,
   revealInExplorer,
   setPreviewPreset,
   startExportSession,
@@ -232,18 +233,8 @@ async function proceedAfterPreflight() {
   await launchExportSession();
 }
 
-async function launchExportSession() {
-  const game = state.selectedGame;
-  const cfg = state.exportConfig;
-  const platforms = [];
-  if (cfg.windowsSelected) platforms.push("windowsX64");
-  if (cfg.androidSelected) platforms.push("android");
-
-  const statusByPlatform = {};
-  for (const p of platforms) statusByPlatform[p] = "pending";
-  statusByPlatform[platforms[0]] = "running";
-
-  const milestones = platforms[0] === "windowsX64"
+function milestonesForPlatform(plat) {
+  return plat === "windowsX64"
     ? [
         { badge: "①", title: "检查游戏文件与引擎环境", state: "running", detail: "准备中…" },
         { badge: "②", title: "提升 ARM64 代码并重编译（Cranelift / AOT）", state: "pending", detail: "" },
@@ -257,13 +248,52 @@ async function launchExportSession() {
         { badge: "④", title: "链接与封装签名包（免 JDK mkapk）", state: "pending", detail: "" },
         { badge: "⑤", title: "安装与推送数据（ColorOS 确认 / 同哈希跳过）", state: "pending", detail: "" },
       ];
+}
+
+function resolveSharedSourcePath(game) {
+  const list = game?.sourcePaths || [];
+  if (list.length === 0) return "";
+  if (list.length === 1) return list[0];
+  const dirs = list.map((p) => p.replace(/[\\/][^\\/]+$/, ""));
+  const firstDir = dirs[0];
+  if (firstDir && dirs.every((d) => d.toLowerCase() === firstDir.toLowerCase())) {
+    return firstDir;
+  }
+  return list[0];
+}
+
+let elapsedTimer = null;
+function stopElapsedTimer() {
+  if (elapsedTimer) {
+    clearInterval(elapsedTimer);
+    elapsedTimer = null;
+  }
+}
+
+async function launchExportSession() {
+  const game = state.selectedGame;
+  const cfg = state.exportConfig;
+  const platforms = [];
+  if (cfg.windowsSelected) platforms.push("windowsX64");
+  if (cfg.androidSelected) platforms.push("android");
+
+  const statusByPlatform = {};
+  for (const p of platforms) statusByPlatform[p] = "pending";
+  statusByPlatform[platforms[0]] = "running";
+
+  const milestones = milestonesForPlatform(platforms[0]);
+  const startedAt = Date.now();
+  stopElapsedTimer();
 
   state.session = {
+    titleId: game.titleId,
+    gameTitle: game.title,
     platforms,
     activePlatform: platforms[0],
     statusByPlatform,
+    startedAt,
     percent: IS_LIVE_TAURI ? 4 : 68,
-    elapsedText: IS_LIVE_TAURI ? "已用 0s · 正在估算" : "示例预览（无实测耗时）",
+    elapsedText: IS_LIVE_TAURI ? "已用 0s" : "示例预览（无实测耗时）",
     headline: platforms[0] === "windowsX64" ? `正在构建 ${game.title}（Windows 11 x64）` : `正在封装 ${game.title}（Android 独立 APK）`,
     subline: IS_LIVE_TAURI ? "正在调用本地引擎子进程…" : "交互原型演示状态：真实编译请在 RTX 4060 Windows 11 机器执行",
     milestones,
@@ -276,6 +306,17 @@ async function launchExportSession() {
       android: `exports\\android\\${game.titleId}`,
     },
   };
+  if (IS_LIVE_TAURI) {
+    elapsedTimer = setInterval(() => {
+      if (!state.session || state.session.finished || state.session.failure) {
+        stopElapsedTimer();
+        return;
+      }
+      const secs = Math.max(0, Math.floor((Date.now() - state.session.startedAt) / 1000));
+      state.session.elapsedText = secs < 60 ? `已用 ${secs}s` : `已用 ${Math.floor(secs / 60)}m ${secs % 60}s`;
+      if (state.view === "progress") render();
+    }, 1000);
+  }
   if (!IS_LIVE_TAURI) {
     state.session.percent = 100;
     for (const p of platforms) state.session.statusByPlatform[p] = "done";
@@ -292,7 +333,7 @@ async function launchExportSession() {
       await startExportSession({
         titleId: game.titleId,
         displayName: game.title,
-        sourcePath: (game.sourcePaths || [""])[0],
+        sourcePath: resolveSharedSourcePath(game),
         switchGeneration: game.switchGeneration,
         requiresProdKeys: Boolean(game.requiresProdKeys),
         platforms,
@@ -601,24 +642,49 @@ function pollGamepad() {
 }
 
 // Live Tauri build event stream & native OS drag-and-drop
-listenBuildEvents((ev) => {
+listenBuildEvents(async (ev) => {
   if (!state.session) return;
-  if (ev.event === "progress" && ev.update) {
-    if (ev.update.displayLogLine) state.session.logs.push(ev.update.displayLogLine);
+  if (ev.event === "started") {
+    state.session.activePlatform = ev.platform;
+    state.session.statusByPlatform[ev.platform] = "running";
+    state.session.milestones = milestonesForPlatform(ev.platform);
+    state.session.headline =
+      ev.platform === "windowsX64"
+        ? `正在构建 ${state.session.gameTitle}（Windows 11 x64）`
+        : `正在封装 ${state.session.gameTitle}（Android 独立 APK）`;
+    if (ev.summary) state.session.subline = ev.summary;
+  } else if (ev.event === "progress" && ev.update) {
+    if (ev.update.displayLogLine) {
+      state.session.logs.push(ev.update.displayLogLine);
+      state.session.subline = ev.update.displayLogLine;
+    }
     if (typeof ev.update.fraction === "number") {
-      state.session.percent = Math.max(state.session.percent, Math.round(ev.update.fraction * 100));
+      const donePlatforms = state.session.platforms.filter((p) => state.session.statusByPlatform[p] === "done").length;
+      const share = 100 / Math.max(1, state.session.platforms.length);
+      const overall = Math.round(donePlatforms * share + ev.update.fraction * share);
+      state.session.percent = Math.max(state.session.percent, Math.min(99, overall));
     }
   } else if (ev.event === "completed") {
     state.session.statusByPlatform[ev.platform] = "done";
     state.session.outputs[ev.platform] = ev.outputDir;
+    for (const m of state.session.milestones) m.state = "done";
+    try {
+      const updated = await recordExportCompletion(state.session.titleId, ev.platform, ev.outputDir);
+      if (updated && state.snapshot) state.snapshot.catalog = updated;
+    } catch {}
     const allDone = state.session.platforms.every((p) => state.session.statusByPlatform[p] === "done");
     if (allDone) {
+      stopElapsedTimer();
       state.session.finished = true;
       state.session.percent = 100;
+      state.session.headline = `${state.session.gameTitle} 全部平台出包完成`;
     }
   } else if (ev.event === "failed") {
+    stopElapsedTimer();
     state.session.statusByPlatform[ev.platform] = "failed";
     state.session.failure = ev.failure;
+  } else if (ev.event === "cancelled") {
+    stopElapsedTimer();
   }
   render();
 });

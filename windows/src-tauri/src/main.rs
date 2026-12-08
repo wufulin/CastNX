@@ -22,6 +22,7 @@ fn main() {
             commands::import_keystore,
             commands::start_export_session,
             commands::cancel_export_session,
+            commands::record_export_completion,
             commands::survey_game_storage,
             commands::free_storage_parts,
             commands::list_save_snapshots,

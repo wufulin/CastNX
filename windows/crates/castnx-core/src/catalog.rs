@@ -185,6 +185,62 @@ pub fn upsert_grouped_games(
     Ok(catalog)
 }
 
+/// Persists real produced `.exe` or `.apk` (+ optional `.romfs`) paths into `catalog.json`.
+pub fn record_export_artifact(
+    paths: &CastNXPaths,
+    title_id: &str,
+    platform: PlatformTarget,
+    output_dir: &std::path::Path,
+) -> io::Result<Vec<GameCatalogEntry>> {
+    let mut catalog = load_catalog(paths);
+    if let Some(entry) = catalog
+        .iter_mut()
+        .find(|e| e.title_id.eq_ignore_ascii_case(title_id))
+    {
+        if !entry.exported_platforms.contains(&platform) {
+            entry.exported_platforms.push(platform);
+        }
+        if let Ok(read_dir) = fs::read_dir(output_dir) {
+            let mut files: Vec<std::path::PathBuf> = read_dir
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect();
+            files.sort();
+            match platform {
+                PlatformTarget::WindowsX64 => {
+                    if let Some(exe) = files.iter().find(|p| {
+                        p.extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|s| s.eq_ignore_ascii_case("exe"))
+                    }) {
+                        entry.windows_exe_path = Some(exe.to_string_lossy().to_string());
+                    }
+                }
+                PlatformTarget::Android => {
+                    if let Some(apk) = files.iter().find(|p| {
+                        p.extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|s| s.eq_ignore_ascii_case("apk"))
+                    }) {
+                        entry.android_apk_path = Some(apk.to_string_lossy().to_string());
+                    }
+                    if let Some(romfs) = files.iter().find(|p| {
+                        p.extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|s| s.eq_ignore_ascii_case("romfs"))
+                    }) {
+                        entry.android_romfs_path = Some(romfs.to_string_lossy().to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    save_catalog(paths, &catalog)?;
+    Ok(catalog)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,5 +299,34 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].title_id, "0100A3501946E000");
         assert!(loaded[0].matches_query("octopath"));
+
+        let win_out = dir.path().join("out-win");
+        let and_out = dir.path().join("out-and");
+        fs::create_dir_all(&win_out).unwrap();
+        fs::create_dir_all(&and_out).unwrap();
+        fs::write(win_out.join("game.exe"), b"MZ").unwrap();
+        fs::write(and_out.join("Game.apk"), b"PK").unwrap();
+        fs::write(and_out.join("Game.romfs"), b"DMROMFS1").unwrap();
+
+        let after_win =
+            record_export_artifact(&paths, "0100A3501946E000", PlatformTarget::WindowsX64, &win_out)
+                .unwrap();
+        assert!(after_win[0].exported_platforms.contains(&PlatformTarget::WindowsX64));
+        assert!(after_win[0]
+            .windows_exe_path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("game.exe")));
+
+        let after_and =
+            record_export_artifact(&paths, "0100A3501946E000", PlatformTarget::Android, &and_out)
+                .unwrap();
+        assert!(after_and[0]
+            .android_apk_path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("Game.apk")));
+        assert!(after_and[0]
+            .android_romfs_path
+            .as_deref()
+            .is_some_and(|p| p.ends_with("Game.romfs")));
     }
 }

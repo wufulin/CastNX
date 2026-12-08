@@ -348,6 +348,17 @@ pub fn cancel_export_session(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
+pub fn record_export_completion(
+    state: State<'_, AppState>,
+    title_id: String,
+    platform: PlatformTarget,
+    output_dir: String,
+) -> Result<Vec<GameCatalogEntry>, String> {
+    catalog::record_export_artifact(&state.paths, &title_id, platform, Path::new(&output_dir))
+        .map_err(|e| format!("更新游戏库导出状态失败：{e}"))
+}
+
+#[tauri::command]
 pub fn survey_game_storage(
     state: State<'_, AppState>,
     title_id: String,
@@ -438,10 +449,13 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        Command::new("explorer.exe")
-            .args([if target.is_dir() { "" } else { "/select," }, &path])
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        let mut cmd = Command::new("explorer.exe");
+        if target.is_dir() {
+            cmd.arg(&path);
+        } else {
+            cmd.args(["/select,", &path]);
+        }
+        cmd.spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "macos")]
     {

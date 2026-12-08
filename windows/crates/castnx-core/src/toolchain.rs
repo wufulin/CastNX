@@ -370,16 +370,20 @@ pub fn probe_toolchains(
         }
 
         let eng_dir = paths.x64_engine_dir(selected_engine.dir_slug());
-        let eng_bin = match selected_engine {
-            WindowsEngineOption::Kirikae => eng_dir.join(if cfg!(target_os = "windows") {
-                "kirikae.exe"
-            } else {
-                "kirikae"
-            }),
-            WindowsEngineOption::TotkPcRecomp => eng_dir.join("TotK-Setup.exe"),
-            WindowsEngineOption::MkwRecomp => eng_dir.join("mkw-recomp.exe"),
-            WindowsEngineOption::DroidplayX64 => eng_dir.join("droidplay-x64.exe"),
+        let eng_bin_name = match selected_engine {
+            WindowsEngineOption::Kirikae => {
+                if cfg!(target_os = "windows") {
+                    "kirikae.exe"
+                } else {
+                    "kirikae"
+                }
+            }
+            WindowsEngineOption::TotkPcRecomp => "TotK-Setup.exe",
+            WindowsEngineOption::MkwRecomp => "mkw-recomp.exe",
+            WindowsEngineOption::DroidplayX64 => "droidplay-x64.exe",
         };
+        let eng_bin = find_binary_in_dir_or_subdir(&eng_dir, eng_bin_name)
+            .unwrap_or_else(|| eng_dir.join(eng_bin_name));
         let eng_ready = eng_bin.is_file();
         if eng_ready {
             let s = eng_bin.to_string_lossy().to_string();
@@ -469,11 +473,7 @@ pub fn probe_toolchains(
             },
         });
 
-        let dotnet = which_binary(if cfg!(target_os = "windows") {
-            "dotnet.exe"
-        } else {
-            "dotnet"
-        });
+        let dotnet = find_dotnet_binary(paths);
         resolved.dotnet_path = dotnet.as_ref().map(|p| p.to_string_lossy().to_string());
         components.push(ToolchainComponentStatus {
             id: "dotnet-10".into(),
@@ -513,18 +513,20 @@ pub fn probe_toolchains(
 
         let adb = crate::adb::find_adb_binary(paths);
         resolved.adb_path = adb.as_ref().map(|p| p.to_string_lossy().to_string());
-        resolved.android_home = std::env::var("ANDROID_HOME")
-            .or_else(|_| std::env::var("ANDROID_SDK_ROOT"))
-            .ok()
-            .filter(|s| Path::new(s).is_dir());
-        let sdk_ready = resolved.android_home.is_some() && resolved.adb_path.is_some();
+        resolved.android_home = find_android_sdk_dir(paths)
+            .map(|p| p.to_string_lossy().to_string());
+        let sdk_has_ndk_cmake = resolved.android_home.as_deref().is_some_and(|sdk| {
+            let p = Path::new(sdk);
+            p.join("ndk").is_dir() && p.join("cmake").is_dir()
+        });
+        let sdk_ready = sdk_has_ndk_cmake && resolved.adb_path.is_some();
         components.push(ToolchainComponentStatus {
             id: "android-sdk".into(),
             name: "Android NDK / CMake / adb".into(),
             is_ready: sdk_ready,
             resolved_path: resolved.android_home.clone().or_else(|| resolved.adb_path.clone()),
             detail: if sdk_ready {
-                "Android SDK 与 adb 已就绪".into()
+                "Android NDK + CMake + adb 已就绪（无需 JDK 与 build-tools）".into()
             } else {
                 "需要 Android NDK + CMake + platform-tools (adb)".into()
             },
@@ -620,6 +622,65 @@ fn probe_msvc_linker() -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn find_binary_in_dir_or_subdir(root: &Path, file_name: &str) -> Option<PathBuf> {
+    let direct = root.join(file_name);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    let entries = std::fs::read_dir(root).ok()?;
+    let mut subdirs: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    subdirs.sort();
+    for dir in subdirs {
+        let nested = dir.join(file_name);
+        if nested.is_file() {
+            return Some(nested);
+        }
+    }
+    None
+}
+
+fn find_dotnet_binary(paths: &CastNXPaths) -> Option<PathBuf> {
+    let bin = if cfg!(target_os = "windows") {
+        "dotnet.exe"
+    } else {
+        "dotnet"
+    };
+    let mut cands = vec![paths.toolchains_dir().join("dotnet").join(bin)];
+    if let Ok(root) = std::env::var("DOTNET_ROOT") {
+        cands.push(PathBuf::from(root).join(bin));
+    }
+    if let Some(in_path) = which_binary(bin) {
+        cands.push(in_path);
+    }
+    cands.into_iter().find(|p| p.is_file())
+}
+
+fn find_android_sdk_dir(paths: &CastNXPaths) -> Option<PathBuf> {
+    let mut cands = vec![
+        paths.toolchains_dir().join("android-sdk"),
+        paths.root.join("android").join("tools").join("android-sdk"),
+    ];
+    for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Ok(val) = std::env::var(key) {
+            cands.push(PathBuf::from(val));
+        }
+    }
+    if cfg!(target_os = "windows") {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            cands.push(PathBuf::from(local).join("Android").join("Sdk"));
+        }
+    } else {
+        cands.push(PathBuf::from("/opt/homebrew/share/android-commandlinetools"));
+    }
+    cands
+        .into_iter()
+        .find(|p| p.join("platform-tools").is_dir() || p.join("ndk").is_dir())
 }
 
 fn find_python_binary(paths: &CastNXPaths) -> Option<PathBuf> {

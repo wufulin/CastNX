@@ -291,20 +291,6 @@ pub fn build_command_plan(
                                 .to_string_lossy()
                                 .to_string()
                         });
-                    let mut args = vec![
-                        "build".into(),
-                        request.source_path.clone(),
-                        "-o".into(),
-                        out_dir.to_string_lossy().to_string(),
-                    ];
-                    if let Some(profile) = request
-                        .kirikae_profile_path
-                        .as_deref()
-                        .filter(|s| !s.trim().is_empty())
-                    {
-                        args.push("--profile".into());
-                        args.push(profile.to_string());
-                    }
                     // Short Cargo target dir prevents MSVC 260-char path failures (Cor3Duo/kirikae README)
                     env_overrides.insert(
                         "CARGO_TARGET_DIR".into(),
@@ -324,13 +310,86 @@ pub fn build_command_plan(
                                 .to_string(),
                         );
                     }
+                    inject_dotnet_env(tools, paths, &mut env_overrides);
+
+                    let src_path = Path::new(&request.source_path);
+                    let is_direct_kirikae = src_path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|e| e.eq_ignore_ascii_case("dnsp"))
+                        || src_path.join("exefs").is_dir()
+                        || src_path.join("ExeFS").is_dir();
+                    let wrapper_script = repo_root.join("tools").join("windows_kirikae_build.py");
+
+                    let (executable, args, working_dir) = if !is_direct_kirikae
+                        && wrapper_script.is_file()
+                        && tools.python_path.is_some()
+                    {
+                        let mut wargs = vec![
+                            "-B".into(),
+                            wrapper_script.to_string_lossy().to_string(),
+                            "--kirikae".into(),
+                            kirikae_bin,
+                            "--input".into(),
+                            request.source_path.clone(),
+                            "--out".into(),
+                            out_dir.to_string_lossy().to_string(),
+                            "--title-id".into(),
+                            tid.clone(),
+                            "--repo-root".into(),
+                            repo_root.to_string_lossy().to_string(),
+                            "--auto-profile".into(),
+                        ];
+                        if paths.prod_keys_file().is_file() {
+                            wargs.push("--keys".into());
+                            wargs.push(paths.prod_keys_file().to_string_lossy().to_string());
+                        }
+                        if let Some(dn) = tools.dotnet_path.as_deref() {
+                            wargs.push("--dotnet".into());
+                            wargs.push(dn.to_string());
+                        }
+                        if let Some(profile) = request
+                            .kirikae_profile_path
+                            .as_deref()
+                            .filter(|s| !s.trim().is_empty())
+                        {
+                            wargs.push("--profile".into());
+                            wargs.push(profile.to_string());
+                        }
+                        (
+                            tools.python_path.clone().unwrap(),
+                            wargs,
+                            repo_root.to_string_lossy().to_string(),
+                        )
+                    } else {
+                        let mut kargs = vec![
+                            "build".into(),
+                            request.source_path.clone(),
+                            "-o".into(),
+                            out_dir.to_string_lossy().to_string(),
+                        ];
+                        if let Some(profile) = request
+                            .kirikae_profile_path
+                            .as_deref()
+                            .filter(|s| !s.trim().is_empty())
+                        {
+                            kargs.push("--profile".into());
+                            kargs.push(profile.to_string());
+                        }
+                        (
+                            kirikae_bin,
+                            kargs,
+                            paths.x64_engine_dir("kirikae").to_string_lossy().to_string(),
+                        )
+                    };
+
                     Ok(PlannedCommand {
                         platform,
-                        executable: kirikae_bin,
+                        executable,
                         arguments: args,
                         env_overrides,
                         output_dir: out_dir.to_string_lossy().to_string(),
-                        working_dir: paths.x64_engine_dir("kirikae").to_string_lossy().to_string(),
+                        working_dir,
                         reused_seed: false,
                         summary: format!("Kirikae AOT 编译 → {}", out_dir.display()),
                     })
@@ -440,10 +499,6 @@ pub fn build_command_plan(
                     args.push(serial.to_string());
                 }
             }
-            if request.experimental_build {
-                args.push("--provisional".into());
-            }
-
             let mut env_overrides = BTreeMap::new();
             env_overrides.insert(
                 "CASTNX_DATA_DIR".into(),
@@ -462,6 +517,10 @@ pub fn build_command_plan(
             if let Some(dex) = tools.dex_template_path.as_deref() {
                 env_overrides.insert("CASTNX_DEX_TEMPLATE".into(), dex.to_string());
             }
+            if let Some(sdk) = tools.android_home.as_deref() {
+                env_overrides.insert("ANDROID_HOME".into(), sdk.to_string());
+            }
+            inject_dotnet_env(tools, paths, &mut env_overrides);
 
             Ok(PlannedCommand {
                 platform,
@@ -480,6 +539,41 @@ pub fn build_command_plan(
         PlatformTarget::MacOS | PlatformTarget::IOS => Err(PlanError::UnsupportedPlatform(
             platform.display_name().to_string(),
         )),
+    }
+}
+
+fn inject_dotnet_env(
+    tools: &ResolvedWindowsToolchains,
+    paths: &CastNXPaths,
+    env_overrides: &mut BTreeMap<String, String>,
+) {
+    let mut prepend: Vec<PathBuf> = Vec::new();
+    if let Some(dn) = tools.dotnet_path.as_deref() {
+        if let Some(dir) = Path::new(dn).parent() {
+            env_overrides.insert("DOTNET_ROOT".into(), dir.to_string_lossy().to_string());
+            prepend.push(dir.to_path_buf());
+        }
+    } else {
+        let local_dn = paths.toolchains_dir().join("dotnet");
+        if local_dn.is_dir() {
+            env_overrides.insert("DOTNET_ROOT".into(), local_dn.to_string_lossy().to_string());
+            prepend.push(local_dn);
+        }
+    }
+    if let Some(sdk) = tools.android_home.as_deref() {
+        let pt = Path::new(sdk).join("platform-tools");
+        if pt.is_dir() {
+            prepend.push(pt);
+        }
+    }
+    if !prepend.is_empty() {
+        let mut all = prepend;
+        if let Some(cur) = std::env::var_os("PATH") {
+            all.extend(std::env::split_paths(&cur));
+        }
+        if let Ok(joined) = std::env::join_paths(all) {
+            env_overrides.insert("PATH".into(), joined.to_string_lossy().to_string());
+        }
     }
 }
 
@@ -556,6 +650,30 @@ mod tests {
             and_plan.env_overrides.get("CASTNX_DEX_TEMPLATE").map(String::as_str),
             Some("/repo/tools/dex_template/classes.dex")
         );
+
+        // When repo_root has tools/windows_kirikae_build.py and input is not an exefs/ dump,
+        // Kirikae plan routes through the auto-decrypt wrapper.
+        let tmp_repo = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp_repo.path().join("tools")).unwrap();
+        std::fs::write(
+            tmp_repo.path().join("tools").join("windows_kirikae_build.py"),
+            "# stub\n",
+        )
+        .unwrap();
+        let wrapped = build_command_plan(
+            PlatformTarget::WindowsX64,
+            &req,
+            &paths,
+            tmp_repo.path(),
+            &tools,
+        )
+        .unwrap();
+        assert_eq!(wrapped.executable, "/usr/bin/python3");
+        assert!(wrapped
+            .arguments
+            .iter()
+            .any(|a| a.ends_with("windows_kirikae_build.py")));
+        assert!(wrapped.arguments.contains(&"--auto-profile".to_string()));
     }
 
     #[test]

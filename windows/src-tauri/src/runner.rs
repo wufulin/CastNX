@@ -134,42 +134,44 @@ fn run_single_plan(
     let mut logs: Vec<String> = Vec::new();
     let mut last_milestone = ExportMilestoneKind::CheckProfileAndExtract;
 
+    // Drain stdout & stderr concurrently so Windows' 4 KiB pipe buffer can never deadlock
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let mut readers = Vec::new();
     if let Some(stdout) = child.stdout.take() {
-        let reader = BufReader::new(stdout);
-        for line in reader.lines().map_while(Result::ok) {
-            logs.push(line.clone());
-            if let Some(update) = build_log::parse_line(&line, plan.platform) {
-                if let Some(ms) = update.milestone {
-                    last_milestone = ms;
-                }
-                let _ = app.emit(
-                    BUILD_EVENT_CHANNEL,
-                    BuildStreamEvent::Progress {
-                        platform: plan.platform,
-                        update,
-                    },
-                );
+        let tx_out = tx.clone();
+        readers.push(std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                let _ = tx_out.send(line);
             }
+        }));
+    }
+    if let Some(stderr) = child.stderr.take() {
+        let tx_err = tx.clone();
+        readers.push(std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                let _ = tx_err.send(line);
+            }
+        }));
+    }
+    drop(tx);
+
+    for line in rx {
+        logs.push(line.clone());
+        if let Some(update) = build_log::parse_line(&line, plan.platform) {
+            if let Some(ms) = update.milestone {
+                last_milestone = ms;
+            }
+            let _ = app.emit(
+                BUILD_EVENT_CHANNEL,
+                BuildStreamEvent::Progress {
+                    platform: plan.platform,
+                    update,
+                },
+            );
         }
     }
-
-    if let Some(stderr) = child.stderr.take() {
-        let reader = BufReader::new(stderr);
-        for line in reader.lines().map_while(Result::ok) {
-            logs.push(line.clone());
-            if let Some(update) = build_log::parse_line(&line, plan.platform) {
-                if let Some(ms) = update.milestone {
-                    last_milestone = ms;
-                }
-                let _ = app.emit(
-                    BUILD_EVENT_CHANNEL,
-                    BuildStreamEvent::Progress {
-                        platform: plan.platform,
-                        update,
-                    },
-                );
-            }
-        }
+    for handle in readers {
+        let _ = handle.join();
     }
 
     let status = child.wait();

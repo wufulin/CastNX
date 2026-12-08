@@ -427,6 +427,13 @@ export async function revealInExplorer(path) {
   return null;
 }
 
+export async function recordExportCompletion(titleId, platform, outputDir) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("record_export_completion", { titleId, platform, outputDir });
+  }
+  return null;
+}
+
 export async function openPathPicker(directory = false) {
   if (IS_LIVE_TAURI && window.__TAURI__?.dialog?.open) {
     return window.__TAURI__.dialog.open({ multiple: !directory, directory });
