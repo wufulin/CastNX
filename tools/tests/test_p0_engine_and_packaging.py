@@ -44,7 +44,7 @@ class TestBrandConfig(unittest.TestCase):
 
     def test_data_root_isolation_across_platforms(self) -> None:
         mac = BC.data_root(env={}, platform="darwin")
-        self.assertTrue(str(mac).endswith("Library/Application Support/CastNX"))
+        self.assertTrue(mac.as_posix().endswith("Library/Application Support/CastNX"))
         win = BC.data_root(env={"LOCALAPPDATA": r"C:\Users\dev\AppData\Local"}, platform="win32")
         self.assertEqual(str(win), r"C:\Users\dev\AppData\Local/CastNX".replace("/", os.sep) if os.name == "nt" else r"C:\Users\dev\AppData\Local/CastNX")
         override = BC.data_root(env={"CASTNX_DATA_DIR": "/tmp/custom-castnx"}, platform="darwin")

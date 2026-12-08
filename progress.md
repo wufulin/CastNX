@@ -147,15 +147,15 @@
    - 现场检查真实 Mac 存档目录捕获并修复 `DM_SAVE` 路径（`saves/<TID>/save/` 与 `save_device/`，与同级 `pso_archive/` / `pso_user.tsv` 隔离），拆分 `SaveVaultTypes.swift` 保持单文件 `< 800` 行，并真机跑通 Find X10 `export/` 拉取 → 预览恢复 → 机端 `sha256sum` 校验推送闭环。
 
 ### 下一步
-1. 推送 `phase-p2` 分支合入 `main`（✅ 已合入并打标发布 `v0.2.0`）。
-2. 启动下一阶段：**Phase I（iOS 共享壳出包）**（✅ 已完成，见下方记录）或 **Phase W（Windows 11 x64 原生重编译探索与启动器）**。
+1. 推送 `phase-p2` 分支合入 `main`（✅ 已合入并打标发布 **`v0.2.0`**）。
+2. 启动下一阶段：**Phase I（iOS 26+ 共享壳出包，✅ 已合入并打标 `v0.3.0`）** 与 **Phase W（Windows 11 x64 原生重编译探索与启动器，见下方记录）**。
 
 ---
 
 ## 2026-12-07 · Phase I（I1 · iOS 26+ 共享壳出包）完成并通过 iPhone 15 真机实测
 
 ### 已完成（详录见 [docs/reviews/phase-i-ios-shell-report.md](docs/reviews/phase-i-ios-shell-report.md)）
-1. **引擎补丁队列扩展（`patches/apple/0002`～`0004`，合计 12 项补丁，`key 856a63999fdb`）**：
+1. **引擎补丁队列扩展（`patches/apple/0002`～`0004`，合计 12 项补丁）**：
    - `patches/apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch`：为无硬件 BC 压缩纹理的 iPhone GPU（如 A16）增加 GPU BC1–3 → ASTC 4×4 实时转码、GPU BC1–5 解压与 CPU `bcdec` 兜底（`BC6H → RGB9E5`、BC7、3D），移除非 BC GPU 启动阻断。
    - `patches/apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch`：支持在 `16 KiB` 对齐 `romfs.img` 尾部追加 64 字节 `DMMSLTR1` 着色器归档，保持 Android `fd:` 挂载与 `DMROMFSID1` 身份尾挂字节不变（`test_msl_trailer.py` 3/3 PASS）。
    - `patches/apple/0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch`：`build_ipa_from_nsp.py --shell-framework`（`DM_FRAMEWORK_ONLY`）模式产出独立 `DmGame<TID>.framework`（`-mcpu=apple-m1`、`-D_mh_execute_header=_mh_dylib_header`），`compile_check.py` 266 + 8 项 0 失败。
@@ -169,6 +169,58 @@
    - 经 USB-C `226 s`（`33.5 MiB/s`）推送 `7.39 GiB` 镜像并自动拉起进局：实时启用 `BC1-3 → ASTC 4x4` GPU 转码、`BC1-5` GPU 解压与 `BC6H → RGB9E5`，预热 837 条管线仅 `4.96 s`，稳态渲染 **`58.0 fps`**（`frame time p50 16.64 ms / p95 17.63 ms`，`GPU p50 13.73 ms / p95 14.92 ms / max 15.49 ms`，`CPU 0.63 W`，内存常驻 `2335 MB` / 距系统上限余量 **`1760 MB`**，音频 `2000` 回调 `0 underruns`，280 行日志 **`0` 条 `[RED]` 报错**）。
 5. **合规与测试同步**：更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)、[NOTICE](NOTICE)、[patches/README.md](patches/README.md)，新增 [test_phase_i_ios_shell.py](tools/tests/test_phase_i_ios_shell.py)（4 项）、[PhaseICoreTests.swift](frontend/Tests/CastNXCoreTests/PhaseICoreTests.swift)（5 项）与 [PhaseIModelTests.swift](frontend/Tests/CastNXModelTests/PhaseIModelTests.swift)（1 项）。
 
+---
+
+## 2026-12-07 · Phase W1 技术选型、跨平台 Rust 核心层、Tauri 2 启动器原型与 W0 实测套件（Mac 先行阶段）
+
+### 已完成
+1. **技术选型定案（[docs/05-decision-log.md](docs/05-decision-log.md) D-009 & [docs/06-windows-w1-design.md](docs/06-windows-w1-design.md)）**：
+   - 经源码与许可证核查（确认 `LNPANDY/NX2Apple/frontend-qt` 为 Python + PySide6 `QWidgets` / LGPL-3.0，WinUI 3 无法在 Mac 迭代），正式选定 **Tauri 2（纯 Rust 跨平台核心层 `castnx-core` + 系统 WebView2 + 零打包标准 ES Module 前端 `windows/ui/`）**。
+   - 复用 `kirikae` 必需的 Rust (`cargo`) + MSVC，**无需在 RTX 4060 目标机额外安装 Node.js / npm**，许可证全链路 MIT / Apache-2.0（同步更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)）。
+2. **三端设计 Token 单源零漂移与 CI 门禁扩展**：
+   - 扩展 [tools/gen_tokens.py](tools/gen_tokens.py)，由单一真源 [design/tokens.json](design/tokens.json) 同步生成 `DesignTokens.swift`、[windows/ui/tokens.css](windows/ui/tokens.css) 与 [windows/crates/castnx-core/src/design_tokens.rs](windows/crates/castnx-core/src/design_tokens.rs)（`--check` 零漂移校验）。
+   - 扩展 [tools/ci_check.py](tools/ci_check.py)（新增 `.exe`/`.dll`/`.msi`/`.pdb`/`.nx` 禁止提交防护、`windows/` 品牌隔离与 `< 800` 行 Rust 文件上限、`windows/ui/` 离线零外网 URL 检查）与 [.github/workflows/ci.yml](.github/workflows/ci.yml)（新增 `ubuntu-latest` + `windows-latest` 矩阵运行 `cargo test -p castnx-core -p castnx-core-cli`）。
+3. **纯 Rust 跨平台核心层（[windows/crates/castnx-core](windows/crates/castnx-core/src/lib.rs) + [castnx-core-cli](windows/crates/castnx-core-cli/src/main.rs)）**：
+   - 完整对齐 `CastNXCore` 并扩展 Windows 11 x64 能力：`brand.rs`（`io.github.wufulin.castnx.win`）、`paths.rs`（`%LOCALAPPDATA%\CastNX\` 与 `CASTNX_DATA_DIR` 隔离）、`engine_layout.rs`（与 `tools/engine.py stamp-key` 字节级 SHA-256 一致）、`classifier.rs`（支持 NSP/XCI/NSZ/XCZ、Kirikae `.dnsp`/解密目录、Switch 2 `.nup`/`.nx` 免密钥归组）、`prod_keys.rs`、`catalog.rs`（向下兼容 macOS `catalog.json`）、`windows_engines.rs`（严格仅限 MIT/Apache-2.0/0BSD：`kirikae` 短 `CARGO_TARGET_DIR` + `KIRIKAE_SAVES` 隔离、`totk-pc-recomp`、`mkw-recomp`、W2 规划 `droidplay-x64` 占位，及 Windows→Android 免 JDK `build_android_from_nsp.py` 命令规划）、`toolchain.rs`（D-008 拒绝 Windows on Arm、Vulkan 1.3 解析、Rust/MSVC/Git OpenSSL/NDK/.NET 10 探针）、`adb.rs`（7 种空闲态、Mali 自动置灰 Turnip、`df -k /data`）、`keystore.rs`（D-004 强制备份硬门禁）、`build_log.rs`（`droidplay-core` NDJSON + `KIRIKAE_STATS=1` + 脱敏）、`storage.rs`（`FreeSpaceView` 编译期+运行期双锁存档）及 `save_vault.rs`（纯 Rust `zip` 预览与 `pre-restore-*.zip` 自动回滚）。
+   - 25 项纯 Rust 单元测试全绿（耗时 0.06 s），最大 `.rs` 文件 631 行。
+4. **Tauri 2 桌面壳（[windows/src-tauri](windows/src-tauri/src/main.rs)）与零打包前端原型（[windows/ui](windows/ui/index.html)）**：
+   - 封装 18 项强类型 IPC 命令与流式子进程取消器（`runner.rs`），内嵌 `Manrope-Variable.ttf`、`CastNXLogo.png` 与 PNG/ICO 图标；`windows/ui/bridge.js` 自动支持 **Tauri 实时 IPC** 与 **浏览器离线交互原型**双模式，覆盖 Home（含非阻断空状态与手柄/键盘导航）、出包页四平台卡与引擎抽屉、预检、D-004 签名密钥弹窗、进度页、存档中心与锁存档 `FreeSpaceView`。
+   - 在本机 macOS 直接完成 `castnx-win` 编译与实窗口启动截图走查：成功修复 Serde tagged enum `rename_all_fields = "camelCase"` 问题（实测顶栏实时识别已插线的 **`OPPO Find X10 · 已连接`**）并启用深色原生标题栏与对齐首启双栏卡片。
+5. **W0 RTX 4060 实测套件与一键核验脚本**：
+   - 新增 [tools/w0_benchmark.py](tools/w0_benchmark.py)（`profile` / `kirikae` / `record` / `render-report`，严格不编造未测数值）、[tools/windows_verify.ps1](tools/windows_verify.ps1)（Windows 11 x64 一键跑全门禁 + 构建 `castnx-win.exe`）与 [tools/tests/test_w0_w1_windows.py](tools/tests/test_w0_w1_windows.py)。
+
+---
+
+## 2026-12-08 · RTX 4060 Windows 11 x64 实机联调（W1 原生构建验收 + W0 Kirikae Pass 1/2 PGO 基准）
+
+### 已完成（详录见 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)）
+1. **远程环境部署与 W1 Windows 11 x64 原生构建全绿**：
+   - 在 `wufulin win11`（`NVIDIA GeForce RTX 4060 Laptop GPU` / Vulkan `1.3.278` / `20` 线程 / `31.63 GiB` RAM，数据与工具链全部隔离在 `D:`）注册 Paseo 工作区 `CastNX · Win11 4060 (Phase W)`（`D:\CastNX`），完成 Rust `1.100.1`、VS 2022 Build Tools C++（`D:\BuildTools`）、`.NET SDK 10.0.404`、`droidplay-core` 与 `Cor3Duo/kirikae v0.1.2` 就绪。
+   - `tools\windows_verify.ps1` 全 5 步通过（`ci_check.py`、`engine.py check`、`w0_benchmark.py profile`、`cargo test` 26/26、`cargo build -p castnx-win` 6m 27s 产出 `castnx-win.exe`）；实机启动 `castnx-win.exe` 验证 WebView2 窗口（`TITLE=CastNX`）正常运行并优雅退出。
+2. **W0 · `Cor3Duo/kirikae v0.1.2`《宝可梦 剑》（`0100ABF008968000` v1.0.0）Pass 1 + Pass 2 PGO 实测**：
+   - 经局域网传入完整《宝可梦 剑》本体 XCI（`10,622,726,144 B`）、更新 NSP（`3,145,514,571 B`）与 2 个 DLC，使用 `.NET 10` `nx_extract.exe` 解密后 `kirikae info` 测得 **`9,795,824` 条 ARM64 指令中 `97.39%` 静态提升**。
+   - **Pass 1（无 `.profile`）**：冷构建 **`204.95 s`**（`418.42 MiB` EXE，单轮空间 `21.16 GiB`）；RTX 4060 Vulkan 正常初始化，`43.6 s` 抵达 `hid 525`、`45.5 s` 在 `friend:u` cmd 0 桩函数处空指针崩溃（`nn::friends::GetFriendList`），产出 `1,213 B` `.profile`。
+   - **Pass 2（使用 Pass 1 `.profile` PGO）**：热缓存重编仅 **`86.44 s`**（**2.37× 提速**），启动至 Vulkan / `hid 525` 由 `43.6 s` 降至 **`3.1 s`（14.06× 提速）**；核验 `kirikae` 源码确认 `KIRIKAE_SAVES` 环境变量直控存档根目录。
+3. **现场捕获并修复 4 项 Windows 真机跨平台问题**：
+   - 双显卡 Optimus 核显/独显优先级与 Git GNU `link.exe` 误判（`b2ec917`）；
+   - 修复 [tools/build_dex_template.py](tools/build_dex_template.py) 与 `patches/android/0005`（`mkapk.py`）在 Windows `WindowsPath` 大小写不敏感排序下导致的 `classes.dex` 模板 SHA-256 漂移；
+   - 扩展 [tools/w0_benchmark.py](tools/w0_benchmark.py) 解析 Kirikae v0.1.2 真实日志（`native calls, ... interpreted` / `without the limit`）并修正 MSVC 未装文案。
+
+---
+
+## 2026-12-08 · Phase W1（Windows 11 x64 启动器 MVP）实机双端出包验收通过
+
+### 已完成（详录见 [docs/reviews/phase-w1-acceptance-report.md](docs/reviews/phase-w1-acceptance-report.md)）
+1. **双端出包管线加固与零 JDK Windows 环境闭环**：
+   - 新增 [tools/windows_kirikae_build.py](tools/windows_kirikae_build.py) 自动承接加密 XCI/NSP 解密、`.profile` 自动复用与隔离 `BaseIntermediateOutputPath`；升级 [toolchain.rs](windows/crates/castnx-core/src/toolchain.rs) 支持嵌套 `kirikae.exe`、用户空间 `.NET 10` / Android SDK 探测与 Python 3.12+ 硬校验；修复 [runner.rs](windows/src-tauri/src/runner.rs) 并发 `stdout`/`stderr` 流防 Windows 管道死锁，并新增 `catalog::record_export_artifact` + `record_export_completion` IPC 与双平台进度切换。
+   - 在 `wufulin win11`（`D:` 盘）部署 `Python 3.12.16` 隔离 venv 与最小化 Android SDK（仅 `platform-tools` + `cmake;3.22.1` + `ndk;28.2.13676358`，零 JDK、零 `build-tools`），`castnx-core-cli.exe probe` 全 `11/11` 组件绿灯（`allReady: true`）。
+2. **全程无需 Mac、无需 JDK 的双端实机出包验收（《宝可梦 剑》 `0100ABF008968000`）**：
+   - **D-004 密钥门禁**：经 Git OpenSSL 生成 `castnx-user.p12` 并完成 SHA-256 备份核验（`ebe45d954e35f9be...`）。
+   - **Windows `.exe`**：从原始加密 `.xci` 自动解密并经 `kirikae v0.1.2` + MSVC 构建完成（全链路 `192.57 s`，其中 Kirikae `40 s`），产出 `kirikae-dump.exe`（`418.42 MiB`，`PE\x00\x00` / `0x8664`）。
+   - **Android 独立 `.apk` + `.romfs`**：在 Windows 11 上全 8 阶段走通（含 `v458752` 更新 + 2 项 DLC + `41,516` 着色器零失败翻译 + NDK/CMake 编译 + 免 JDK `mkapk`/`apksign v2` 封包仅 `6.89 s`），产出 `Pokémon Sword.apk`（`942.22 MiB`）与 `Pokémon Sword.romfs`（`12.12 GiB`）；4 个 `.so` 全量通过 16 KB 对齐检验，`APK Sig Block 42` v2 签名与隔离包名 `io.github.wufulin.castnx.game.t0100abf008968000` 均核验通过。
+   - **`castnx-win.exe` 实机桌面截屏**：确认 Windows 11 WebView2 窗口正常渲染 `全部 1` · `Windows 可玩 1` · `已出 Android 包 1` 与 `Pokemon Sword` 双端 `WIN` + `APK` 徽标。
+3. **关闭 `W1`**：已在 [feature_list.json](feature_list.json) 将 `W1` 状态更新为 `done`。
+
 ### 下一步
-1. 推送 `phase-i` 分支合入 `main`（如需发布 `v0.3.0` 可同步打标）。
-2. 进入 **Phase W（Windows 11 x64 原生重编译探索与启动器）**（`W0`～`W3`）。
+1. 合入 PR #7（`phase-w1-design-w0-benchmark` → `main`）。
+2. 为 Kirikae 实现 `friend:u` 空好友服务，将《宝可梦 剑》在 RTX 4060 上推进至实机出画并记录真实帧率。

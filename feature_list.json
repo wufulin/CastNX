@@ -184,7 +184,7 @@
         {
           "id": "W1",
           "title": "Windows 启动器 MVP",
-          "status": "todo",
+          "status": "done",
           "verify": "出 Windows .exe 与 Android APK，无需 Mac"
         },
         {

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CastNX — Windows 11 x64</title>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="preview-bar" class="preview-bar hidden" aria-label="交互原型审阅条"></div>
+  <div id="app" class="app-shell">
+    <div id="backdrop" class="backdrop"></div>
+    <div id="scrim" class="scrim"></div>
+    <header id="topbar" class="topbar"></header>
+    <main id="stage" class="stage"></main>
+    <div id="modal-root" class="modal-root hidden"></div>
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <div class="drop-box">
+        <div class="drop-title">松开以导入游戏文件或 prod.keys</div>
+        <div class="drop-sub">支持 Switch 1（NSP / XCI / NSZ / XCZ / 解密目录 / .dnsp）与 Switch 2（.nup / .nx / 导出目录，免密钥）</div>
+      </div>
+    </div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
