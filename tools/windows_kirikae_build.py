@@ -77,11 +77,18 @@ def _find_or_build_nx_extract(repo_root: Path, data_root: Path, dotnet_bin: str 
     env = os.environ.copy()
     env.setdefault("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
     env.setdefault("DOTNET_NOLOGO", "1")
-    res = subprocess.run(
-        [dotnet, "build", str(csproj), "-c", "Release", "-o", str(out_dir), "-v", "quiet", "-nologo"],
-        env=env,
-        check=False,
-    )
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="castnx_nx_extract_obj_") as obj_tmp:
+        res = subprocess.run(
+            [
+                dotnet, "build", str(csproj), "-c", "Release",
+                "-o", str(out_dir),
+                f"-p:BaseIntermediateOutputPath={obj_tmp}{os.sep}",
+                "-v", "quiet", "-nologo",
+            ],
+            env=env,
+            check=False,
+        )
     if res.returncode != 0 or not cached.is_file():
         raise RuntimeError(f"nx_extract 编译失败（退出码 {res.returncode}）")
     return cached

@@ -278,6 +278,8 @@ pub fn build_command_plan(
                 "CASTNX_DATA_DIR".into(),
                 paths.root.to_string_lossy().to_string(),
             );
+            env_overrides.insert("PYTHONUTF8".into(), "1".into());
+            env_overrides.insert("PYTHONIOENCODING".into(), "utf-8".into());
 
             match engine {
                 WindowsEngineOption::Kirikae => {
@@ -504,6 +506,8 @@ pub fn build_command_plan(
                 "CASTNX_DATA_DIR".into(),
                 paths.root.to_string_lossy().to_string(),
             );
+            env_overrides.insert("PYTHONUTF8".into(), "1".into());
+            env_overrides.insert("PYTHONIOENCODING".into(), "utf-8".into());
             env_overrides.insert(
                 "CASTNX_KEYSTORE".into(),
                 paths.default_keystore_file().to_string_lossy().to_string(),
@@ -514,6 +518,8 @@ pub fn build_command_plan(
             );
             env_overrides.insert("PYTHONUNBUFFERED".into(), "1".into());
             env_overrides.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());
+            env_overrides.insert("PYTHONUTF8".into(), "1".into());
+            env_overrides.insert("PYTHONIOENCODING".into(), "utf-8".into());
             if let Some(dex) = tools.dex_template_path.as_deref() {
                 env_overrides.insert("CASTNX_DEX_TEMPLATE".into(), dex.to_string());
             }
