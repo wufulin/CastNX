@@ -28,7 +28,7 @@ ARM64 三端执行的是游戏**自己的指令**：构建期只改写操作系�
 | 引擎 | 类型 | 许可证 | 现状 | 和 ARM64 三端的关系 |
 |---|---|---|---|---|
 | **[Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae)** | 通用 AOT：Rust 实现，Cranelift 把函数并行编译成 `.obj`，再链接成 `game.exe`；内置解释器做回退，并记录回退路径供下次编译 | MIT 或 Apache-2.0 | 「Early preview」，已能玩通完整的商业 3D 游戏，在普通 GPU 上 30 fps；Switch 1；需要 Vulkan 1.3、Rust 和 MSVC 链接器 | HLE（Rust）和图形（Maxwell 命令处理器 → Vulkan）是**另一套实现**，不共享 Profile，存档需要转换 |
-| **droidplay-core x64 宿主**（[plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md)） | 运行时 JIT：dynarmic（A64 前端 + x64 后端），通过生成的 AAPCS64 适配器桥接到宿主函数 | dynarmic 为 0BSD，主仓库 MIT | **只有规划，还没写代码**。作者估计 Phase 0～2 需要 7～9 周 | **四端同源**：同一套 nxnative HLE、Profile、`gfx_vk.c` Vulkan 回放和存档格式 |
+| **droidplay-core x64 宿主**（[plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md) · CastNX [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md)） | 运行时 JIT：dynarmic（A64 前端 + x64 后端），通过生成的 AAPCS64 适配器桥接到宿主函数 | dynarmic 为 0BSD，主仓库 MIT | **Phase W2 已落地实机验证**（RTX 4060《宝可梦 剑》v1.3.2+DLC 1080p 锁定 30 fps、WASAPI 0 underrun、143 条 Vulkan 管线 0 失败，补丁队列见 `patches/windows_x64/`） | **四端同源**：同一套 nxnative HLE、Profile、`gfx_vk.c` Vulkan 回放和 `DM_SAVE` 存档格式 |
 | **[valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)** | 单作 AOT（王国之泪 1.1.0 / 1.2.1 / 1.4.3） | MIT | 「playable」，支持 DLSS、FSR、HDR、超宽屏、Mod | 单作特调 |
 | **[adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp)** | 单作 AOT（马力欧卡丁车：世界，Switch 2 的 1.0.0 / 1.8.0 / 1.9.0），AArch64 → C，NVN2 → Vulkan | MIT | 能完成比赛；构建时会下载 NVIDIA 的 `nvdisasm` 和 `ptxas`（NVIDIA 许可） | 单作特调 |
 | dkb-pc-recomp、ssbu-recomp、smo-recomp、switch2-recomp | 单作或通用 | **GPL-3.0** | — | 只能作为**外部程序**，由用户自行获取和运行，**不拷贝代码、不随包分发** |

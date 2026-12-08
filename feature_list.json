@@ -1,6 +1,6 @@
 {
   "project": "CastNX",
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "current_phase": "W",
   "phases": [
     {
@@ -190,7 +190,7 @@
         {
           "id": "W2",
           "title": "参与 droidplay-core x64 宿主（dynarmic）",
-          "status": "todo",
+          "status": "done",
           "verify": "作为第二个通用引擎可选"
         },
         {

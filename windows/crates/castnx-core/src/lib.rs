@@ -18,6 +18,7 @@ pub mod save_vault;
 pub mod storage;
 pub mod toolchain;
 pub mod windows_engines;
+pub mod x64_toolchain;
 
 /// Formats a byte count into a concise human-readable decimal/binary string (e.g. `12.1 GB`, `356 MB`).
 pub fn format_bytes(bytes: u64) -> String {

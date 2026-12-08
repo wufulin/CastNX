@@ -171,7 +171,9 @@ async function openExportPage() {
   const game = state.selectedGame;
   if (!game) return;
   state.availableEngines = await availableEnginesForGame(game.titleId, game.switchGeneration);
-  const readyWin = state.availableEngines.find((e) => e.availability === "readyForW0W1");
+  const readyWin = state.availableEngines.find(
+    (e) => e.availability === "readyForW0W1" || e.availability === "readyForW2"
+  );
   state.exportConfig = {
     windowsSelected: Boolean(readyWin),
     androidSelected: true,

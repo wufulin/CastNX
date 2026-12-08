@@ -429,10 +429,40 @@ pub fn launch_windows_game(
         return Err(format!("找不到游戏可执行文件：{exe_path}"));
     }
     let mut cmd = Command::new(exe);
-    if let Some(dir) = exe.parent() {
-        cmd.current_dir(dir);
+    let dir = exe.parent();
+    if let Some(d) = dir {
+        cmd.current_dir(d);
     }
-    if let Ok(save_dir) = state.paths.kirikae_save_dir(&title_id) {
+    let is_droidplay_x64 = dir.is_some_and(|d| d.join("castnx-win.json").is_file() && d.join("code").is_dir())
+        || exe.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("dmhost_x64_"));
+    if is_droidplay_x64 {
+        if let Some(d) = dir {
+            cmd.arg(d.join("code"));
+            let romfs_img = d.join("RomFS.img");
+            let romfs_dir = d.join("RomFS");
+            if romfs_img.is_file() {
+                cmd.env("DM_ROMFS", romfs_img);
+            } else if romfs_dir.is_dir() {
+                cmd.env("DM_ROMFS", romfs_dir);
+            }
+            let spv = d.join("spv");
+            if spv.is_dir() { cmd.env("DM_SPV_DIR", spv); }
+            let font = d.join("font");
+            if font.is_dir() { cmd.env("DM_FONT_DIR", font); }
+            let aoc = d.join("aoc");
+            if aoc.is_dir() { cmd.env("DM_AOC_DIR", aoc); }
+        }
+        if let Ok(save_dir) = state.paths.dm_host_save_dir(&title_id) {
+            let _ = fs::create_dir_all(&save_dir);
+            cmd.env("DM_SAVE", save_dir);
+        }
+        if let Ok(tid) = brand::normalize_title_id(&title_id) {
+            let cache_dir = state.paths.root.join("cache").join(&tid);
+            let _ = fs::create_dir_all(&cache_dir);
+            cmd.env("DM_PIPELINE_CACHE", cache_dir.join("pipeline.cache"));
+        }
+        cmd.env("DM_AUDIO", "1").env("DM_OPMODE", "1");
+    } else if let Ok(save_dir) = state.paths.kirikae_save_dir(&title_id) {
         let _ = fs::create_dir_all(&save_dir);
         cmd.env("KIRIKAE_SAVES", save_dir);
     }

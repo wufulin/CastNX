@@ -160,6 +160,7 @@ pub enum WindowsToolchainFixKind {
     InstallDotnet10,
     InstallAndroidComponents,
     InstallOpenSslOrGit,
+    InstallDroidplayX64Toolchain,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -188,6 +189,18 @@ pub struct ResolvedWindowsToolchains {
     pub android_home: Option<String>,
     pub adb_path: Option<String>,
     pub dex_template_path: Option<String>,
+    #[serde(default)]
+    pub llvm_mingw_dir: Option<String>,
+    #[serde(default)]
+    pub dynarmic_dir: Option<String>,
+    #[serde(default)]
+    pub dynarmic_build_dir: Option<String>,
+    #[serde(default)]
+    pub cmake_path: Option<String>,
+    #[serde(default)]
+    pub ninja_path: Option<String>,
+    #[serde(default)]
+    pub glslc_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -324,99 +337,86 @@ pub fn probe_toolchains(
             },
         });
 
-        let selected_engine = windows_engine.unwrap_or(WindowsEngineOption::Kirikae);
-        if selected_engine == WindowsEngineOption::Kirikae {
-            let cargo = which_binary(if cfg!(target_os = "windows") {
-                "cargo.exe"
-            } else {
-                "cargo"
-            });
-            resolved.cargo_path = cargo.as_ref().map(|p| p.to_string_lossy().to_string());
-            components.push(ToolchainComponentStatus {
-                id: "rust-cargo".into(),
-                name: "Rust 工具链 (cargo)".into(),
-                is_ready: cargo.is_some(),
-                resolved_path: resolved.cargo_path.clone(),
-                detail: if cargo.is_some() {
-                    "已就绪（供 Kirikae 编译与链接）".into()
-                } else {
-                    "需要安装 Rust（rustup）".into()
-                },
-                fix_kind: if cargo.is_some() {
-                    None
-                } else {
-                    Some(WindowsToolchainFixKind::InstallRustup)
-                },
-            });
-
-            let msvc = probe_msvc_linker();
-            resolved.msvc_linker_path = msvc.as_ref().map(|p| p.to_string_lossy().to_string());
-            components.push(ToolchainComponentStatus {
-                id: "msvc-linker".into(),
-                name: "Visual Studio Build Tools (MSVC link.exe)".into(),
-                is_ready: msvc.is_some(),
-                resolved_path: resolved.msvc_linker_path.clone(),
-                detail: if msvc.is_some() {
-                    "MSVC 链接器已就绪".into()
-                } else {
-                    "Kirikae 在 Windows 上链接 .exe 需要 Visual Studio Build Tools（C++ 桌面开发）".into()
-                },
-                fix_kind: if msvc.is_some() {
-                    None
-                } else {
-                    Some(WindowsToolchainFixKind::InstallMsvcBuildTools)
-                },
-            });
-        }
-
-        let eng_dir = paths.x64_engine_dir(selected_engine.dir_slug());
-        let eng_bin_name = match selected_engine {
-            WindowsEngineOption::Kirikae => {
-                if cfg!(target_os = "windows") {
-                    "kirikae.exe"
-                } else {
-                    "kirikae"
+        let selected_engine = windows_engine.unwrap_or(WindowsEngineOption::DroidplayX64);
+        if selected_engine == WindowsEngineOption::DroidplayX64 {
+            crate::x64_toolchain::append_droidplay_x64_components(
+                paths,
+                repo_root,
+                &mut components,
+                &mut resolved,
+            );
+            if !for_android {
+                let py = find_python_binary(paths);
+                let py_ver = py.as_deref().and_then(probe_python_version);
+                let py_ok = py_ver.as_deref().is_some_and(|v| version_at_least(v, 3, 12));
+                if py_ok {
+                    resolved.python_path = py.as_ref().map(|p| p.to_string_lossy().to_string());
+                }
+                components.push(ToolchainComponentStatus {
+                    id: "python".into(),
+                    name: "Python 3.12+ 隔离环境".into(),
+                    is_ready: py_ok,
+                    resolved_path: py.as_ref().map(|p| p.to_string_lossy().to_string()),
+                    detail: match py_ver.as_deref() {
+                        Some(v) if py_ok => format!("Python {v} 已就绪（运行 NSO 重写与打包脚本）"),
+                        Some(v) => format!("当前为 Python {v}，需要 Python 3.12+"),
+                        None => "需要 Python 3.12+（运行 droidplay-x64 构建脚本）".into(),
+                    },
+                    fix_kind: if py_ok { None } else { Some(WindowsToolchainFixKind::SetupPythonVenv) },
+                });
+                let dotnet = find_dotnet_binary(paths);
+                resolved.dotnet_path = dotnet.as_ref().map(|p| p.to_string_lossy().to_string());
+            }
+        } else {
+            if selected_engine == WindowsEngineOption::Kirikae {
+                let cargo = which_binary(if cfg!(target_os = "windows") { "cargo.exe" } else { "cargo" });
+                resolved.cargo_path = cargo.as_ref().map(|p| p.to_string_lossy().to_string());
+                components.push(ToolchainComponentStatus {
+                    id: "rust-cargo".into(),
+                    name: "Rust 工具链 (cargo)".into(),
+                    is_ready: cargo.is_some(),
+                    resolved_path: resolved.cargo_path.clone(),
+                    detail: if cargo.is_some() { "已就绪（供 Kirikae 编译与链接）".into() } else { "需要安装 Rust（rustup）".into() },
+                    fix_kind: if cargo.is_some() { None } else { Some(WindowsToolchainFixKind::InstallRustup) },
+                });
+                let msvc = probe_msvc_linker();
+                resolved.msvc_linker_path = msvc.as_ref().map(|p| p.to_string_lossy().to_string());
+                components.push(ToolchainComponentStatus {
+                    id: "msvc-linker".into(),
+                    name: "Visual Studio Build Tools (MSVC link.exe)".into(),
+                    is_ready: msvc.is_some(),
+                    resolved_path: resolved.msvc_linker_path.clone(),
+                    detail: if msvc.is_some() { "MSVC 链接器已就绪".into() } else { "Kirikae 在 Windows 上链接 .exe 需要 Visual Studio Build Tools（C++ 桌面开发）".into() },
+                    fix_kind: if msvc.is_some() { None } else { Some(WindowsToolchainFixKind::InstallMsvcBuildTools) },
+                });
+            }
+            let eng_dir = paths.x64_engine_dir(selected_engine.dir_slug());
+            let eng_bin_name = match selected_engine {
+                WindowsEngineOption::Kirikae => if cfg!(target_os = "windows") { "kirikae.exe" } else { "kirikae" },
+                WindowsEngineOption::TotkPcRecomp => "TotK-Setup.exe",
+                WindowsEngineOption::MkwRecomp => "mkw-recomp.exe",
+                WindowsEngineOption::DroidplayX64 => unreachable!(),
+            };
+            let eng_bin = find_binary_in_dir_or_subdir(&eng_dir, eng_bin_name).unwrap_or_else(|| eng_dir.join(eng_bin_name));
+            let eng_ready = eng_bin.is_file();
+            if eng_ready {
+                let s = eng_bin.to_string_lossy().to_string();
+                match selected_engine {
+                    WindowsEngineOption::Kirikae => resolved.kirikae_path = Some(s),
+                    WindowsEngineOption::TotkPcRecomp => resolved.totk_setup_path = Some(s),
+                    WindowsEngineOption::MkwRecomp => resolved.mkw_launcher_path = Some(s),
+                    WindowsEngineOption::DroidplayX64 => {}
                 }
             }
-            WindowsEngineOption::TotkPcRecomp => "TotK-Setup.exe",
-            WindowsEngineOption::MkwRecomp => "mkw-recomp.exe",
-            WindowsEngineOption::DroidplayX64 => "droidplay-x64.exe",
-        };
-        let eng_bin = find_binary_in_dir_or_subdir(&eng_dir, eng_bin_name)
-            .unwrap_or_else(|| eng_dir.join(eng_bin_name));
-        let eng_ready = eng_bin.is_file();
-        if eng_ready {
-            let s = eng_bin.to_string_lossy().to_string();
-            match selected_engine {
-                WindowsEngineOption::Kirikae => resolved.kirikae_path = Some(s),
-                WindowsEngineOption::TotkPcRecomp => resolved.totk_setup_path = Some(s),
-                WindowsEngineOption::MkwRecomp => resolved.mkw_launcher_path = Some(s),
-                WindowsEngineOption::DroidplayX64 => {}
-            }
+            components.push(ToolchainComponentStatus {
+                id: format!("win-engine-{}", selected_engine.dir_slug()),
+                name: format!("Windows 引擎：{}", selected_engine.descriptor().short_name),
+                is_ready: eng_ready,
+                resolved_path: if eng_ready { Some(eng_bin.to_string_lossy().to_string()) } else { None },
+                detail: if eng_ready { "已就绪".into() } else { format!("请下载官方 Release 解压到 {}", eng_dir.to_string_lossy()) },
+                fix_kind: if eng_ready { None } else { Some(WindowsToolchainFixKind::FetchWindowsEngine) },
+            });
         }
-        components.push(ToolchainComponentStatus {
-            id: format!("win-engine-{}", selected_engine.dir_slug()),
-            name: format!("Windows 引擎：{}", selected_engine.descriptor().short_name),
-            is_ready: eng_ready,
-            resolved_path: if eng_ready {
-                Some(eng_bin.to_string_lossy().to_string())
-            } else {
-                None
-            },
-            detail: if eng_ready {
-                "已就绪".into()
-            } else {
-                format!(
-                    "请下载官方 Release 解压到 {}",
-                    eng_dir.to_string_lossy()
-                )
-            },
-            fix_kind: if eng_ready {
-                None
-            } else {
-                Some(WindowsToolchainFixKind::FetchWindowsEngine)
-            },
-        });
     }
 
     if for_android {

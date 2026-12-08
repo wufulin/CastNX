@@ -160,17 +160,17 @@ const PREVIEW_ENGINES = {
   },
   droidplayX64: {
     id: "droidplayX64",
-    displayName: "droidplay-core x64 宿主（dynarmic JIT · W2 规划中）",
-    shortName: "droidplay x64（W2）",
+    displayName: "droidplay-core x64 宿主（dynarmic JIT · 四端同源）",
+    shortName: "droidplay x64（四端同源）",
     repositorySlug: "enjoyerofslop/droidplay-core",
     spdxLicense: "MIT + 0BSD",
     isTuned: false,
-    availability: "plannedW2",
-    acceptedInputs: "与 Android / Mac 共享 build-seeds 与 NSP / .nup",
-    saveBadge: "W2 完成后与 Mac / Android / iOS 四端同源",
+    availability: "readyForW2",
+    acceptedInputs: "NSP / XCI / NSZ / XCZ / .nup 或共享 build-seeds（支持本体 + 更新 + DLC）",
+    saveBadge: "四端同源 · 与 Mac / iOS / Android 存档互通",
     sharesSaveWithAndroid: true,
     peakDiskGib: 16,
-    notes: "上游尚在设计阶段（plan_windows_x64.md），完成后实现四端同源存档与 Profile",
+    notes: "复用 dm/host HLE、167+ 游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通",
   },
 };
 

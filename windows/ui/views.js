@@ -214,8 +214,9 @@ export function renderExportView(state) {
   if (!game) return renderHomeView(state);
   const cfg = state.exportConfig;
   const engines = state.availableEngines || [];
-  const selectedWinEngine = engines.find((e) => e.id === cfg.windowsEngine) || engines.find((e) => e.availability === "readyForW0W1");
-  const isSwitch2WithoutEngine = game.switchGeneration === "switch2" && !engines.some((e) => e.availability === "readyForW0W1");
+  const isReadyEngine = (e) => e.availability === "readyForW0W1" || e.availability === "readyForW2";
+  const selectedWinEngine = engines.find((e) => e.id === cfg.windowsEngine) || engines.find(isReadyEngine);
+  const isSwitch2WithoutEngine = game.switchGeneration === "switch2" && !engines.some(isReadyEngine);
   const adb = state.adb || { kind: "noDevice", message: "用数据线连接手机，或使用无线调试" };
   const isMali = adb.device?.gpuVendor === "mali";
   const isLarge = (game.totalSizeBytes || 0) >= 2 * 1024 ** 3;
@@ -294,7 +295,7 @@ export function renderExportView(state) {
               <div>
                 <div class="section-label" style="margin-top:10px">Windows 11 x64 引擎（仅限 MIT / Apache-2.0 / 0BSD）</div>
                 ${engines.map((eng) => {
-                  const disabled = eng.availability !== "readyForW0W1";
+                  const disabled = !isReadyEngine(eng);
                   const checked = cfg.windowsEngine === eng.id;
                   return `
                     <div class="engine-opt ${checked ? "selected" : ""} ${disabled ? "disabled" : ""}" data-action="${disabled ? "" : "select-win-engine"}" data-engine="${esc(eng.id)}">
@@ -605,7 +606,7 @@ function engineShortLabel(id) {
     case "kirikae": return "Kirikae 通用 AOT";
     case "totkPcRecomp": return "TotK Recomp 特调";
     case "mkwRecomp": return "MKW Recomp 特调";
-    case "droidplayX64": return "droidplay x64 (W2)";
+    case "droidplayX64": return "droidplay x64（四端同源）";
     default: return "暂仅支持 Android";
   }
 }

@@ -21,7 +21,9 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 | kirikae | [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae) | MIT OR Apache-2.0 | Windows x64 generic engine candidate |
 | totk-pc-recomp | [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) | MIT | Windows per-game engine |
 | mkw-recomp | [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) | MIT | Windows per-game engine (downloads NVIDIA `nvdisasm`/`ptxas` under NVIDIA's license on the user's machine) |
-| dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Planned droidplay-core x64 host |
+| dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Windows 11 x64 `droidplay-core` host A64→x64 JIT recompiler (W2, with bundled MIT/BSD externals: fmt, mcl, robin-map, xbyak, zydis) |
+| Boost (headers only) | [boostorg/boost](https://github.com/boostorg/boost) | BSL-1.0 | Header-only containers/ICL required at build time by `dynarmic` (fetched into user toolchain dir on demand) |
+| llvm-mingw | [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw) | ISC / Apache-2.0 WITH LLVM-exception | Portable `x86_64-w64-mingw32` Clang + LLD + winpthreads toolchain for building `dm/windows_x64` on Windows 11 x64 |
 | Tauri 2 (and Rust crates: serde, serde_json, sha2, zip, thiserror, chrono) | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | MIT OR Apache-2.0 | Windows 11 x64 launcher shell & cross-platform Rust core (`windows/`, D-009) |
 | Manrope | [sharanda/manrope](https://github.com/sharanda/manrope) | SIL OFL 1.1 | UI typeface (bundled in macOS & Windows desktop clients) |
 
