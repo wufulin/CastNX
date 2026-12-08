@@ -201,4 +201,23 @@
 
 ### 下一步
 1. 若要补齐 W0 其余两款特调引擎，可在 `wufulin win11` 传入《王国之泪》1.2.1 与《马力欧卡丁车世界》实测 `totk-pc-recomp` / `mkw-recomp` 并回填 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)。
-2. 针对 Kirikae 实测暴露的 `friend:u` cmd 0 缺失桩，评估通过 Kirikae `--plugin`（或上游 PR）补齐空好友服务，并启动 **W1 Windows 实机双出包验收**（`castnx-win.exe` 界面内出 Windows `.exe` 与免 JDK Android `.apk`）。
+2. 针对 Kirikae 实测暴露的 `friend:u` cmd 0 缺失桩，评估通过 Kirikae `--plugin`（或上游 PR）补齐空好友服务，并启动 **W1 Windows 实机双出包验收**（✅ W1 已全项实机验收通过并关闭，见下方记录）。
+
+---
+
+## 2026-12-08 · Phase W1（Windows 11 x64 启动器 MVP）实机双端出包验收通过
+
+### 已完成（详录见 [docs/reviews/phase-w1-acceptance-report.md](docs/reviews/phase-w1-acceptance-report.md)）
+1. **双端出包管线加固与零 JDK Windows 环境闭环**：
+   - 新增 [tools/windows_kirikae_build.py](tools/windows_kirikae_build.py) 自动承接加密 XCI/NSP 解密、`.profile` 自动复用与隔离 `BaseIntermediateOutputPath`；升级 [toolchain.rs](windows/crates/castnx-core/src/toolchain.rs) 支持嵌套 `kirikae.exe`、用户空间 `.NET 10` / Android SDK 探测与 Python 3.12+ 硬校验；修复 [runner.rs](windows/src-tauri/src/runner.rs) 并发 `stdout`/`stderr` 流防 Windows 管道死锁，并新增 `catalog::record_export_artifact` + `record_export_completion` IPC 与双平台进度切换。
+   - 在 `wufulin win11`（`D:` 盘）部署 `Python 3.12.16` 隔离 venv 与最小化 Android SDK（仅 `platform-tools` + `cmake;3.22.1` + `ndk;28.2.13676358`，零 JDK、零 `build-tools`），`castnx-core-cli.exe probe` 全 `11/11` 组件绿灯（`allReady: true`）。
+2. **全程无需 Mac、无需 JDK 的双端实机出包验收（《宝可梦 剑》 `0100ABF008968000`）**：
+   - **D-004 密钥门禁**：经 Git OpenSSL 生成 `castnx-user.p12` 并完成 SHA-256 备份核验（`ebe45d954e35f9be...`）。
+   - **Windows `.exe`**：从原始加密 `.xci` 自动解密并经 `kirikae v0.1.2` + MSVC 构建完成（全链路 `192.57 s`，其中 Kirikae `40 s`），产出 `kirikae-dump.exe`（`418.42 MiB`，`PE\x00\x00` / `0x8664`）。
+   - **Android 独立 `.apk` + `.romfs`**：在 Windows 11 上全 8 阶段走通（含 `v458752` 更新 + 2 项 DLC + `41,516` 着色器零失败翻译 + NDK/CMake 编译 + 免 JDK `mkapk`/`apksign v2` 封包仅 `6.89 s`），产出 `Pokémon Sword.apk`（`942.22 MiB`）与 `Pokémon Sword.romfs`（`12.12 GiB`）；4 个 `.so` 全量通过 16 KB 对齐检验，`APK Sig Block 42` v2 签名与隔离包名 `io.github.wufulin.castnx.game.t0100abf008968000` 均核验通过。
+   - **`castnx-win.exe` 实机桌面截屏**：确认 Windows 11 WebView2 窗口正常渲染 `全部 1` · `Windows 可玩 1` · `已出 Android 包 1` 与 `Pokemon Sword` 双端 `WIN` + `APK` 徽标。
+3. **关闭 `W1`**：已在 [feature_list.json](feature_list.json) 将 `W1` 状态更新为 `done`。
+
+### 下一步
+1. 可选推进 **W0 补齐**：给 Kirikae 补最小 MIT `--plugin` 实现 `friend:u` 空好友服务以获取《宝可梦 剑》RTX 4060 实机帧率，或在提供《王国之泪》1.2.1 /《马力欧卡丁车世界》后实测 `totk-pc-recomp` / `mkw-recomp`。
+2. 或合入 `phase-w1-design-w0-benchmark` 至 `main` 并启动 **Phase W2 / W3**（`droidplay-core` x64 宿主与 Windows ↔ ARM64 跨端存档迁移）。
