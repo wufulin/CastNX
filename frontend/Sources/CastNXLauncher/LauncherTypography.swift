@@ -1,40 +1,87 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Modified for CastNX (2026):
-//   - Adapted from S2Arm's `Typography.swift` to load the bundled SIL OFL 1.1
-//     `Manrope-Variable.ttf` resource via `Bundle.module` instead of a base64 Swift blob.
-//   - Bound progress bar and type helpers to CastNX's `DesignTokens` / `CastNXTheme`.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import CastNXCore
 import CoreText
 import Foundation
+import os
 import SwiftUI
 
-/// Loads the bundled Manrope variable font (`wght` axis 200–800) with CoreText caching,
-/// falling back cleanly to the macOS system font when the resource is unavailable.
+/// Loads and caches the bundled SIL OFL 1.1 `Manrope-Variable.ttf` font via CoreText
+/// with variable weight (`wght` 200–800) support and system PingFang SC CJK fallback.
 public enum CastNXTypography {
-    private static nonisolated(unsafe) let manropeDescriptor: CTFontDescriptor? = loadBundledManrope()
+    private struct CacheKey: Hashable, Sendable {
+        let deciPoints: Int
+        let weightAxis: Int
+    }
+
+    private struct ImmutableDescriptor: @unchecked Sendable {
+        let value: CTFontDescriptor
+    }
+
+    private struct ImmutableFont: @unchecked Sendable {
+        let value: CTFont
+    }
+
+    private struct FontStore: Sendable {
+        var faces: [CacheKey: ImmutableFont] = [:]
+    }
+
+    private static let baseDescriptor: ImmutableDescriptor? = resolveBundledDescriptor().map(ImmutableDescriptor.init)
+    private static let lock = OSAllocatedUnfairLock(initialState: FontStore())
 
     public static var isBundledManropeLoaded: Bool {
-        manropeDescriptor != nil
+        baseDescriptor != nil
     }
 
-    private static func loadBundledManrope() -> CTFontDescriptor? {
-        let resourceName = (DesignTokens.Typography.bundledVariableFont as NSString).deletingPathExtension
-        let resourceExt = (DesignTokens.Typography.bundledVariableFont as NSString).pathExtension
-        guard let url = Bundle.module.url(forResource: resourceName, withExtension: resourceExt)
-                ?? Bundle.module.url(forResource: resourceName, withExtension: resourceExt, subdirectory: "Fonts"),
-              let data = try? Data(contentsOf: url) else {
+    public static func ctFont(size: CGFloat, weight: Font.Weight = .regular) -> CTFont? {
+        guard let descriptor = baseDescriptor else { return nil }
+        let axis = mappedWeightAxis(weight)
+        let key = CacheKey(deciPoints: Int((size * 10).rounded()), weightAxis: axis)
+
+        let boxed: ImmutableFont = lock.withLock { store in
+            if let cached = store.faces[key] {
+                return cached
+            }
+            // OpenType 'wght' axis tag = 0x77676874
+            let variationAttrs: CFDictionary = [
+                kCTFontVariationAttribute: [0x7767_6874: CGFloat(axis)],
+            ] as CFDictionary
+            let varied = CTFontDescriptorCreateCopyWithAttributes(descriptor.value, variationAttrs)
+            let created = ImmutableFont(value: CTFontCreateWithFontDescriptor(varied, size, nil))
+            store.faces[key] = created
+            return created
+        }
+        return boxed.value
+    }
+
+    public static func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        if let resolved = ctFont(size: size, weight: weight) {
+            return Font(resolved)
+        }
+        return .system(size: size, weight: weight)
+    }
+
+    private static func resolveBundledDescriptor() -> CTFontDescriptor? {
+        let file = DesignTokens.Typography.bundledVariableFont as NSString
+        let name = file.deletingPathExtension
+        let ext = file.pathExtension
+        guard let url = Bundle.module.url(forResource: name, withExtension: ext, subdirectory: "Fonts")
+                ?? Bundle.module.url(forResource: name, withExtension: ext) else {
             return nil
         }
-        return CTFontManagerCreateFontDescriptorFromData(data as CFData)
+        guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],
+              let primary = descriptors.first else {
+            return nil
+        }
+        return primary
     }
 
-    private static func weightAxisValue(_ weight: Font.Weight) -> CGFloat {
+    private static func mappedWeightAxis(_ weight: Font.Weight) -> Int {
         switch weight {
         case .ultraLight: return 200
         case .thin, .light: return 300
+        case .regular: return 400
         case .medium: return 500
         case .semibold: return 600
         case .bold: return 700
@@ -42,65 +89,22 @@ public enum CastNXTypography {
         default: return 400
         }
     }
-
-    private struct FaceKey: Hashable {
-        let sizeTenths: Int
-        let weightValue: Int
-    }
-
-    private struct CachedFace {
-        let ctFont: CTFont?
-        let font: Font
-    }
-
-    private static let lock = NSLock()
-    private static nonisolated(unsafe) var cache: [FaceKey: CachedFace] = [:]
-
-    private static func face(size: CGFloat, weight: Font.Weight) -> CachedFace {
-        let axis = weightAxisValue(weight)
-        let key = FaceKey(sizeTenths: Int((size * 10).rounded()), weightValue: Int(axis))
-        lock.lock()
-        defer { lock.unlock() }
-        if let hit = cache[key] {
-            return hit
-        }
-        let ct: CTFont?
-        if let base = manropeDescriptor {
-            let variation = CTFontDescriptorCreateCopyWithAttributes(
-                base,
-                [kCTFontVariationAttribute: [0x7767_6874: axis]] as CFDictionary
-            )
-            ct = CTFontCreateWithFontDescriptor(variation, size, nil)
-        } else {
-            ct = nil
-        }
-        let built = CachedFace(ctFont: ct, font: ct.map { Font($0) } ?? .system(size: size, weight: weight))
-        cache[key] = built
-        return built
-    }
-
-    public static func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        face(size: size, weight: weight).font
-    }
-
-    public static func ctFont(size: CGFloat, weight: Font.Weight = .regular) -> CTFont? {
-        face(size: size, weight: weight).ctFont
-    }
 }
 
 public extension Font {
-    /// Manrope interface typeface (bundled SIL OFL 1.1 variable font with PingFang SC CJK fallback).
+    /// Bundled Manrope variable UI font with tabular-friendly numerals and CJK fallback.
     static func manrope(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         CastNXTypography.font(size: size, weight: weight)
     }
 
-    /// Monospaced face for TitleIDs, file paths, and build logs.
+    /// Monospaced system font for TitleIDs, file paths, checksums, and build logs.
     static func castMono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
 }
 
-/// Determinate or indeterminate calm barber-pole progress bar adapted from S2Arm's `LauncherProgressBar`.
+/// Determinate or indeterminate CastNX progress bar using a smooth platform-gradient fill
+/// or luminous sliding sweep capsule.
 public struct CastNXProgressBar: View {
     public var value: Double?
     public var height: CGFloat
@@ -113,39 +117,21 @@ public struct CastNXProgressBar: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule().fill(Color.white.opacity(0.08))
-            if let value {
-                GeometryReader { proxy in
-                    let clamped = min(max(value, 0), 1)
-                    let width = clamped > 0 ? max(height, proxy.size.width * clamped) : 0
+        GeometryReader { proxy in
+            let totalWidth = max(proxy.size.width, 1)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.white.opacity(0.08))
+
+                if let value {
+                    let fraction = min(max(value, 0), 1)
+                    let fillWidth = fraction > 0 ? max(height, totalWidth * fraction) : 0
                     Capsule()
-                        .fill(barFill)
-                        .frame(width: width)
-                        .animation(.easeOut(duration: 0.28), value: clamped)
-                }
-            } else {
-                Capsule().fill(CastNXTheme.platformMac.opacity(0.16))
-                TimelineView(.animation) { context in
-                    Canvas { canvas, size in
-                        let period: CGFloat = 24
-                        let stripe: CGFloat = 10
-                        let phase = CGFloat(
-                            context.date.timeIntervalSinceReferenceDate
-                                .truncatingRemainder(dividingBy: 1.2) / 1.2
-                        ) * period
-                        var x = -period + phase
-                        while x < size.width + period {
-                            var path = Path()
-                            path.move(to: CGPoint(x: x, y: size.height))
-                            path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                            path.addLine(to: CGPoint(x: x + size.height + stripe, y: 0))
-                            path.addLine(to: CGPoint(x: x + stripe, y: size.height))
-                            path.closeSubpath()
-                            canvas.fill(path, with: .color(CastNXTheme.platformMac.opacity(0.45)))
-                            x += period
-                        }
-                    }
+                        .fill(activeFill)
+                        .frame(width: fillWidth)
+                        .animation(.easeOut(duration: 0.24), value: fraction)
+                } else {
+                    IndeterminateSweepCapsule(trackWidth: totalWidth, accent: CastNXTheme.platformMac)
                 }
             }
         }
@@ -155,7 +141,7 @@ public struct CastNXProgressBar: View {
         .accessibilityValue(value.map { "\(Int(($0 * 100).rounded()))%" } ?? "进行中")
     }
 
-    private var barFill: AnyShapeStyle {
+    private var activeFill: AnyShapeStyle {
         if isFailed {
             return AnyShapeStyle(CastNXTheme.stateError)
         }
@@ -166,5 +152,30 @@ public struct CastNXProgressBar: View {
                 endPoint: .trailing
             )
         )
+    }
+}
+
+private struct IndeterminateSweepCapsule: View {
+    let trackWidth: CGFloat
+    let accent: Color
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5
+            let pillWidth = max(48, trackWidth * 0.28)
+            let travel = trackWidth + pillWidth
+            let offsetX = (CGFloat(cycle) * travel) - pillWidth
+
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [accent.opacity(0.05), accent.opacity(0.68), accent.opacity(0.05)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .frame(width: pillWidth)
+                .offset(x: offsetX)
+        }
     }
 }

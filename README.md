@@ -24,7 +24,7 @@
 
 ## 一、这是什么
 
-一个**四端**原生移植工作台：一个游戏库，可以出 **macOS `.app`、Android 独立 APK（免 JDK）、iPhone/iPad（iOS 26+ 共享壳）和 Windows 11 x64 `.exe`**，并提供 S2Arm 风格的零配置界面与跨端存档双向迁移。
+一个**四端**原生移植工作台：一个游戏库，可以出 **macOS `.app`、Android 独立 APK（免 JDK）、iPhone/iPad（iOS 26+ 共享壳）和 Windows 11 x64 `.exe`**，并提供暗色主机风格的零配置界面与跨端存档双向迁移。
 
 它不重写引擎，而是把社区现有的优秀开源成果通过锁版本补丁队列整合成体验一致的产品：
 
@@ -108,10 +108,10 @@ open docs/ui-preview/index.html
 |---|---|
 | [00-master-architecture.md](docs/00-master-architecture.md) | 四端架构、两大引擎家族、数据隔离、许可证边界 |
 | [01-android-spec.md](docs/01-android-spec.md) | 基于 droidplay-core 的 Android 独立 APK 方案与 Spike 清单 |
-| [02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 界面与交互规范（S2Arm 风格 + 设计 Token） |
+| [02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 界面与交互规范（暗色主机风格 + 设计 Token） |
 | [03-implementation-plan.md](docs/03-implementation-plan.md) | 分阶段计划与决策闸门 |
 | [04-windows-spec.md](docs/04-windows-spec.md) | Windows 11 x64 方案总览：droidplay x64 四端同源宿主与单作特调 |
-| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-011） |
+| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-012） |
 | [06-windows-w1-design.md](docs/06-windows-w1-design.md) · [07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md) | Windows 启动器（Tauri 2）与 `droidplay-x64`（dynarmic）详细设计 |
 | [reviews/](docs/reviews/phase-w0-benchmark-report.md) | 全阶段实机报告：[Spike](docs/reviews/phase-s-spike-report.md) · [Gate G2](docs/reviews/gate-g2-acceptance-report.md) · [P2](docs/reviews/phase-p2-verification-report.md) · [Phase I](docs/reviews/phase-i-ios-shell-report.md) · [W0](docs/reviews/phase-w0-benchmark-report.md) · [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
 
@@ -136,7 +136,6 @@ open docs/ui-preview/index.html
 - [seedds/nxnative](https://github.com/seedds/nxnative)（MIT）：ARM64 静态改写与 Horizon HLE 的开创者
 - [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT）：nxnative 的 Android 移植，本项目 ARM64 引擎与 x64 四端同源宿主的底座
 - [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple)（MIT）：启动器工程、补丁队列、共享壳与构建种子
-- [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm)（Apache-2.0）：主机风交互范式与移动端工程经验
 - [lioncash/dynarmic](https://github.com/lioncash/dynarmic)（0BSD）：Windows x64 `droidplay-x64` 宿主的 AArch64 → x86-64 JIT 引擎
 - [Tauri](https://github.com/tauri-apps/tauri)（MIT / Apache-2.0）：Windows 11 x64 轻量级原生桌面壳
 - [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)、[adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp)（MIT）：单作 PC 重编译
@@ -146,4 +145,4 @@ open docs/ui-preview/index.html
 
 ## 八、许可证
 
-[MIT](LICENSE)。从 S2Arm 移植的文件保留 Apache-2.0 许可及其文件头。
+[MIT](LICENSE)（仓库全部自研源码均为纯 MIT，见 [决策 D-012](docs/05-decision-log.md)）。

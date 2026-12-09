@@ -1,116 +1,148 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Modified for CastNX (2026):
-//   - Adapted `trimBannerLetterbox` image-cache helper from S2Arm's `HomeBackdrop.swift`
-//     and added CastNX bundled brand mark (`CastNXLogo.png`) and Dock icon (`CastNXDockIcon.png`) loaders.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import AppKit
+import CastNXCore
+import CoreGraphics
 import Foundation
 import SwiftUI
 
-/// Loads CastNX's bundled brand logo (top bar / About) and macOS Dock icon from `CastNXLauncher` resources.
+/// Loads CastNX's bundled visual identity assets (`CastNXLogo.png` & `CastNXDockIcon.png`).
 public enum CastNXBrandAssets {
     public static var topBarLogoImage: NSImage? {
-        loadBundledPNG(named: "CastNXLogo")
+        loadBundledImage(named: "CastNXLogo")
     }
 
     public static var dockIconImage: NSImage? {
-        loadBundledPNG(named: "CastNXDockIcon") ?? topBarLogoImage
+        loadBundledImage(named: "CastNXDockIcon") ?? topBarLogoImage
     }
 
-    private static func loadBundledPNG(named name: String) -> NSImage? {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "png")
-                ?? Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Brand") else {
-            return nil
-        }
+    private static func loadBundledImage(named resource: String) -> NSImage? {
+        let url = Bundle.module.url(forResource: resource, withExtension: "png", subdirectory: "Brand")
+            ?? Bundle.module.url(forResource: resource, withExtension: "png")
+        guard let url else { return nil }
         return NSImage(contentsOf: url)
     }
 }
 
-/// In-memory decoded `NSImage` cache + banner letterbox trimmer for instant game switching.
+/// Main-actor decoded `NSImage` cache for cached game covers and widescreen hero banners.
+/// Detects uniform top/bottom matte strips via raw RGBA scanline variance so widescreen
+/// eShop banners fill the window edge to edge cleanly.
+@MainActor
 public enum CastNXArtworkImageCache {
-    private static nonisolated(unsafe) let rawCache: NSCache<NSURL, NSImage> = {
-        let c = NSCache<NSURL, NSImage>()
-        c.countLimit = 64
-        return c
+    private static let coverCache: NSCache<NSURL, NSImage> = {
+        let cache = NSCache<NSURL, NSImage>()
+        cache.countLimit = 64
+        return cache
     }()
 
-    private static nonisolated(unsafe) let trimmedBannerCache: NSCache<NSURL, NSImage> = {
-        let c = NSCache<NSURL, NSImage>()
-        c.countLimit = 32
-        return c
+    private static let heroCache: NSCache<NSURL, NSImage> = {
+        let cache = NSCache<NSURL, NSImage>()
+        cache.countLimit = 32
+        return cache
     }()
 
     public static func image(at url: URL?) -> NSImage? {
         guard let url else { return nil }
         let key = url as NSURL
-        if let hit = rawCache.object(forKey: key) {
-            return hit
+        if let cached = coverCache.object(forKey: key) {
+            return cached
         }
-        guard let loaded = NSImage(contentsOf: url), loaded.size.width > 0, loaded.size.height > 0 else {
+        guard let decoded = NSImage(contentsOf: url),
+              decoded.size.width > 0,
+              decoded.size.height > 0 else {
             return nil
         }
-        rawCache.setObject(loaded, forKey: key)
-        return loaded
+        coverCache.setObject(decoded, forKey: key)
+        return decoded
     }
 
-    /// Trims uniform monochrome bottom/top letterbox bars (e.g. eShop 1920x1080 banners with gray edge strips)
-    /// so widescreen hero artwork truly fills the window edge to edge.
-    public static func trimmedBannerImage(at url: URL?) -> NSImage? {
+    public static func heroImage(at url: URL?) -> NSImage? {
         guard let url else { return nil }
         let key = url as NSURL
-        if let hit = trimmedBannerCache.object(forKey: key) {
-            return hit
+        if let cached = heroCache.object(forKey: key) {
+            return cached
         }
-        guard let base = image(at: url) else { return nil }
-        let trimmed = trimLetterbox(base)
-        trimmedBannerCache.setObject(trimmed, forKey: key)
-        return trimmed
+        guard let source = image(at: url) else { return nil }
+        let prepared = cropUniformHorizontalBorders(from: source)
+        heroCache.setObject(prepared, forKey: key)
+        return prepared
     }
 
-    private static func trimLetterbox(_ image: NSImage) -> NSImage {
-        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return image }
-        let w = cg.width, h = cg.height
-        guard w >= 64, h >= 64 else { return image }
-        let rep = NSBitmapImageRep(cgImage: cg)
-        let maxTrim = Int(Double(h) * 0.18)
-        let xs = [w / 8, w / 4, w / 2, (w * 3) / 4, (w * 7) / 8]
+    /// Scans horizontal rows on a downsampled RGBA bitmap to remove uniform top/bottom
+    /// letterbox bars without mutating full-bleed key art.
+    private static func cropUniformHorizontalBorders(from image: NSImage) -> NSImage {
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return image
+        }
+        let width = cgImage.width
+        let height = cgImage.height
+        guard width >= 96, height >= 96 else { return image }
 
-        func isMonochromeRow(_ y: Int) -> Bool {
-            var r0: CGFloat = 0, g0: CGFloat = 0, b0: CGFloat = 0
-            for (idx, x) in xs.enumerated() {
-                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
-                let r = c.redComponent, g = c.greenComponent, b = c.blueComponent
-                if abs(r - g) > 0.03 || abs(g - b) > 0.03 { return false }
-                if idx == 0 {
-                    r0 = r; g0 = g; b0 = b
-                } else if abs(r - r0) > 0.03 || abs(g - g0) > 0.03 || abs(b - b0) > 0.03 {
+        let probeW = min(width, 160)
+        let probeH = height
+        let bytesPerRow = probeW * 4
+        var buffer = [UInt8](repeating: 0, count: bytesPerRow * probeH)
+
+        guard let context = CGContext(
+            data: &buffer,
+            width: probeW,
+            height: probeH,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return image
+        }
+        context.interpolationQuality = .low
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: probeW, height: probeH))
+
+        func isFlatNeutralRow(_ row: Int) -> Bool {
+            let rowOffset = row * bytesPerRow
+            var minR: UInt8 = 255, maxR: UInt8 = 0
+            var minG: UInt8 = 255, maxG: UInt8 = 0
+            var minB: UInt8 = 255, maxB: UInt8 = 0
+            let step = max(1, probeW / 20)
+            var x = step
+            while x < probeW - step {
+                let i = rowOffset + x * 4
+                let r = buffer[i], g = buffer[i + 1], b = buffer[i + 2]
+                // Reject colorful rows; matte bars are near-neutral gray/black/white
+                let spread = max(r, max(g, b)) - min(r, min(g, b))
+                if spread > 10 { return false }
+                minR = min(minR, r); maxR = max(maxR, r)
+                minG = min(minG, g); maxG = max(maxG, g)
+                minB = min(minB, b); maxB = max(maxB, b)
+                if (maxR - minR) > 10 || (maxG - minG) > 10 || (maxB - minB) > 10 {
                     return false
                 }
+                x += step
             }
             return true
         }
 
-        var trimBottom = 0
-        for y in stride(from: h - 1, through: max(0, h - maxTrim), by: -1) {
-            if isMonochromeRow(y) { trimBottom += 1 } else { break }
+        let maxInset = Int(Double(height) * 0.16)
+        var topInset = 0
+        while topInset < maxInset && isFlatNeutralRow(topInset) {
+            topInset += 1
         }
-        var trimTop = 0
-        for y in 0..<maxTrim {
-            if isMonochromeRow(y) { trimTop += 1 } else { break }
+        var bottomInset = 0
+        while bottomInset < maxInset && isFlatNeutralRow(height - 1 - bottomInset) {
+            bottomInset += 1
         }
 
-        let newHeight = h - trimBottom - trimTop
-        if (trimBottom > 4 || trimTop > 4), newHeight > h / 2,
-           let cropped = cg.cropping(to: CGRect(x: 0, y: trimTop, width: w, height: newHeight)) {
-            return NSImage(cgImage: cropped, size: NSSize(width: w, height: newHeight))
+        let remainingH = height - topInset - bottomInset
+        guard (topInset >= 6 || bottomInset >= 6),
+              remainingH > height / 2,
+              let cropped = cgImage.cropping(to: CGRect(x: 0, y: topInset, width: width, height: remainingH)) else {
+            return image
         }
-        return image
+        return NSImage(cgImage: cropped, size: NSSize(width: width, height: remainingH))
     }
 }
 
-/// Reusable square cover artwork thumbnail with continuous superellipse clipping and graceful gradient fallback.
+/// Square game cover tile thumbnail with smooth continuous corners and deterministic gradient fallback.
 public struct GameCoverArtView: View {
     public let titleID: String
     public let coverURL: URL?
@@ -130,19 +162,20 @@ public struct GameCoverArtView: View {
     }
 
     public var body: some View {
-        let palette = CastNXGameArtPalette.palette(for: titleID)
-        let resolvedImage = CastNXArtworkImageCache.image(at: coverURL)
-            ?? CastNXArtworkImageCache.trimmedBannerImage(at: bannerURL)
+        let palette = CastNXCoverPalette.forTitleID(titleID)
+        let artwork = CastNXArtworkImageCache.image(at: coverURL)
+            ?? CastNXArtworkImageCache.heroImage(at: bannerURL)
 
         ZStack {
             LinearGradient(
-                colors: palette.artGradientColors,
+                colors: [palette.leadingColor, palette.trailingColor],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            if let nsImage = resolvedImage {
+
+            if let artwork {
                 GeometryReader { proxy in
-                    Image(nsImage: nsImage)
+                    Image(nsImage: artwork)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fill)

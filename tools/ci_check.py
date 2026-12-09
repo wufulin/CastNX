@@ -166,6 +166,11 @@ def check_swift_file_sizes(errors: list[str]) -> None:
             errors.append(
                 f"[swift-size] {path.relative_to(ROOT)} has {len(lines)} lines (limit: {SWIFT_MAX_LINES})"
             )
+        for forbidden_license in ("SPDX-License-Identifier: Apache-2.0", "S2Arm contributors"):
+            if forbidden_license in text:
+                errors.append(
+                    f"[license] Disallowed S2Arm/Apache-2.0 marker '{forbidden_license}' in {path.relative_to(ROOT)} (see D-012)"
+                )
         rel_parts = path.relative_to(sources).parts
         layer = rel_parts[0] if rel_parts else ""
         for mod in forbidden_imports.get(layer, ()):

@@ -13,7 +13,6 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 | MacNativeGames | [ly05010419/MacNativeGames](https://github.com/ly05010419/MacNativeGames) | MIT | Optional on-demand Mac tuned engine (12 titles) |
 | kid-with-sword-remake | [cheemu21/kid-with-sword-remake](https://github.com/cheemu21/kid-with-sword-remake) | MIT | Optional on-demand OoT (Switch 2) tuned engine |
 | no-lag-kart | [kingbumi31/no-lag-kart](https://github.com/kingbumi31/no-lag-kart) | MIT | Optional on-demand Mario Kart World tuned engine |
-| S2Arm | [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) | **Apache-2.0** | Launcher views ported with headers kept and changes marked |
 | Swap2-Native / BananaNative | [mamcjr/Swap2-Native](https://github.com/mamcjr/Swap2-Native), [Raphix91/BananaNative](https://github.com/Raphix91/BananaNative) | MIT | Switch 2 on Android reference |
 | nx2android (`nxnative/` subtree only) | [shirai91/nx2android](https://github.com/shirai91/nx2android) | MIT (subtree) | `mkapk.py`, `apksign.py` for JDK-free packaging (P2). **The rest of the repo has no license and is not used** |
 | libadrenotools | [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools) | BSD-2-Clause | Custom Vulkan driver loading on Adreno (via droidplay-core) |

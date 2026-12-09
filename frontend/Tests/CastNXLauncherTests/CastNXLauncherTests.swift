@@ -29,30 +29,30 @@ final class CastNXLauncherTests: XCTestCase {
         XCTAssertEqual(CastNXTheme.Radii.window, 26)
     }
 
-    func testS2ArmPortedFilesPreserveApacheLicenseHeader() throws {
-        let launcherDir = URL(fileURLWithPath: #filePath)
+    func testLauncherSourcesArePureMITWithoutS2ArmOrApacheHeaders() throws {
+        let sourcesDir = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/CastNXLauncher", isDirectory: true)
+            .appendingPathComponent("Sources", isDirectory: true)
 
-        let portedFiles = [
-            "CastNXTheme.swift",
-            "LauncherTypography.swift",
-            "CastNXBrandAssets.swift",
-            "UnifiedTitlebarChrome.swift",
-            "HomeBackdropView.swift",
-            "HomeView.swift",
-            "ExportView.swift",
-            "ExportSessionView.swift",
-            "SessionPlatformCardView.swift",
-            "FreeSpaceView.swift",
-        ]
-        for name in portedFiles {
-            let text = try String(contentsOf: launcherDir.appendingPathComponent(name), encoding: .utf8)
-            XCTAssertTrue(text.contains("SPDX-License-Identifier: Apache-2.0"), "\(name) must keep Apache-2.0 header")
-            XCTAssertTrue(text.contains("Modified for CastNX"), "\(name) must document CastNX modifications")
+        let enumerator = try XCTUnwrap(
+            FileManager.default.enumerator(at: sourcesDir, includingPropertiesForKeys: nil)
+        )
+        var inspectedCount = 0
+        for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+            inspectedCount += 1
+            let text = try String(contentsOf: fileURL, encoding: .utf8)
+            XCTAssertFalse(
+                text.localizedCaseInsensitiveContains("Apache-2.0"),
+                "\(fileURL.lastPathComponent) must not contain Apache-2.0 headers after clean-room MIT rewrite"
+            )
+            XCTAssertFalse(
+                text.localizedCaseInsensitiveContains("S2Arm"),
+                "\(fileURL.lastPathComponent) must not carry S2Arm copyright or ported-code attributions"
+            )
         }
+        XCTAssertGreaterThan(inspectedCount, 20, "Expected to audit all Swift source files under frontend/Sources")
     }
 
     @MainActor

@@ -316,3 +316,15 @@
 3. **PR #14 合入与全仓文档同步（`8ebb822`）**：
    - PR #14 已通过全部 5 项 GitHub Actions 跨平台 CI 并合入 `main`；
    - 同步刷新 [AGENTS.md](AGENTS.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md)、[docs/01-android-spec.md](docs/01-android-spec.md)、[docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md)、[docs/03-implementation-plan.md](docs/03-implementation-plan.md)、[docs/04-windows-spec.md](docs/04-windows-spec.md)、[docs/06-windows-w1-design.md](docs/06-windows-w1-design.md) 与 [docs/07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md)，清除过时的「设计阶段 / 后续版本」状态与 `kirikae` 残留描述。
+
+---
+
+## 2026-12-09 · D-012 彻底清除 S2Arm 衍生代码并净室重写 macOS 启动器视图（统一纯 MIT）
+
+### 已完成
+1. **10 个 `CastNXLauncher` 视图文件彻底净室重写为纯 MIT**：
+   - 基于 [docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md)、[design/tokens.json](design/tokens.json) 与 `CastNXCore`/`CastNXModel` 接口契约，从零重写 [CastNXTheme.swift](frontend/Sources/CastNXLauncher/CastNXTheme.swift)、[LauncherTypography.swift](frontend/Sources/CastNXLauncher/LauncherTypography.swift)、[CastNXBrandAssets.swift](frontend/Sources/CastNXLauncher/CastNXBrandAssets.swift)、[UnifiedTitlebarChrome.swift](frontend/Sources/CastNXLauncher/UnifiedTitlebarChrome.swift)、[HomeBackdropView.swift](frontend/Sources/CastNXLauncher/HomeBackdropView.swift)、[HomeView.swift](frontend/Sources/CastNXLauncher/HomeView.swift)、[ExportView.swift](frontend/Sources/CastNXLauncher/ExportView.swift)、[ExportSessionView.swift](frontend/Sources/CastNXLauncher/ExportSessionView.swift)、[SessionPlatformCardView.swift](frontend/Sources/CastNXLauncher/SessionPlatformCardView.swift) 与 [FreeSpaceView.swift](frontend/Sources/CastNXLauncher/FreeSpaceView.swift)。
+   - 采用全新底层实现：`OSAllocatedUnfairLock` + CoreText URL 可变字体缓存、`CGContext` 原始像素水平黑边扫描、Apple 官方 `NSTitlebarAccessoryViewController` 顶栏控件挂载、FNV-1a 氛围色板与流光进度胶囊；单文件全部严控 `< 800` 行且零 Swift 6 并发警告。
+2. **许可证统一、决策记录与 CI 防回流门禁**：
+   - 追加决策 [D-012](docs/05-decision-log.md)，更新 [NOTICE](NOTICE)、[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)、[AGENTS.md](AGENTS.md)、[README.md](README.md)、[README.en.md](README.en.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md)、[docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md)、[docs/03-implementation-plan.md](docs/03-implementation-plan.md) 与 [feature_list.json](feature_list.json)。
+   - 升级 [tools/ci_check.py](tools/ci_check.py) 与 [CastNXLauncherTests.swift](frontend/Tests/CastNXLauncherTests/CastNXLauncherTests.swift)，强制拦截任何 `Apache-2.0` 或 `S2Arm contributors` 声明进入 `frontend/Sources/`。

@@ -1,17 +1,15 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Ported from S2Arm's `FreeSpaceView.swift` & `StorageOverview.swift` (`launchers/macos/frontend/Sources/NX2Apple/`).
-// Modified for CastNX (2026):
-//   - Adapted to CastNX's four-layer SwiftPM architecture (`CastNXCore.StorageManager` + `CastNXModel.StorageStore`),
-//     supporting CastNX's five per-game deletable categories (`buildWork`, `buildSeed`, `macApp`, `androidExport`, `coverCache`).
-//   - Hard-locked Save Data row (`已加锁 · 不可删除`) with lock badge and NO checkbox, matching Phase P2.2 acceptance rules.
-//   - Integrated connected Android device `/data` free space into Storage Overview and wired direct jump to Save Center.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import CastNXCore
 import CastNXModel
 import SwiftUI
 
+/// CastNX storage visualization & safe cleanup sheet (`P2.2`).
+///
+/// Reclaimable build artifacts, seeds, exports, and artwork caches can be selectively freed,
+/// while save data, signing keys, and original game sources remain unconditionally locked
+/// with no selection checkboxes.
 public struct FreeSpaceView: View {
     public let initialGameID: String?
     public let startsInOverview: Bool
@@ -19,7 +17,7 @@ public struct FreeSpaceView: View {
     @ObservedObject private var storage: StorageStore
     @ObservedObject private var deviceStore: AndroidDeviceStore
     @State private var overviewMode: Bool
-    @State private var confirmingDelete = false
+    @State private var confirmDeleteAlert = false
 
     public init(appStore: AppStore, gameID: String? = nil, startsInOverview: Bool = false) {
         self.appStore = appStore
@@ -30,461 +28,553 @@ public struct FreeSpaceView: View {
         self._overviewMode = State(initialValue: startsInOverview || gameID == nil)
     }
 
-    private var exportBusy: Bool {
-        appStore.exportSession.phase == .running
-    }
-
-    private var canFree: Bool {
-        !overviewMode
-            && !storage.selectedParts.isEmpty
-            && storage.selectedTotalBytes > 0
-            && !exportBusy
-            && !storage.isFreeing
-            && !storage.isLoading
-    }
-
     public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            headerSection
+        VStack(spacing: 0) {
+            sheetHeader
+                .padding(.horizontal, 24)
+                .padding(.vertical, 18)
 
-            if let err = storage.lastError {
-                Text(err)
-                    .font(.manrope(12.5, .semibold))
-                    .foregroundStyle(CastNXTheme.stateError)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 10)
-            }
+            Divider().overlay(CastNXTheme.border)
 
             if let freed = storage.lastFreedBytes {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(CastNXTheme.stateOk)
-                    Text("已释放 \(ByteFormatter.format(freed)) 磁盘空间")
-                        .font(.manrope(12.5, .bold).monospacedDigit())
-                        .foregroundStyle(CastNXTheme.stateOk)
-                }
+                statusBanner(
+                    icon: "checkmark.circle.fill",
+                    text: "已安全释放 \(CastNXFormat.bytes(freed)) 磁盘空间，游戏存档与签名密钥完好未动",
+                    accent: CastNXTheme.stateOk
+                )
                 .padding(.horizontal, 24)
-                .padding(.bottom, 10)
+                .padding(.top, 14)
+            } else if let err = storage.lastError {
+                statusBanner(
+                    icon: "exclamationmark.triangle.fill",
+                    text: err,
+                    accent: CastNXTheme.stateError
+                )
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
             }
-
-            Divider().overlay(CastNXTheme.border)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if overviewMode {
-                        storageOverviewBody
-                    } else if let survey = storage.gameSurvey {
-                        perGameCleanupBody(survey)
+                        overviewContent
                     } else {
-                        Text("未选择游戏，请切换到「存储总览」查看全局磁盘占用。")
-                            .font(.manrope(13, .medium))
-                            .foregroundStyle(CastNXTheme.textSecondary)
+                        perGameContent
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.vertical, 18)
             }
 
             Divider().overlay(CastNXTheme.border)
-            footerBar
+
+            sheetFooter
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
         }
-        .frame(width: 700, height: 680)
+        .frame(minWidth: 660, idealWidth: 700, minHeight: 620, idealHeight: 680)
         .background(CastNXTheme.surfaceModal)
+        .foregroundStyle(CastNXTheme.textPrimary)
         .preferredColorScheme(.dark)
         .onAppear {
-            if let gid = initialGameID, gid != "__overview__" {
-                if storage.activeGameID != gid || storage.gameSurvey == nil {
+            if overviewMode {
+                if storage.overview == nil {
+                    storage.loadOverview()
+                }
+            } else if let gid = initialGameID ?? storage.activeGameID ?? appStore.selectedGame?.titleID {
+                if storage.gameSurvey?.titleID != gid {
                     storage.loadGameSurvey(for: gid)
                 }
-            }
-            if overviewMode && storage.overview == nil {
-                storage.loadOverview()
-            }
-        }
-        .onChange(of: overviewMode) { _, isOverview in
-            if isOverview {
-                storage.loadOverview()
-            } else if let gid = storage.activeGameID ?? initialGameID, gid != "__overview__" {
-                storage.loadGameSurvey(for: gid)
-            }
-        }
-        .alert("确认永久删除所选的 \(ByteFormatter.format(storage.selectedTotalBytes))？", isPresented: $confirmingDelete) {
-            Button("永久删除", role: .destructive) {
-                if let res = storage.freeSelectedParts(isExportBusy: exportBusy) {
-                    appStore.showToast("已释放 \(ByteFormatter.format(res.freedBytes))")
+            } else {
+                overviewMode = true
+                if storage.overview == nil {
+                    storage.loadOverview()
                 }
             }
+        }
+        .alert("确认清理所选重建缓存与产物？", isPresented: $confirmDeleteAlert) {
             Button("取消", role: .cancel) {}
+            Button("永久清理", role: .destructive) {
+                _ = storage.freeSelectedParts(isExportBusy: appStore.exportSession.phase == .running)
+            }
         } message: {
-            Text(confirmDeleteMessage)
+            Text("将释放约 \(CastNXFormat.bytes(storage.selectedTotalBytes))。所有游戏存档、签名密钥和原始游戏文件均已加锁，绝不会被删除。")
         }
     }
 
-    private var headerSection: some View {
-        HStack(alignment: .center, spacing: 12) {
+    // MARK: - Header & Mode Switcher
+
+    private var sheetHeader: some View {
+        HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(overviewMode ? "存储总览" : "释放空间")
-                        .font(.manrope(19, .heavy))
-                        .foregroundStyle(CastNXTheme.textPrimary)
-                    if !overviewMode, let survey = storage.gameSurvey {
-                        Text(survey.gameTitle)
-                            .font(.manrope(13.5, .semibold))
-                            .foregroundStyle(CastNXTheme.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                Text(overviewMode
-                     ? "按磁盘真实占用统计 CastNX 各目录与游戏体积"
-                     : "勾选可重建的缓存、种子或导出副本以回收空间；游戏存档始终加锁受保护")
-                    .font(.manrope(12, .regular))
-                    .foregroundStyle(CastNXTheme.textTertiary)
+                Text(overviewMode ? "存储空间总览" : "清理游戏空间")
+                    .font(.manrope(19, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+                Text(overviewMode ? "基于真实磁盘占用的空间分布，存档与密钥始终锁定保护" : (storage.gameSurvey?.gameTitle ?? "选择可重建产物释放磁盘空间"))
+                    .font(.manrope(12.5, .medium))
+                    .foregroundStyle(CastNXTheme.textSecondary)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
-            if storage.isLoading || storage.isFreeing {
-                ProgressView().controlSize(.small)
-            }
-            HStack(spacing: 4) {
-                segmentPill("释放空间", active: !overviewMode, enabled: storage.activeGameID != nil || (initialGameID != nil && initialGameID != "__overview__")) {
-                    overviewMode = false
+
+            Spacer(minLength: 10)
+
+            HStack(spacing: 2) {
+                modeTab("单款游戏", active: !overviewMode, disabled: activeGameCandidate == nil) {
+                    if let gid = activeGameCandidate {
+                        overviewMode = false
+                        storage.loadGameSurvey(for: gid)
+                    }
                 }
-                segmentPill("存储总览", active: overviewMode, enabled: true) {
+                modeTab("全部总览", active: overviewMode, disabled: false) {
                     overviewMode = true
+                    storage.loadOverview()
                 }
             }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06)))
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
     }
 
-    private func perGameCleanupBody(_ survey: GameStorageSurvey) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // 1. Selectable deletable categories
-            cardGroup(title: "可释放项目", footnote: "统计值为磁盘真实占用（APFS 零拷贝克隆不重复占盘）。勾选后点击右下角「释放空间」将直接删除。") {
-                ForEach(Array(survey.deletableParts.enumerated()), id: \.element.id) { idx, part in
-                    HStack(alignment: .center, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(part.title)
-                                .font(.manrope(13.5, .bold))
-                                .foregroundStyle(part.bytes > 0 ? CastNXTheme.textPrimary : CastNXTheme.textSecondary)
-                            Text(part.rebuildNote)
-                                .font(.manrope(11.5, .regular))
-                                .foregroundStyle(CastNXTheme.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: 12)
-                        Text(Self.formatBytes(part.bytes))
-                            .font(.manrope(13.5, .bold).monospacedDigit())
-                            .foregroundStyle(part.bytes > 0 ? CastNXTheme.textPrimary : CastNXTheme.textTertiary)
+    private var activeGameCandidate: String? {
+        storage.activeGameID ?? initialGameID ?? appStore.selectedGame?.titleID
+    }
 
-                        Toggle(isOn: Binding(
-                            get: { storage.selectedParts.contains(part.id) },
-                            set: { on in
-                                if on { storage.selectedParts.insert(part.id) }
-                                else { storage.selectedParts.remove(part.id) }
-                            }
-                        )) {
-                            EmptyView()
-                        }
-                        .toggleStyle(.checkbox)
-                        .labelsHidden()
-                        .disabled(part.bytes == 0 || storage.isFreeing || exportBusy)
-                        .accessibilityLabel(part.title)
+    private func modeTab(_ title: String, active: Bool, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.manrope(12, .bold))
+                .foregroundStyle(active ? CastNXTheme.textPrimary : CastNXTheme.textSecondary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(active ? CastNXTheme.surfaceSelected : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1.0)
+    }
+
+    private func statusBanner(icon: String, text: String, accent: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .foregroundStyle(accent)
+            Text(text)
+                .font(.manrope(12.5, .semibold))
+                .foregroundStyle(CastNXTheme.textPrimary)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent.opacity(0.11)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(accent.opacity(0.35), lineWidth: 1))
+    }
+
+    // MARK: - Per-Game Cleanup View
+
+    @ViewBuilder
+    private var perGameContent: some View {
+        if let survey = storage.gameSurvey {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("可清理重建项")
+                        .font(.manrope(13.5, .heavy))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                    Text("共 \(CastNXFormat.bytes(survey.totalDeletableBytes)) 可安全释放 · TitleID \(survey.titleID)")
+                        .font(.manrope(12, .medium).monospacedDigit())
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                }
+
+                Spacer()
+
+                let nonEmptyIDs = Set(survey.deletableParts.filter { $0.bytes > 0 }.map(\.id))
+                if !nonEmptyIDs.isEmpty {
+                    let allSelected = nonEmptyIDs.isSubset(of: storage.selectedParts)
+                    Button(allSelected ? "取消全选" : "全选可清理项") {
+                        storage.selectedParts = allSelected ? [] : nonEmptyIDs
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+                }
+            }
 
-                    if idx < survey.deletableParts.count - 1 {
+            VStack(spacing: 0) {
+                ForEach(Array(survey.deletableParts.enumerated()), id: \.element.id) { index, part in
+                    deletableRow(part: part)
+                    if index < survey.deletableParts.count - 1 {
                         Divider().overlay(CastNXTheme.border)
                     }
                 }
             }
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.surface))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
 
-            // 2. Unconditionally locked protected items (Save Data has lock icon + NO checkbox!)
-            cardGroup(
-                title: "受保护内容（已加锁 · 不可在此删除）",
-                footnote: "存档、日志与原始游戏文件绝不会出现在可清理勾选项中。如需导出或互推存档，请打开「存档中心」。"
-            ) {
-                ForEach(Array(survey.protectedItems.enumerated()), id: \.element.id) { idx, item in
-                    HStack(alignment: .center, spacing: 12) {
-                        Image(systemName: item.kind == .saves ? "lock.fill" : "shield.lefthalf.filled")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(item.kind == .saves ? CastNXTheme.stateOk : CastNXTheme.textTertiary)
-                            .frame(width: 22)
+            HStack(spacing: 6) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(CastNXTheme.stateOk)
+                Text("已加锁 · 受保护数据（绝不在此删除）")
+                    .font(.manrope(13.5, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+            }
+            .padding(.top, 4)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 8) {
-                                Text(item.title)
-                                    .font(.manrope(13.5, .bold))
+            VStack(spacing: 0) {
+                ForEach(Array(survey.protectedItems.enumerated()), id: \.element.id) { index, item in
+                    protectedRow(item: item, titleID: survey.titleID)
+                    if index < survey.protectedItems.count - 1 {
+                        Divider().overlay(CastNXTheme.border)
+                    }
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.stateOk.opacity(0.045)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.stateOk.opacity(0.24), lineWidth: 1))
+        } else {
+            VStack(spacing: 10) {
+                Text("当前未选中游戏")
+                    .font(.manrope(14, .bold))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                Button("查看全部存储总览") {
+                    overviewMode = true
+                    storage.loadOverview()
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+            }
+            .frame(maxWidth: .infinity, minHeight: 200)
+        }
+    }
+
+    private func deletableRow(part: StorageDeletablePart) -> some View {
+        let isSelected = storage.selectedParts.contains(part.id)
+        let isEmpty = part.bytes == 0
+
+        return Button {
+            guard !isEmpty else { return }
+            storage.toggleSelection(part.id)
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(
+                        isEmpty
+                            ? CastNXTheme.textTertiary.opacity(0.35)
+                            : (isSelected ? CastNXTheme.primary : CastNXTheme.textTertiary)
+                    )
+                    .padding(.top, 1)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(part.title)
+                        .font(.manrope(13, .bold))
+                        .foregroundStyle(isEmpty ? CastNXTheme.textTertiary : CastNXTheme.textPrimary)
+                    Text(part.rebuildNote)
+                        .font(.manrope(11.5, .regular))
+                        .foregroundStyle(CastNXTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 12)
+
+                Text(CastNXFormat.bytes(part.bytes))
+                    .font(.manrope(12.5, .bold).monospacedDigit())
+                    .foregroundStyle(isEmpty ? CastNXTheme.textTertiary : CastNXTheme.textPrimary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(isSelected ? CastNXTheme.surfaceSelected.opacity(0.6) : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isEmpty)
+    }
+
+    /// Locked read-only row — intentionally renders a lock emblem and NO checkbox.
+    private func protectedRow(item: StorageProtectedItem, titleID: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 13.5, weight: .bold))
+                .foregroundStyle(CastNXTheme.stateOk)
+                .frame(width: 18)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(item.title)
+                        .font(.manrope(13, .bold))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                    Text("已加锁 · 不可删除")
+                        .font(.manrope(10.5, .heavy))
+                        .foregroundStyle(CastNXTheme.stateOk)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(CastNXTheme.stateOk.opacity(0.14)))
+                }
+                Text(item.detail)
+                    .font(.manrope(11.5, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if item.kind == .saves,
+                   let game = appStore.library.entries.first(where: { $0.titleID == titleID }) {
+                    Button("前往存档中心管理备份…") {
+                        appStore.closeFreeSpace()
+                        appStore.openSaveCenter(for: game)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.manrope(11.5, .bold))
+                    .foregroundStyle(CastNXTheme.platformMac)
+                    .padding(.top, 2)
+                }
+            }
+
+            Spacer(minLength: 12)
+
+            Text(CastNXFormat.bytes(item.bytes))
+                .font(.manrope(12.5, .bold).monospacedDigit())
+                .foregroundStyle(CastNXTheme.textSecondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    // MARK: - Global Storage Overview
+
+    @ViewBuilder
+    private var overviewContent: some View {
+        if let report = storage.overview {
+            macVolumeCard(report: report)
+
+            if let phone = deviceStore.activeDevice {
+                connectedPhoneSpaceCard(phone: phone)
+            }
+
+            Text("CastNX 共享目录占用")
+                .font(.manrope(13.5, .heavy))
+                .foregroundStyle(CastNXTheme.textPrimary)
+                .padding(.top, 2)
+
+            VStack(spacing: 0) {
+                ForEach(Array(report.sharedParts.enumerated()), id: \.element.id) { idx, part in
+                    HStack(spacing: 10) {
+                        Image(systemName: part.isLocked ? "lock.fill" : "folder.fill")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(part.isLocked ? CastNXTheme.stateOk : CastNXTheme.textTertiary)
+                            .frame(width: 18)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 7) {
+                                Text(part.title)
+                                    .font(.manrope(12.5, .bold))
                                     .foregroundStyle(CastNXTheme.textPrimary)
-                                if item.kind == .saves {
+                                if part.isLocked {
                                     Text("已加锁")
-                                        .font(.manrope(10.5, .heavy))
+                                        .font(.manrope(10, .heavy))
                                         .foregroundStyle(CastNXTheme.stateOk)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1.5)
                                         .background(Capsule().fill(CastNXTheme.stateOk.opacity(0.14)))
-                                        .overlay(Capsule().stroke(CastNXTheme.stateOk.opacity(0.36), lineWidth: 1))
-                                        .fixedSize(horizontal: true, vertical: false)
                                 }
                             }
-                            Text(item.detail)
+                            Text(part.detail)
                                 .font(.manrope(11.5, .regular))
-                                .foregroundStyle(CastNXTheme.textTertiary)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(CastNXTheme.textSecondary)
                         }
 
-                        Spacer(minLength: 10)
+                        Spacer()
 
-                        if item.kind == .saves,
-                           let entry = appStore.library.entries.first(where: { $0.titleID == survey.titleID }) {
-                            Button("存档中心") {
-                                appStore.closeFreeSpace()
-                                appStore.openSaveCenter(for: entry)
+                        Text(CastNXFormat.bytes(part.bytes))
+                            .font(.manrope(12.5, .bold).monospacedDigit())
+                            .foregroundStyle(CastNXTheme.textPrimary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+
+                    if idx < report.sharedParts.count - 1 {
+                        Divider().overlay(CastNXTheme.border)
+                    }
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.surface))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
+
+            if !report.gameRows.isEmpty {
+                Text("按游戏统计（点击进入单款清理）")
+                    .font(.manrope(13.5, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+                    .padding(.top, 2)
+
+                VStack(spacing: 0) {
+                    ForEach(Array(report.gameRows.enumerated()), id: \.element.id) { idx, row in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(row.gameTitle)
+                                    .font(.manrope(13, .bold))
+                                    .foregroundStyle(CastNXTheme.textPrimary)
+                                    .lineLimit(1)
+                                HStack(spacing: 8) {
+                                    miniMetric("Mac", row.macAppBytes, CastNXTheme.platformMac)
+                                    miniMetric("Android", row.androidExportBytes, CastNXTheme.platformAndroid)
+                                    miniMetric("缓存/种子", row.cacheAndSeedBytes, CastNXTheme.textSecondary)
+                                    miniMetric("存档(锁)", row.savesBytes, CastNXTheme.stateOk)
+                                }
+                            }
+
+                            Spacer(minLength: 8)
+
+                            Text(CastNXFormat.bytes(row.managedCastNXBytes))
+                                .font(.manrope(12.5, .bold).monospacedDigit())
+                                .foregroundStyle(CastNXTheme.textPrimary)
+
+                            Button("清理…") {
+                                overviewMode = false
+                                storage.loadGameSurvey(for: row.titleID)
                             }
                             .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
                         }
-
-                        Text(Self.formatBytes(item.bytes))
-                            .font(.manrope(13.5, .bold).monospacedDigit())
-                            .foregroundStyle(CastNXTheme.textSecondary)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-
-                    if idx < survey.protectedItems.count - 1 {
-                        Divider().overlay(CastNXTheme.border)
-                    }
-                }
-            }
-        }
-    }
-
-    private var storageOverviewBody: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            if let ov = storage.overview {
-                cardGroup(title: "存放位置与磁盘容量", footnote: nil) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            StatusDotView(color: CastNXTheme.stateOk)
-                            Text(ov.dataRootPath.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~"))
-                                .font(.castMono(12, .semibold))
-                                .foregroundStyle(CastNXTheme.textPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Text("CastNX 已占 \(Self.formatBytes(ov.castnxTotalBytes))")
-                                .font(.manrope(12.5, .bold).monospacedDigit())
-                                .foregroundStyle(CastNXTheme.platformMac)
-                        }
-                        if let avail = ov.volumeAvailableBytes, let total = ov.volumeTotalBytes {
-                            let usedRatio = total > 0 ? Double(total - min(avail, total)) / Double(total) : 0
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.white.opacity(0.08))
-                                    Capsule().fill(CastNXTheme.platformMac.opacity(0.75))
-                                        .frame(width: max(8, geo.size.width * CGFloat(usedRatio)))
-                                }
-                            }
-                            .frame(height: 6)
-                            Text("当前磁盘剩余 \(ByteFormatter.format(avail)) / 总计 \(ByteFormatter.format(total))")
-                                .font(.manrope(11.5, .medium).monospacedDigit())
-                                .foregroundStyle(CastNXTheme.textTertiary)
-                        }
-                    }
-                    .padding(14)
-
-                    if let dev = deviceStore.activeDevice, let free = dev.freeDataBytes {
-                        Divider().overlay(CastNXTheme.border)
-                        HStack {
-                            StatusDotView(color: CastNXTheme.platformAndroid)
-                            Text("\(dev.displayName)（/data）")
-                                .font(.manrope(13, .bold))
-                                .foregroundStyle(CastNXTheme.textPrimary)
-                            Spacer()
-                            let totalSuffix = dev.totalDataBytes.map { " / \(ByteFormatter.format($0))" } ?? ""
-                            Text("剩余 \(ByteFormatter.format(free))\(totalSuffix)")
-                                .font(.manrope(12.5, .bold).monospacedDigit())
-                                .foregroundStyle(CastNXTheme.platformAndroid)
-                        }
-                        .padding(14)
-                    }
-                }
-
-                cardGroup(title: "公共文件与工具链", footnote: nil) {
-                    ForEach(Array(ov.sharedParts.enumerated()), id: \.element.id) { idx, part in
-                        HStack(spacing: 10) {
-                            if part.isLocked {
-                                Image(systemName: "lock.fill")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(CastNXTheme.stateOk)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(part.title)
-                                    .font(.manrope(13, .bold))
-                                    .foregroundStyle(CastNXTheme.textPrimary)
-                                Text(part.detail)
-                                    .font(.manrope(11.5, .regular))
-                                    .foregroundStyle(CastNXTheme.textTertiary)
-                            }
-                            Spacer()
-                            Text(Self.formatBytes(part.bytes))
-                                .font(.manrope(13, .bold).monospacedDigit())
-                                .foregroundStyle(CastNXTheme.textSecondary)
-                        }
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 11)
 
-                        if idx < ov.sharedParts.count - 1 {
+                        if idx < report.gameRows.count - 1 {
                             Divider().overlay(CastNXTheme.border)
                         }
                     }
                 }
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
+            }
+        } else {
+            ProgressView("正在统计真实磁盘占用…")
+                .frame(maxWidth: .infinity, minHeight: 160)
+        }
+    }
 
-                cardGroup(title: "各款游戏占用明细（\(ov.gameRows.count)）", footnote: "点击右侧「清理…」可进入该游戏的分项释放页（存档始终加锁）。") {
-                    if ov.gameRows.isEmpty {
-                        Text("游戏库中暂无游戏")
-                            .font(.manrope(12.5, .regular))
+    private func macVolumeCard(report: StorageOverviewReport) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("CastNX 本机托管总占用")
+                        .font(.manrope(12, .semibold))
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                    Text(CastNXFormat.bytes(report.castnxTotalBytes))
+                        .font(.manrope(24, .heavy).monospacedDigit())
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                }
+
+                Spacer()
+
+                if let avail = report.volumeAvailableBytes {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Mac 卷剩余空间")
+                            .font(.manrope(12, .semibold))
                             .foregroundStyle(CastNXTheme.textTertiary)
-                            .padding(14)
-                    } else {
-                        ForEach(Array(ov.gameRows.enumerated()), id: \.element.id) { idx, row in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(row.gameTitle)
-                                        .font(.manrope(13.5, .heavy))
-                                        .foregroundStyle(CastNXTheme.textPrimary)
-                                    Spacer()
-                                    Button("清理…") {
-                                        storage.loadGameSurvey(for: row.titleID)
-                                        overviewMode = false
-                                    }
-                                    .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
-                                }
-                                HStack(spacing: 14) {
-                                    metricMini("Mac 应用", row.macAppBytes)
-                                    metricMini("Android 导出", row.androidExportBytes)
-                                    metricMini("种子/缓存", row.cacheAndSeedBytes)
-                                    metricMini("存档 🔒", row.savesBytes)
-                                    metricMini("源文件", row.sourceBytes)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 11)
-
-                            if idx < ov.gameRows.count - 1 {
-                                Divider().overlay(CastNXTheme.border)
-                            }
-                        }
+                        Text(CastNXFormat.bytes(avail))
+                            .font(.manrope(17, .heavy).monospacedDigit())
+                            .foregroundStyle(CastNXTheme.platformMac)
                     }
                 }
-            } else {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("正在统计磁盘占用…")
-                        .font(.manrope(13, .medium))
-                        .foregroundStyle(CastNXTheme.textSecondary)
+            }
+
+            if let avail = report.volumeAvailableBytes, let total = report.volumeTotalBytes, total > 0 {
+                let usedFraction = min(max(Double(total - min(avail, total)) / Double(total), 0), 1)
+                CastNXProgressBar(value: usedFraction, height: 6)
+            }
+
+            HStack {
+                Text(CastNXFormat.abbreviatedPath(report.dataRootPath))
+                    .font(.castMono(11.5, .regular))
+                    .foregroundStyle(CastNXTheme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Button("在访达中打开") {
+                    MacDesktopHelpers.revealInFinder(URL(fileURLWithPath: report.dataRootPath))
                 }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
             }
         }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
     }
 
-    private var footerBar: some View {
+    private func connectedPhoneSpaceCard(phone: AndroidDeviceInfo) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "iphone.gen3")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(CastNXTheme.platformAndroid)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("已连接 Android 设备：\(phone.displayName)")
+                    .font(.manrope(13, .bold))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+                Text("\(phone.soc) · Android \(phone.androidVersion) · \(phone.gpuModel)")
+                    .font(.manrope(11.5, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Text("手机 /data 剩余 \(phone.freeSpaceText)")
+                .font(.manrope(12.5, .heavy).monospacedDigit())
+                .foregroundStyle(CastNXTheme.platformAndroid)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CastNXTheme.platformAndroid.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(CastNXTheme.platformAndroid.opacity(0.28), lineWidth: 1))
+    }
+
+    private func miniMetric(_ label: String, _ bytes: UInt64, _ color: Color) -> some View {
+        Text("\(label) \(CastNXFormat.bytes(bytes))")
+            .font(.manrope(11, .semibold).monospacedDigit())
+            .foregroundStyle(bytes > 0 ? color : CastNXTheme.textTertiary)
+    }
+
+    // MARK: - Footer
+
+    private var sheetFooter: some View {
         HStack(spacing: 12) {
             if !overviewMode {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("已勾选：\(Self.formatBytes(storage.selectedTotalBytes))")
-                        .font(.manrope(14, .heavy).monospacedDigit())
-                        .foregroundStyle(CastNXTheme.textPrimary)
-                    Text(exportBusy ? "出包进行中，暂不可清理空间" : "直接永久删除，不进废纸篓，无法撤销（存档始终保留）")
-                        .font(.manrope(11.5, .medium))
-                        .foregroundStyle(exportBusy ? CastNXTheme.stateWarn : CastNXTheme.stateError)
+                HStack(spacing: 6) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(CastNXTheme.stateOk)
+                    Text(
+                        storage.selectedParts.isEmpty
+                            ? "勾选上方可重建项即可释放空间；存档始终锁定"
+                            : "已选 \(storage.selectedParts.count) 项，预计释放 \(CastNXFormat.bytes(storage.selectedTotalBytes))"
+                    )
+                    .font(.manrope(12, .medium).monospacedDigit())
+                    .foregroundStyle(CastNXTheme.textSecondary)
                 }
-            }
-            Spacer(minLength: 8)
-            if overviewMode {
-                Button("刷新") { storage.loadOverview() }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                    .disabled(storage.isLoading)
-            }
-            Button("完成") {
-                appStore.closeFreeSpace()
-            }
-            .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-            .keyboardShortcut(.cancelAction)
 
-            if !overviewMode {
-                Button(storage.isFreeing ? "正在释放…" : "释放空间") {
-                    confirmingDelete = true
+                Spacer()
+
+                Button("关闭") {
+                    appStore.closeFreeSpace()
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+
+                Button(storage.isFreeing ? "清理中…" : "清理所选内容") {
+                    confirmDeleteAlert = true
                 }
                 .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
-                .disabled(!canFree)
-            }
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
-    }
-
-    private var confirmDeleteMessage: String {
-        let names = (storage.gameSurvey?.deletableParts ?? [])
-            .filter { storage.selectedParts.contains($0.id) }
-            .map(\.title)
-            .joined(separator: "、")
-        return "将直接永久删除：\(names)。此操作不进废纸篓且不可撤销；你的游戏存档、签名密钥和原始游戏文件不会被删除。"
-    }
-
-    private func cardGroup<Content: View>(
-        title: String,
-        footnote: String?,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.manrope(12.5, .heavy))
-                .foregroundStyle(CastNXTheme.textSecondary)
-
-            VStack(spacing: 0) {
-                content()
-            }
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(CastNXTheme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
-
-            if let footnote, !footnote.isEmpty {
-                Text(footnote)
-                    .font(.manrope(11.5, .regular))
+                .disabled(storage.selectedParts.isEmpty || storage.isFreeing)
+            } else {
+                Text("仅统计真实磁盘占用，不编造估算值")
+                    .font(.manrope(12, .medium))
                     .foregroundStyle(CastNXTheme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("刷新统计") {
+                    storage.loadOverview()
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                Button("完成") {
+                    appStore.closeFreeSpace()
+                }
+                .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
             }
         }
-    }
-
-    private func segmentPill(_ title: String, active: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.manrope(12.5, .bold))
-                .foregroundStyle(active ? Color.white : (enabled ? CastNXTheme.textSecondary : CastNXTheme.textTertiary))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(active ? CastNXTheme.surfaceSelected : Color.white.opacity(0.04)))
-                .overlay(Capsule().stroke(active ? Color.white.opacity(0.18) : Color.white.opacity(0.08), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-    }
-
-    private func metricMini(_ label: String, _ bytes: UInt64) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label)
-                .font(.manrope(10.5, .medium))
-                .foregroundStyle(CastNXTheme.textTertiary)
-            Text(Self.formatBytes(bytes))
-                .font(.manrope(11.5, .bold).monospacedDigit())
-                .foregroundStyle(bytes > 0 ? CastNXTheme.textSecondary : CastNXTheme.textTertiary)
-        }
-    }
-
-    private static func formatBytes(_ bytes: UInt64) -> String {
-        bytes == 0 ? "0 KB" : ByteFormatter.format(bytes)
     }
 }

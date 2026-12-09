@@ -57,12 +57,12 @@ flowchart LR
 
 | ID | 任务 | 复用来源 | 完成标准 |
 |---|---|---|---|
-| P1.1 | 设计 Token 与主题（客户端内嵌 Manrope 字体） | S2Arm 的 LauncherTheme（Apache-2.0，保留文件头并标注修改） | `design/tokens.json` 生成 Swift 常量 |
-| P1.2 | Home：画廊、海报背景、搜索、拖入按 TitleID 归组、非阻断空状态引导（Switch 2 免密钥可直接拖入） | S2Arm 的 Home 系列 + NX2Apple 的 `GameInputs.classify` | 拖入混合目录能正确合并成一张游戏卡 |
-| P1.3 | 出包页：四张平台卡、按平台显示引擎与准确存档互通提示的抽屉、按需拉取工具链（.NET 10 / Android SDK / NDK / CMake / JDK / adb） | S2Arm 的 ExportView + NX2Apple 的 `EngineUpstream` | 特调引擎只对匹配的游戏显示；多平台默认通用引擎 |
+| P1.1 | 设计 Token 与主题（客户端内嵌 Manrope 字体） | CastNX 自研（MIT，见 D-012） | `design/tokens.json` 生成 Swift 常量 |
+| P1.2 | Home：画廊、海报背景、搜索、拖入按 TitleID 归组、非阻断空状态引导（Switch 2 免密钥可直接拖入） | CastNX 自研视图 + NX2Apple 的 `GameInputs.classify`（MIT） | 拖入混合目录能正确合并成一张游戏卡 |
+| P1.3 | 出包页：四张平台卡、按平台显示引擎与准确存档互通提示的抽屉、按需拉取工具链（.NET 10 / Android SDK / NDK / CMake / JDK / adb） | CastNX 自研视图 + NX2Apple 的 `EngineUpstream`（MIT） | 特调引擎只对匹配的游戏显示；多平台默认通用引擎 |
 | P1.4 | adb 设备与预检层：`AdbClient`、`AndroidDeviceStore`、`adb shell df /data` 手机剩余空间检查，以及桌面端「备份手机存档」动作 | 新写 | Find X10 上每种连接状态与空间不足预检均可识别 |
 | P1.5 | 签名密钥弹窗：首次生成或导入已有密钥时强制确认备份位置 | 新写 | 未完成备份无法进入 Android 出包 |
-| P1.6 | 进度页：里程碑（含步骤 ⑤ ColorOS 手机端确认安装等待态、同哈希数据跳过推送）、失败恢复卡片、完成交付卡片 | S2Arm 的 ExportSessionView（拆分为 `< 800` 行文件） | 列出的失败情形都有对应修复按钮 |
+| P1.6 | 进度页：里程碑（含步骤 ⑤ ColorOS 手机端确认安装等待态、同哈希数据跳过推送）、失败恢复卡片、完成交付卡片 | CastNX 自研视图（拆分 `< 800` 行，MIT） | 列出的失败情形都有对应修复按钮 |
 
 **闸门 G2**：在 Find X10 和 Mac 上，各有一款 2D 游戏和一款 3D 游戏能从拖入一路走到进局，且手机独立 APK 存档能成功导出备份到 Mac。达到后发布 MVP（v0.1.0）。
 
@@ -71,7 +71,7 @@ flowchart LR
 | ID | 任务 |
 |---|---|
 | P2.1 | 免 JDK / 免 Android `build-tools` 精简打包：预编译 DEX 模板 + `mkapk.py` / `apksign.py`（取自 `nx2android` 的 `nxnative/` MIT 子目录） |
-| P2.2 | 跨端存档互推中心界面与存储空间可视化清理（移植 S2Arm `FreeSpaceView`，存档行加锁） |
+| P2.2 | 跨端存档互推中心界面与存储空间可视化清理（CastNX 自研 `FreeSpaceView`，存档行加锁） |
 | P2.3 | Mali 路径问题整理成最小复现 PR 提交给 droidplay-core |
 
 ### W · Windows 11 x64（✅ W0 / W1 / W2 / W3 全部完成 · 已发布 `v0.4.0`～`v0.5.0`，详见 [04-windows-spec.md](04-windows-spec.md)）
@@ -94,4 +94,4 @@ W0 在 4060 游戏本上实测（`totk-pc-recomp` 1.4.3 双 `.nsz` 与早期 `ki
 | NX2Apple 的 Apple 补丁 rebase 冲突多 | MVP 只带必要补丁（品牌、`build-seeds`、存档路径），增强补丁逐个按需迁移 |
 | 只有一台 Android 测试机 | 在 README 中如实标注「已验证设备」；兼容数据接入 droidplay-core 的 Game Status |
 | Google 开发者验证收紧侧载 | 以 adb 安装为主路径（永久豁免） |
-| 许可证污染 | AGENTS.md 写明禁止拷贝 GPL / AGPL / 无许可证代码；从 S2Arm 移植的文件保留 Apache 文件头 |
+| 许可证污染 | AGENTS.md 写明禁止拷贝 GPL / AGPL / 无许可证代码；自研源码统一纯 MIT，CI 拦截 S2Arm / Apache-2.0 文件头（D-012） |

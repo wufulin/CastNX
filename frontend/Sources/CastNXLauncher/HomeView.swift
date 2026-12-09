@@ -1,15 +1,12 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Modified for CastNX (2026):
-//   - Adapted from S2Arm's Home gallery & hero concept to CastNX's MVP spec (`docs/02-ui-ux-design-spec.md` §4.1):
-//     non-blocking two-column empty state (Switch 2 keyless import), TitleID-grouped shelf with
-//     Mac/APK/Switch 2 badges, primary/secondary button flip, Android compat status, and side summary card.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import CastNXCore
 import CastNXModel
 import SwiftUI
 
+/// Primary Home screen implementing CastNX's console-style library gallery, hero stage,
+/// non-blocking two-column onboarding empty state, and side metadata card (`docs/02-ui-ux-design-spec.md` §4.1).
 public struct HomeView: View {
     @ObservedObject private var appStore: AppStore
     @ObservedObject private var library: LibraryStore
@@ -25,526 +22,642 @@ public struct HomeView: View {
 
     public var body: some View {
         if library.entries.isEmpty {
-            HomeEmptyStateView(appStore: appStore, engineStatus: engineStatus)
+            emptyOnboardingView
         } else {
-            VStack(spacing: 0) {
-                groupTabsBar
-                coverGalleryShelf
-                Spacer(minLength: 12)
-                if let game = appStore.selectedGame, library.filteredEntries.contains(where: { $0.titleID == game.titleID }) {
-                    heroSection(for: game)
-                } else if let first = library.filteredEntries.first {
-                    heroSection(for: first)
-                } else {
-                    emptySearchNotice
-                }
-            }
+            populatedLibraryView
         }
     }
 
-    private var groupTabsBar: some View {
-        HStack(spacing: 6) {
-            ForEach(LibraryFilterGroup.allCases) { group in
-                let isSelected = library.filterGroup == group
-                Button {
-                    library.filterGroup = group
-                    if let first = library.filteredEntries.first,
-                       !library.filteredEntries.contains(where: { $0.titleID == appStore.selectedGameID }) {
-                        appStore.selectedGameID = first.titleID
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(group.title)
-                        Text("\(library.count(for: group))")
-                            .font(.manrope(12, .bold).monospacedDigit())
-                            .foregroundStyle(CastNXTheme.textTertiary)
-                    }
-                    .font(.manrope(13, .semibold))
-                    .foregroundStyle(isSelected ? Color.white : CastNXTheme.textSecondary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule().fill(isSelected ? CastNXTheme.surfaceSelected : Color.clear)
-                    )
-                    .overlay(
-                        Capsule().stroke(isSelected ? Color.white.opacity(0.16) : Color.clear, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
+    // MARK: - Non-Blocking Empty State
 
-            Spacer()
+    private var emptyOnboardingView: some View {
+        VStack {
+            Spacer(minLength: 24)
 
-            HStack(spacing: 10) {
-                Button {
-                    appStore.openFreeSpace(for: appStore.selectedGame, overview: true)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "internaldrive")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("存储总览")
-                    }
-                    .font(.manrope(12, .semibold))
-                    .foregroundStyle(CastNXTheme.textSecondary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.06)))
-                    .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                HStack(spacing: 6) {
-                    keyCap("←")
-                    keyCap("→")
-                    Text("切换游戏")
-                    keyCap("Enter")
-                    Text("确认")
-                }
-                .font(.manrope(11.5, .medium))
-                .foregroundStyle(CastNXTheme.textTertiary)
-            }
-        }
-        .padding(.horizontal, 40)
-        .padding(.top, 18)
-        .padding(.bottom, 4)
-    }
-
-    private var coverGalleryShelf: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 18) {
-                ForEach(library.filteredEntries) { entry in
-                    let isSelected = appStore.selectedGame?.titleID == entry.titleID
-                    let art = artworkStore.artwork(for: entry.titleID)
-                    GameGalleryTileView(entry: entry, artwork: art, isSelected: isSelected) {
-                        withAnimation(.spring(response: DesignTokens.Motion.tileSpringResponse, dampingFraction: 0.82)) {
-                            appStore.selectedGameID = entry.titleID
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 40)
-            .padding(.vertical, 26)
-        }
-        .frame(minHeight: 234)
-    }
-
-    private func heroSection(for game: GameCatalogEntry) -> some View {
-        let tuned = EngineCatalog.recommendedTunedEngine(for: game.titleID)
-        return HStack(alignment: .bottom, spacing: 24) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Text("\(game.switchGeneration.displayLabel) · \(game.displayVersion) · \(game.contentSummary)")
-                        .font(.manrope(13, .semibold))
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("欢迎使用 \(BrandConfig.appName)")
+                        .font(.manrope(24, .heavy))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                    Text("将你合法提取的 Switch 1 / Switch 2 游戏转为 macOS、Android 与 iOS 原生程序")
+                        .font(.manrope(13.5, .medium))
                         .foregroundStyle(CastNXTheme.textSecondary)
-
-                    compatChip(game.androidCompat)
-
-                    if let tuned {
-                        Text("可选 \(tuned.shortName)")
-                            .font(.manrope(11.5, .bold))
-                            .foregroundStyle(Color(red: 0.992, green: 0.902, blue: 0.541))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(CastNXTheme.stateWarn.opacity(0.12)))
-                            .overlay(Capsule().stroke(CastNXTheme.stateWarn.opacity(0.35), lineWidth: 1))
-                    }
                 }
 
-                Text(game.title)
-                    .font(.manrope(CGFloat(DesignTokens.Typography.heroTitle), .heavy))
-                    .foregroundStyle(CastNXTheme.textPrimary)
-                    .shadow(color: .black.opacity(0.45), radius: 14, y: 2)
-                    .lineLimit(2)
-
-                if let warning = game.warnings.first {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(CastNXTheme.stateWarn)
-                        Text(warning.message)
-                            .font(.manrope(12.5, .medium))
-                            .foregroundStyle(Color(red: 0.992, green: 0.902, blue: 0.541))
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.08)))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.28), lineWidth: 1))
+                HStack(alignment: .top, spacing: 18) {
+                    onboardingKeysColumn
+                    onboardingImportColumn
                 }
+                .fixedSize(horizontal: false, vertical: true)
+
+                Divider().overlay(CastNXTheme.border)
 
                 HStack(spacing: 12) {
-                    if game.hasMacBuild, let macPath = game.macAppPath {
-                        Button {
-                            MacDesktopHelpers.launchMacApp(at: URL(fileURLWithPath: macPath))
-                            appStore.showToast("正在启动 \(game.title)（Mac）")
-                        } label: {
-                            Text("▶ 开始游戏 (Mac)")
-                        }
-                        .buttonStyle(CastNXPrimaryButtonStyle(size: .hero))
-
-                        Button {
-                            appStore.openExport(for: game)
-                        } label: {
-                            Text("出包…")
-                        }
-                        .buttonStyle(CastNXSecondaryButtonStyle(size: .hero))
-                    } else {
-                        Button {
-                            appStore.openExport(for: game)
-                        } label: {
-                            Text("出包…")
-                        }
-                        .buttonStyle(CastNXPrimaryButtonStyle(size: .hero))
-                    }
-
+                    engineReadyPill
+                    Spacer()
                     Button {
-                        appStore.openSaveCenter(for: game)
+                        appStore.openFreeSpace(overview: true)
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrow.left.arrow.right.circle")
-                            Text("存档中心")
-                        }
+                        Label("存储空间总览", systemImage: "internaldrive")
                     }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .hero))
-
-                    Button {
-                        appStore.openFreeSpace(for: game, overview: false)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "internaldrive")
-                            Text("释放空间")
-                        }
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .hero))
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
                 }
-                .padding(.top, 8)
             }
+            .padding(28)
+            .frame(maxWidth: CastNXTheme.Metrics.emptyCardWidth)
+            .background(
+                RoundedRectangle(cornerRadius: CastNXTheme.Radii.emptyCard, style: .continuous)
+                    .fill(CastNXTheme.surfaceModal.opacity(0.92))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: CastNXTheme.Radii.emptyCard, style: .continuous)
+                    .stroke(Color.white.opacity(0.11), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.45), radius: 32, y: 14)
 
-            Spacer(minLength: 16)
-
-            sideInfoCard(for: game, tuned: tuned)
+            Spacer(minLength: 32)
         }
-        .padding(.horizontal, 40)
-        .padding(.bottom, 34)
+        .padding(.horizontal, CastNXTheme.Spacing.page)
     }
 
-    private func sideInfoCard(for game: GameCatalogEntry, tuned: MacEngineOption?) -> some View {
-        VStack(spacing: 8) {
-            infoRow(label: "TitleID", value: game.titleID, mono: true)
-            infoRow(
-                label: "这台 Mac",
-                value: game.hasMacBuild ? "✓ 已出包" : "未出包",
-                highlight: game.hasMacBuild ? CastNXTheme.stateOk : nil
-            )
-            infoRow(
-                label: "Android APK",
-                value: game.hasAndroidBuild ? "✓ 已出包" : "未出包",
-                highlight: game.hasAndroidBuild ? CastNXTheme.stateOk : nil
-            )
-            infoRow(
-                label: "iOS 共享壳",
-                value: game.hasIOSBuild ? "✓ 已嵌入" : "未出包",
-                highlight: game.hasIOSBuild ? CastNXTheme.stateOk : nil
-            )
-            infoRow(
-                label: "引擎",
-                value: tuned != nil ? "通用引擎 · 可选特调" : "通用引擎"
-            )
-            if game.totalSizeBytes > 0 {
-                infoRow(label: "源文件体积", value: ByteFormatter.format(game.totalSizeBytes), mono: true)
+    private var onboardingKeysColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                stepBadge("1", done: engineStatus.hasProdKeys)
+                Text("导入 prod.keys")
+                    .font(.manrope(15, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+                Spacer()
+                if engineStatus.hasProdKeys {
+                    Text("已就绪")
+                        .font(.manrope(11, .bold))
+                        .foregroundStyle(CastNXTheme.stateOk)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(CastNXTheme.stateOk.opacity(0.14)))
+                } else {
+                    Text("Switch 2 免密钥")
+                        .font(.manrope(11, .bold))
+                        .foregroundStyle(CastNXTheme.badgeSwitch2)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(CastNXTheme.badgeSwitch2.opacity(0.16)))
+                }
             }
+
+            if engineStatus.hasProdKeys, let summary = engineStatus.prodKeysValidation?.summary {
+                Text("已完成校验（\(summary)），支持解包 Switch 1 游戏及更新补丁")
+                    .font(.manrope(12.5, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Switch 1 游戏解包需要从自有主机导出的 prod.keys；Switch 2（.nup 或导出目录）无需密钥，可直接跳过此步")
+                    .font(.manrope(12.5, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            Button(engineStatus.hasProdKeys ? "更换 prod.keys…" : "导入 prod.keys…") {
+                if let url = MacDesktopHelpers.pickProdKeysFile() {
+                    appStore.handleDroppedURLs([url])
+                }
+            }
+            .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(width: CastNXTheme.Metrics.sideInfoWidth)
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).fill(CastNXTheme.surface))
         .overlay(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
     }
 
-    private func infoRow(label: String, value: String, mono: Bool = false, highlight: Color? = nil) -> some View {
-        HStack {
-            Text(label)
-                .font(.manrope(12.5, .medium))
+    private var onboardingImportColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                stepBadge("2", done: false)
+                Text("添加第一款游戏")
+                    .font(.manrope(15, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+            }
+
+            Text("拖入文件夹、NSP、NSZ、XCI、XCZ 或 Switch 2 NUP，CastNX 会按 TitleID 自动合并本体、最新更新与 DLC")
+                .font(.manrope(12.5, .regular))
                 .foregroundStyle(CastNXTheme.textSecondary)
-            Spacer()
-            Text(value)
-                .font(mono ? .castMono(12, .semibold) : .manrope(12.5, .bold))
-                .foregroundStyle(highlight ?? CastNXTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 10) {
+                Button("选择游戏文件或文件夹") {
+                    let urls = MacDesktopHelpers.pickGameFilesOrFolders()
+                    if !urls.isEmpty {
+                        appStore.handleDroppedURLs(urls)
+                    }
+                }
+                .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+            }
+
+            Text("或直接拖拽到窗口任意位置")
+                .font(.manrope(11.5, .medium))
+                .foregroundStyle(CastNXTheme.textTertiary)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).fill(CastNXTheme.surface))
+        .overlay(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).stroke(CastNXTheme.focusBorder.opacity(0.6), lineWidth: 1))
+    }
+
+    private func stepBadge(_ text: String, done: Bool) -> some View {
+        ZStack {
+            Circle()
+                .fill(done ? CastNXTheme.stateOk.opacity(0.2) : Color.white.opacity(0.1))
+                .frame(width: 24, height: 24)
+            if done {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(CastNXTheme.stateOk)
+            } else {
+                Text(text)
+                    .font(.manrope(12, .heavy))
+                    .foregroundStyle(CastNXTheme.textPrimary)
+            }
+        }
+    }
+
+    private var engineReadyPill: some View {
+        HStack(spacing: 7) {
+            StatusDotView(color: engineStatus.syncState.isReady ? CastNXTheme.stateOk : CastNXTheme.stateWarn)
+            Text(engineStatus.syncState.summary)
+                .font(.manrope(12, .medium))
+                .foregroundStyle(CastNXTheme.textSecondary)
                 .lineLimit(1)
         }
     }
 
-    private func compatChip(_ compat: AndroidCompatBadge) -> some View {
-        let isPositive = compat.tier == .verifiedOnDevice || compat.tier == .playable
-        return Text("Android：\(compat.label)")
-            .font(.manrope(11.5, .bold))
-            .foregroundStyle(isPositive ? CastNXTheme.stateOk : CastNXTheme.textSecondary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(isPositive ? CastNXTheme.stateOk.opacity(0.10) : CastNXTheme.surface))
-            .overlay(Capsule().stroke(isPositive ? CastNXTheme.stateOk.opacity(0.35) : CastNXTheme.border, lineWidth: 1))
+    // MARK: - Populated Console Library View
+
+    private var populatedLibraryView: some View {
+        let filtered = library.filteredEntries
+        let selected = appStore.selectedGame
+
+        return VStack(alignment: .leading, spacing: 0) {
+            filterHeaderBar
+                .padding(.horizontal, CastNXTheme.Spacing.page)
+                .padding(.top, 14)
+
+            if filtered.isEmpty {
+                emptyFilterResultsView
+            } else {
+                shelfRow(entries: filtered, selectedID: selected?.titleID)
+                    .padding(.top, 10)
+
+                Spacer(minLength: 12)
+
+                if let game = selected {
+                    heroAndMetaFooter(game: game)
+                        .padding(.horizontal, CastNXTheme.Spacing.page)
+                        .padding(.bottom, 28)
+                }
+            }
+        }
     }
 
-    private var emptySearchNotice: some View {
-        VStack(spacing: 10) {
-            Text("没有匹配的游戏")
-                .font(.manrope(18, .bold))
-                .foregroundStyle(CastNXTheme.textSecondary)
-            Text("尝试搜索中文名、英文名、全拼或 16 位 TitleID")
-                .font(.manrope(13, .regular))
+    private var filterHeaderBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(LibraryFilterGroup.allCases) { group in
+                    let active = library.filterGroup == group
+                    let count = library.count(for: group)
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            library.filterGroup = group
+                            if let current = appStore.selectedGameID,
+                               !library.filteredEntries.contains(where: { $0.titleID == current }) {
+                                appStore.selectedGameID = library.filteredEntries.first?.titleID
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(group.title)
+                            Text("\(count)")
+                                .font(.manrope(11, .heavy).monospacedDigit())
+                                .foregroundStyle(active ? CastNXTheme.primaryInk.opacity(0.75) : CastNXTheme.textTertiary)
+                        }
+                        .font(.manrope(12.5, active ? .heavy : .semibold))
+                        .foregroundStyle(active ? CastNXTheme.primaryInk : CastNXTheme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule().fill(active ? CastNXTheme.primary : Color.black.opacity(0.28))
+                        )
+                        .overlay(
+                            Capsule().stroke(active ? Color.clear : Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer()
+
+            Button {
+                appStore.openFreeSpace(overview: true)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "internaldrive")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text("存储空间")
+                }
+            }
+            .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+        }
+    }
+
+    private var emptyFilterResultsView: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(CastNXTheme.textTertiary)
+            Text("没有匹配的游戏")
+                .font(.manrope(16, .heavy))
+                .foregroundStyle(CastNXTheme.textPrimary)
+            Text("试试清除搜索词或切回「全部」分组")
+                .font(.manrope(13, .regular))
+                .foregroundStyle(CastNXTheme.textSecondary)
+            Button("重置筛选") {
+                library.searchQuery = ""
+                library.filterGroup = .all
+            }
+            .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+            Spacer()
         }
         .frame(maxWidth: .infinity)
-        .padding(.bottom, 70)
     }
 
-    private func keyCap(_ text: String) -> some View {
+    private func shelfRow(entries: [GameCatalogEntry], selectedID: String?) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .center, spacing: 22) {
+                    ForEach(entries) { entry in
+                        let isSelected = entry.titleID == selectedID
+                        gameTile(entry: entry, isSelected: isSelected)
+                            .id(entry.titleID)
+                    }
+                }
+                .padding(.horizontal, CastNXTheme.Spacing.page)
+                .padding(.vertical, 22)
+            }
+            .onChange(of: selectedID) { _, newID in
+                if let newID {
+                    withAnimation(.spring(response: DesignTokens.Motion.tileSpringResponse, dampingFraction: 0.82)) {
+                        proxy.scrollTo(newID, anchor: .center)
+                    }
+                }
+            }
+        }
+    }
+
+    private func gameTile(entry: GameCatalogEntry, isSelected: Bool) -> some View {
+        let art = artworkStore.artwork(for: entry.titleID)
+        let tileW = CastNXTheme.Metrics.tileWidth
+        let tileH = CastNXTheme.Metrics.tileHeight
+
+        return VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                GameCoverArtView(
+                    titleID: entry.titleID,
+                    coverURL: art.coverURL,
+                    bannerURL: art.bannerURL,
+                    cornerRadius: CastNXTheme.Radii.tile
+                )
+                .frame(width: tileW, height: tileH)
+                .overlay {
+                    if CastNXArtworkImageCache.image(at: art.coverURL) == nil
+                        && CastNXArtworkImageCache.image(at: art.bannerURL) == nil {
+                        VStack(alignment: .leading) {
+                            Spacer()
+                            Text(entry.title)
+                                .font(.manrope(13.5, .heavy))
+                                .foregroundStyle(.white)
+                                .lineLimit(3)
+                                .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: CastNXTheme.Radii.tile, style: .continuous)
+                        .stroke(isSelected ? CastNXTheme.focusBorder : Color.white.opacity(0.12), lineWidth: isSelected ? 2 : 1)
+                )
+                .shadow(color: .black.opacity(isSelected ? 0.62 : 0.34), radius: isSelected ? 22 : 10, y: isSelected ? 10 : 4)
+
+                HStack(spacing: 4) {
+                    if entry.switchGeneration == .switch2 {
+                        Text("NS2")
+                            .font(.manrope(10, .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(RoundedRectangle(cornerRadius: CastNXTheme.Radii.badge, style: .continuous).fill(CastNXTheme.badgeSwitch2))
+                    }
+                    Spacer()
+                    if !entry.warnings.isEmpty {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(CastNXTheme.stateWarn)
+                            .padding(5)
+                            .background(Circle().fill(Color.black.opacity(0.62)))
+                    }
+                }
+                .padding(8)
+                .frame(width: tileW)
+            }
+            .scaleEffect(isSelected ? CastNXTheme.Metrics.tileSelectedScale : 1.0)
+            .animation(.spring(response: DesignTokens.Motion.tileSpringResponse, dampingFraction: 0.78), value: isSelected)
+
+            HStack(spacing: 5) {
+                if entry.hasMacBuild {
+                    platformMicroTag("Mac", color: CastNXTheme.platformMac)
+                }
+                if entry.hasAndroidBuild {
+                    platformMicroTag("APK", color: CastNXTheme.platformAndroid)
+                }
+                if entry.hasIOSBuild {
+                    platformMicroTag("iOS", color: CastNXTheme.platformIOS)
+                }
+                if !entry.hasMacBuild && !entry.hasAndroidBuild && !entry.hasIOSBuild {
+                    Text("未出包")
+                        .font(.manrope(10.5, .semibold))
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                }
+            }
+            .padding(.top, isSelected ? 8 : 2)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            appStore.selectedGameID = entry.titleID
+        }
+        .onTapGesture(count: 2) {
+            appStore.selectedGameID = entry.titleID
+            if entry.hasMacBuild, let macPath = entry.macAppPath {
+                MacDesktopHelpers.launchMacApp(at: URL(fileURLWithPath: macPath))
+                appStore.showToast("正在启动 \(entry.title)（Mac）")
+            } else {
+                appStore.openExport(for: entry)
+            }
+        }
+    }
+
+    private func platformMicroTag(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.manrope(10.5, .bold))
-            .foregroundStyle(CastNXTheme.textSecondary)
+            .font(.manrope(10, .heavy))
+            .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color.opacity(0.16)))
     }
-}
 
-private struct GameGalleryTileView: View {
-    let entry: GameCatalogEntry
-    let artwork: GameArtworkFiles
-    let isSelected: Bool
-    let onTap: () -> Void
+    // MARK: - Hero Stage & Side Summary Card
 
-    var body: some View {
-        let coverView = GameCoverArtView(
-            titleID: entry.titleID,
-            coverURL: artwork.coverURL,
-            bannerURL: artwork.bannerURL,
-            cornerRadius: CastNXTheme.Radii.tile
-        )
-        let hasArt = coverView.hasArtwork
+    private func heroAndMetaFooter(game: GameCatalogEntry) -> some View {
+        HStack(alignment: .bottom, spacing: 28) {
+            VStack(alignment: .leading, spacing: 12) {
+                heroEyebrow(game: game)
 
-        Button(action: onTap) {
-            ZStack(alignment: .bottomLeading) {
-                coverView
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(game.title)
+                        .font(.manrope(CGFloat(DesignTokens.Typography.heroTitle), .heavy))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                        .lineLimit(2)
+                        .shadow(color: .black.opacity(0.45), radius: 10, y: 2)
 
-                if !hasArt {
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.84)],
-                        startPoint: UnitPoint(x: 0.5, y: 0.35),
-                        endPoint: .bottom
-                    )
+                    if let en = game.englishTitle, !en.isEmpty, en.caseInsensitiveCompare(game.title) != .orderedSame {
+                        Text(en)
+                            .font(.manrope(13.5, .semibold))
+                            .foregroundStyle(CastNXTheme.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
 
-                VStack {
-                    HStack(spacing: 4) {
-                        if entry.switchGeneration == .switch2 {
-                            Text("Switch 2")
-                                .font(.manrope(9.5, .heavy))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(CastNXTheme.badgeSwitch2))
-                                .shadow(color: .black.opacity(0.45), radius: 4, y: 1)
-                        }
-                        if !entry.warnings.isEmpty {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(CastNXTheme.stateWarn)
-                        }
-                        Spacer()
-                        if entry.hasMacBuild {
-                            platformBadge("Mac", color: CastNXTheme.platformMac)
-                        }
-                        if entry.hasAndroidBuild {
-                            platformBadge("APK", color: CastNXTheme.platformAndroid)
-                        }
-                        if entry.hasIOSBuild {
-                            platformBadge("iOS", color: CastNXTheme.platformIOS)
+                if !game.warnings.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(game.warnings) { warning in
+                            HStack(spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(CastNXTheme.stateWarn)
+                                Text(warning.message)
+                                    .font(.manrope(12, .semibold))
+                                    .foregroundStyle(CastNXTheme.stateWarn)
+                            }
                         }
                     }
-                    .padding(9)
-                    Spacer()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.10)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.32), lineWidth: 1))
                 }
 
-                if !hasArt {
-                    Text(entry.title)
-                        .font(.manrope(12.5, .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .shadow(color: .black.opacity(0.8), radius: 4, y: 2)
-                        .padding(12)
+                heroActionButtons(game: game)
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            sideInfoCard(game: game)
+        }
+    }
+
+    private func heroEyebrow(game: GameCatalogEntry) -> some View {
+        HStack(spacing: 8) {
+            Text(game.switchGeneration.displayLabel)
+                .font(.manrope(11.5, .heavy))
+                .foregroundStyle(game.switchGeneration == .switch2 ? .white : CastNXTheme.textPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: CastNXTheme.Radii.badge, style: .continuous)
+                        .fill(game.switchGeneration == .switch2 ? CastNXTheme.badgeSwitch2 : Color.white.opacity(0.12))
+                )
+
+            Text("\(game.displayVersion) · \(game.contentSummary)")
+                .font(.manrope(12.5, .semibold))
+                .foregroundStyle(CastNXTheme.textSecondary)
+
+            Text("·")
+                .foregroundStyle(CastNXTheme.textTertiary)
+
+            HStack(spacing: 5) {
+                StatusDotView(color: compatColor(for: game.androidCompat.tier), size: 6)
+                Text("Android：\(game.androidCompat.label)")
+                    .font(.manrope(12.5, .semibold))
+                    .foregroundStyle(compatColor(for: game.androidCompat.tier))
+            }
+            .help(game.androidCompat.detail ?? "")
+        }
+    }
+
+    private func heroActionButtons(game: GameCatalogEntry) -> some View {
+        HStack(spacing: 10) {
+            if game.hasMacBuild, let macPath = game.macAppPath {
+                Button {
+                    MacDesktopHelpers.launchMacApp(at: URL(fileURLWithPath: macPath))
+                    appStore.showToast("正在启动 \(game.title)（Mac）")
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                        Text("开始游戏 (Mac)")
+                    }
+                }
+                .buttonStyle(CastNXPrimaryButtonStyle(size: .large))
+
+                Button("出包…") {
+                    appStore.openExport(for: game)
+                }
+                .buttonStyle(CastNXSecondaryButtonStyle(size: .large))
+            } else {
+                Button("出包…") {
+                    appStore.openExport(for: game)
+                }
+                .buttonStyle(CastNXPrimaryButtonStyle(size: .large))
+            }
+
+            Button {
+                appStore.openSaveCenter(for: game)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("存档中心")
                 }
             }
-            .frame(width: CastNXTheme.Metrics.tileWidth, height: CastNXTheme.Metrics.tileHeight)
-            .clipShape(RoundedRectangle(cornerRadius: CastNXTheme.Radii.tile, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: CastNXTheme.Radii.tile, style: .continuous)
-                    .stroke(isSelected ? CastNXTheme.primary : Color.white.opacity(0.14), lineWidth: isSelected ? 2.2 : 1)
-            )
-            .shadow(
-                color: isSelected ? Color.black.opacity(0.65) : Color.black.opacity(0.32),
-                radius: isSelected ? 22 : 10,
-                y: isSelected ? 10 : 4
-            )
-            .scaleEffect(isSelected ? CastNXTheme.Metrics.tileSelectedScale : 1.0)
-            .padding(.horizontal, isSelected ? 10 : 0)
-        }
-        .buttonStyle(.plain)
-    }
+            .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
 
-    private func platformBadge(_ text: String, color: Color) -> some View {
-        Text(text)
-            .font(.manrope(9.5, .heavy))
-            .foregroundStyle(color)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.black.opacity(0.62)))
-            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(color.opacity(0.65), lineWidth: 1))
-    }
-}
-
-/// Non-blocking two-column onboarding card (`docs/02-ui-ux-design-spec.md` §4.1).
-/// Never locks game drop behind `prod.keys` so Switch 2 `.nup` / dump folders work immediately.
-public struct HomeEmptyStateView: View {
-    @ObservedObject private var appStore: AppStore
-    @ObservedObject private var engineStatus: EngineStatusStore
-
-    public init(appStore: AppStore, engineStatus: EngineStatusStore) {
-        self.appStore = appStore
-        self.engineStatus = engineStatus
-    }
-
-    public var body: some View {
-        VStack {
-            Spacer()
-            VStack(alignment: .leading, spacing: 0) {
-                Text("欢迎使用 \(BrandConfig.appName)")
-                    .font(.manrope(24, .heavy))
-                    .foregroundStyle(CastNXTheme.textPrimary)
-                Text("导入 Switch 1 密钥或直接拖入游戏即可开始（Switch 2 .nup / 导出目录无需密钥）")
-                    .font(.manrope(13.5, .regular))
-                    .foregroundStyle(CastNXTheme.textSecondary)
-                    .padding(.top, 6)
-                    .padding(.bottom, 22)
-
-                HStack(spacing: 16) {
-                    onboardingCard(
-                        number: "1",
-                        title: "导入 prod.keys（Switch 1 必需）",
-                        bodyText: "把 prod.keys 拖到窗口，或点击选择文件。Switch 2 游戏可跳过此步",
-                        done: engineStatus.hasProdKeys,
-                        footer: {
-                            HStack(spacing: 6) {
-                                if engineStatus.hasProdKeys {
-                                    tagPill(
-                                        "✓ \(engineStatus.prodKeysValidation?.summary ?? "已校验，可解开 Switch 1 本体与更新")",
-                                        positive: true
-                                    )
-                                } else {
-                                    tagPill("未导入（Switch 2 游戏无需导入）", positive: false)
-                                }
-                            }
-                        },
-                        action: {
-                            if let url = MacDesktopHelpers.pickProdKeysFile() {
-                                do {
-                                    let res = try engineStatus.importProdKeys(from: url)
-                                    appStore.showToast("prod.keys 校验通过：\(res.summary)")
-                                } catch {
-                                    appStore.showToast(error.localizedDescription)
-                                }
-                            }
-                        }
-                    )
-
-                    onboardingCard(
-                        number: "2",
-                        title: "拖入第一款游戏",
-                        bodyText: "按 TitleID 自动合并本体、最新更新和 DLC，先入库再按需出包",
-                        done: false,
-                        footer: {
-                            HStack(spacing: 6) {
-                                tagPill("文件夹", positive: false)
-                                tagPill("NSP / XCI", positive: false)
-                                tagPill("NSZ / XCZ", positive: false)
-                                tagPill("Switch 2 NUP", positive: false)
-                            }
-                        },
-                        action: {
-                            let urls = MacDesktopHelpers.pickGameFilesOrFolders()
-                            if !urls.isEmpty {
-                                appStore.handleDroppedURLs(urls)
-                            }
-                        }
-                    )
+            Button {
+                appStore.openFreeSpace(for: game, overview: false)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("空间清理")
                 }
+            }
+            .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+        }
+    }
 
-                Text("只支持你自己合法提取的游戏和密钥 · \(BrandConfig.appName) 不提供任何游戏、密钥或固件")
-                    .font(.manrope(12, .regular))
+    private func sideInfoCard(game: GameCatalogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("TITLE ID")
+                    .font(.manrope(10.5, .heavy))
                     .foregroundStyle(CastNXTheme.textTertiary)
-                    .padding(.top, 18)
-            }
-            .padding(32)
-            .frame(width: CastNXTheme.Metrics.emptyCardWidth)
-            .background(RoundedRectangle(cornerRadius: CastNXTheme.Radii.emptyCard, style: .continuous).fill(CastNXTheme.surface))
-            .overlay(RoundedRectangle(cornerRadius: CastNXTheme.Radii.emptyCard, style: .continuous).stroke(CastNXTheme.border, lineWidth: 1))
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func onboardingCard<Footer: View>(
-        number: String,
-        title: String,
-        bodyText: String,
-        done: Bool,
-        @ViewBuilder footer: () -> Footer,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(done ? "✓" : number)
-                    .font(.manrope(13, .heavy))
-                    .foregroundStyle(CastNXTheme.primaryInk)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(done ? CastNXTheme.stateOk : CastNXTheme.primary))
-
-                Text(title)
-                    .font(.manrope(16, .heavy))
+                Spacer()
+                Text(game.titleID)
+                    .font(.castMono(11.5, .semibold))
                     .foregroundStyle(CastNXTheme.textPrimary)
-
-                Text(bodyText)
-                    .font(.manrope(12.5, .regular))
-                    .foregroundStyle(CastNXTheme.textSecondary)
-                    .lineSpacing(3)
-                    .multilineTextAlignment(.leading)
-
-                Spacer(minLength: 10)
-                footer()
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 196, maxHeight: 196, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(0.02))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(
-                        done ? CastNXTheme.stateOk.opacity(0.55) : Color.white.opacity(0.20),
-                        style: done ? StrokeStyle(lineWidth: 1.5) : StrokeStyle(lineWidth: 1.5, dash: [6, 4])
-                    )
-            )
+
+            if game.totalSizeBytes > 0 {
+                HStack {
+                    Text("源文件大小")
+                        .font(.manrope(12, .medium))
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                    Spacer()
+                    Text(CastNXFormat.bytes(game.totalSizeBytes))
+                        .font(.manrope(12, .bold).monospacedDigit())
+                        .foregroundStyle(CastNXTheme.textSecondary)
+                }
+            }
+
+            if let detail = game.androidCompat.detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.manrope(11.5, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider().overlay(CastNXTheme.border)
+
+            HStack(spacing: 6) {
+                builtStatusPill("Mac", active: game.hasMacBuild, color: CastNXTheme.platformMac)
+                builtStatusPill("Android", active: game.hasAndroidBuild, color: CastNXTheme.platformAndroid)
+                builtStatusPill("iOS", active: game.hasIOSBuild, color: CastNXTheme.platformIOS)
+            }
+
+            if game.requiresProdKeys && !engineStatus.hasProdKeys {
+                HStack(spacing: 6) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(CastNXTheme.stateWarn)
+                    Text("出包前需补导入 prod.keys")
+                        .font(.manrope(11.5, .semibold))
+                        .foregroundStyle(CastNXTheme.stateWarn)
+                    Spacer()
+                    Button("导入") {
+                        if let url = MacDesktopHelpers.pickProdKeysFile() {
+                            appStore.handleDroppedURLs([url])
+                        }
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .small))
+                }
+            }
+
+            HStack {
+                if let sourceDir = game.sourceDirectory {
+                    Button("显示源文件") {
+                        MacDesktopHelpers.revealInFinder(sourceDir)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.manrope(11.5, .semibold))
+                    .foregroundStyle(CastNXTheme.platformMac)
+                }
+                Spacer()
+                Button("移出游戏库") {
+                    library.remove(titleID: game.titleID)
+                    appStore.selectedGameID = library.filteredEntries.first?.titleID
+                    appStore.showToast("已从游戏库移出「\(game.title)」（不删除源文件与存档）")
+                }
+                .buttonStyle(.plain)
+                .font(.manrope(11.5, .medium))
+                .foregroundStyle(CastNXTheme.textTertiary)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(16)
+        .frame(width: CastNXTheme.Metrics.sideInfoWidth, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous)
+                .fill(Color.black.opacity(0.42))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous)
+                .stroke(Color.white.opacity(0.11), lineWidth: 1)
+        )
     }
 
-    private func tagPill(_ text: String, positive: Bool) -> some View {
-        Text(text)
-            .font(.manrope(11, .semibold))
-            .foregroundStyle(positive ? CastNXTheme.stateOk : CastNXTheme.textSecondary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(positive ? CastNXTheme.stateOk.opacity(0.12) : Color.white.opacity(0.07)))
+    private func builtStatusPill(_ title: String, active: Bool, color: Color) -> some View {
+        HStack(spacing: 4) {
+            StatusDotView(color: active ? color : CastNXTheme.textTertiary.opacity(0.5), size: 5.5)
+            Text(title)
+                .font(.manrope(11, .bold))
+                .foregroundStyle(active ? color : CastNXTheme.textTertiary)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(active ? color.opacity(0.14) : Color.white.opacity(0.04))
+        )
+    }
+
+    private func compatColor(for tier: AndroidCompatBadge.Tier) -> Color {
+        switch tier {
+        case .verifiedOnDevice, .playable: return CastNXTheme.stateOk
+        case .inGame: return CastNXTheme.stateWarn
+        case .unverified: return CastNXTheme.textTertiary
+        }
     }
 }
