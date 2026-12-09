@@ -39,37 +39,38 @@ ARM64 三端执行的是游戏**自己的指令**：构建期只改写操作系�
 
 ---
 
-## 3. 推荐路线
+## 3. 演进路线与当前定型架构（v0.5.0 + D-011）
 
 ```mermaid
 flowchart LR
-    W0["W0 实测 (1 周)\n在 4060 游戏本上用原生方式跑:\nkirikae 通用 + totk-pc-recomp / mkw-recomp\n记录帧率、构建耗时、兼容性"] --> W1["W1 Windows 启动器 MVP\n通用引擎: kirikae\n特调抽屉: totk / mkw\n同时出 Android APK (droidplay-core 能在 Windows 上运行)"]
-    W1 --> W2["W2 四端同源 (与上游共建)\n参与 droidplay-core x64 宿主 (dynarmic)\n达标后作为第二个通用引擎提供"]
-    W2 --> W3["W3 存档互通\nARM64 家族 ↔ Windows 存档迁移工具"]
+    W0["W0 实测 (已完成)\nRTX 4060 实测 totk-pc-recomp 1.4.3 NSZ\n与早期 kirikae 基准"] --> W1["W1 Windows 启动器 MVP (已完成)\nTauri 2 + Rust 核心层\n免 Mac/JDK 同时出 Android APK"]
+    W1 --> W2["W2 四端同源 (已完成 · D-010)\ndroidplay-core x64 宿主 (dynarmic)\n复用 dm/host、gfx_vk.c 与 DM_SAVE"]
+    W2 --> W3["W3 存档互通与收敛 (已完成 · D-011)\nMac ↔ Win11 双向读档验收\n退役 kirikae，收敛为 droidplay-x64 + 单作特调"]
 ```
 
-- **短期（W1）**：用现成可玩的引擎，最快把 Windows 端的体验做出来，打出差异化。
-- **长期（W2）**：如果 droidplay-core 的 x64 宿主能跑起来，Windows 就能和另外三端共用 Profile、存档和 Vulkan 回放，真正四端同源。两个通用引擎由用户在抽屉里切换；默认用哪个，按实测结果决定。
+- **默认通用引擎（`droidplay-x64`）**：与 macOS / iOS / Android 共用同一套 `dm/host` HLE、167+ Profile、`build-seeds`、`gfx_vk.c` Vulkan 回放和 `DM_SAVE` 存档，支持 Switch 1 + Switch 2、完整更新与 DLC。
+- **单作特调（`totk-pc-recomp` / `mkw-recomp`）**：对匹配 TitleID 的作品自动展示，提供原生 60–144 fps / 超宽屏 / DLSS 等专项增强（其中 `totk-pc-recomp v0.5.3-rc1` 已在 RTX 4060 上完成《王国之泪》1.4.3 双 `.nsz` 实测）。
+- **已退役候选（`kirikae`，[D-011](05-decision-log.md)）**：因仅支持 Switch 1 纯本体、依赖 Rust + MSVC 与多轮 PGO 且卡在上游事件句柄，实机效果与长期维护成本均不及 `droidplay-x64`，已从代码与 UI 中彻底移除（历史记录保留于 `docs/reviews/`）。
 - **Windows on Arm 不在范围内**（D-008）。droidplay-core 自己有 [plan_windows_arm.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_arm.md)，如果上游做出来，用户可以直接用上游的版本。
 
 ---
 
-## 4. Windows 启动器（后续版本）
+## 4. Windows 启动器（已落地）
 
 | 项 | 方案 |
 |---|---|
 | 目标 | 出 Windows `.exe`（本机运行）和 Android APK（免 JDK `mkapk`/`apksign` + adb 安装），**不需要 Mac** |
 | 体验 | 和 macOS 启动器共用设计 Token（`design/tokens.json` → 自动生成 `windows/ui/tokens.css` 与 `design_tokens.rs`）与交互规范 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md) |
-| 技术选型（已定案 · [D-009](05-decision-log.md)） | **Tauri 2（Rust 跨平台核心层 `windows/crates/castnx-core` + 系统 WebView2 + 零打包 ES Module 前端 `windows/ui/`）**。详案与 RTX 4060 验收手册见 [06-windows-w1-design.md](06-windows-w1-design.md) |
-| 工具链自动准备 | Windows x64 架构校验（拒绝 WoA）、Vulkan 1.3 运行时检查、Rust（rustup）、Visual Studio Build Tools（MSVC 链接器，需要用户接受微软许可），以及 Android 侧的 Python 3.12+、.NET SDK 10、NDK、CMake、adb 与 `openssl`（免 JDK 与 `build-tools`） |
-| 产物 | `%LOCALAPPDATA%\CastNX\exports\windows\<Game>\<game>.exe` + 资源目录，以及 `exports\android\<TID>\<Game>.apk`（及超 2 GiB 时的 `.romfs`）；启动器里点「开始游戏」直接运行 |
-| 合规 | 产物包含游戏代码，仅供自用；DLSS、FSR 等 SDK 由引擎自己按其许可在用户机器上下载 |
+| 技术选型（已定案 · [D-009](05-decision-log.md)） | **Tauri 2（Rust 跨平台核心层 `windows/crates/castnx-core` + 系统 WebView2 + 零打包 ES Module 前端 `windows/ui/`）**。详案见 [06-windows-w1-design.md](06-windows-w1-design.md) 与 [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md) |
+| 工具链自动准备 | Windows x64 架构校验（拒绝 WoA）、Vulkan 1.3 运行时检查、`droidplay-x64` 所需的便携式 `llvm-mingw` + `dynarmic`（0BSD）+ `glslc`，以及 Android 侧的 Python 3.12+、.NET SDK 10、NDK、CMake、adb 与 `openssl`（免 JDK 与 `build-tools`；退役 `kirikae` 后用户运行出包不再需要安装 Rust / MSVC Build Tools） |
+| 产物 | `%LOCALAPPDATA%\CastNX\exports\windows\<Game>\`（`dmhost_x64_<TID>.exe` + `Launch.bat`，或单作特调 `totk.exe` / `mkw-recomp.exe`）以及 `exports\android\<TID>\<Game>.apk`（及超 2 GiB 时的 `.romfs`）；启动器里点「开始游戏」直接运行 |
+| 合规 | 产物包含游戏代码，仅供自用；DLSS、FSR、nvdisasm 等 SDK 由单作引擎自己按其许可在用户机器上下载 |
 
 ---
 
 ## 5. 风险
 
-1. **AOT 的覆盖率**：间接跳转覆盖不全时，会频繁回退到解释器而掉帧。kirikae 的「记录路径、下次补编」机制可以缓解，但需要多跑几轮。
-2. **用户机器上的构建负担**：需要 Rust 和 MSVC（数 GB），首次构建耗时较长。
-3. **两套 HLE 的长期维护**：kirikae 和 nxnative 的兼容性问题要分别跟进。这也是 W2（四端同源）有长期价值的原因。
+1. **上游补丁维护**：`patches/windows_x64/` 应优先回馈上游 `enjoyerofslop/droidplay-core`，减少锁版本 rebase 负担。
+2. **单作特调的磁盘与构建负担**：`totk-pc-recomp` 使用 `.nsz` 输入时实测构建峰值达 `49.52 GiB`（约 30 分钟），需在 UI 预检中诚实提醒空间余量。
+3. **Switch 2 `mkw-recomp` 待补测**：RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`，但因暂无自有 Switch 2 游戏资产仍标记为未测。
 4. **GPL 生态的诱惑**：好几个单作 recomp 是 GPL。必须坚持「外部程序」边界，绝不把代码合进 MIT 仓库。

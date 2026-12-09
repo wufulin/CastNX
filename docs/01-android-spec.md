@@ -1,6 +1,6 @@
 # 01 · Android 端方案（路线 B′：基于 droidplay-core，每款游戏一个 APK）
 
-> 状态：**设计阶段**。前置决策：[05-decision-log.md](05-decision-log.md) D-001、D-004、D-006。
+> 状态：**已落地验收（v0.1.0～v0.5.0）**。前置决策：[05-decision-log.md](05-decision-log.md) D-001、D-004、D-006；实机报告见 [phase-s-spike-report.md](reviews/phase-s-spike-report.md)、[gate-g2-acceptance-report.md](reviews/gate-g2-acceptance-report.md) 与 [phase-p2-verification-report.md](reviews/phase-p2-verification-report.md)（已落地免 JDK `mkapk`/`apksign` 与双向存档互推）。
 > 验证机：**OPPO Find X10**（天玑 9600 系列，Arm Mali / Immortalis 系 GPU，ColorOS）。
 
 ## 1. 基本思路

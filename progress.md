@@ -313,3 +313,6 @@
    - 删除 `tools/kirikae_plugins/` 与 `tools/windows_kirikae_build.py`，精简 `tools/w0_benchmark.py` 及 Python 单元测试；
    - 清理 `windows/crates/castnx-core`（`windows_engines.rs`、`toolchain.rs`、`paths.rs`、`classifier.rs`、`catalog.rs`、`build_log.rs`、`storage.rs`、`save_types.rs`、`save_vault.rs`、`save_adb.rs`）、`castnx-core-cli`、`windows/src-tauri`、`windows/ui` 与 macOS `SaveVaultManager.swift` 中全部 `Kirikae` 枚举、工具链 Rust/MSVC 检查、`.dnsp` 分类及跨引擎槽位分支（`windows/`、`frontend/`、`tools/` 零残留）；
    - 同步更新 [README.md](README.md)、[README.en.md](README.en.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md)、[docs/04-windows-spec.md](docs/04-windows-spec.md)、[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)，保留 `docs/reviews/` 历史实测报告及旧决策条目原样留档。
+3. **PR #14 合入与全仓文档同步（`8ebb822`）**：
+   - PR #14 已通过全部 5 项 GitHub Actions 跨平台 CI 并合入 `main`；
+   - 同步刷新 [AGENTS.md](AGENTS.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md)、[docs/01-android-spec.md](docs/01-android-spec.md)、[docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md)、[docs/03-implementation-plan.md](docs/03-implementation-plan.md)、[docs/04-windows-spec.md](docs/04-windows-spec.md)、[docs/06-windows-w1-design.md](docs/06-windows-w1-design.md) 与 [docs/07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md)，清除过时的「设计阶段 / 后续版本」状态与 `kirikae` 残留描述。

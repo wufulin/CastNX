@@ -1,6 +1,6 @@
 # 00 · 总体架构（四端版）
 
-> 状态：**设计阶段，尚无可运行代码**。品牌名为 **CastNX**（决策见 [05-decision-log.md](05-decision-log.md) D-007），所有标识在代码里统一从 `BrandConfig` 读取。
+> 状态：**已落地（v0.5.0 · 28/28 里程碑全部完成）**。品牌名为 **CastNX**（决策见 [05-decision-log.md](05-decision-log.md) D-007），Windows 通用引擎按 D-011 收敛为四端同源 **`droidplay-x64`**，所有标识在代码里统一从 `BrandConfig` / `brand.rs` / `brand_config.py` 读取。
 
 ## 1. 定位
 
@@ -25,7 +25,7 @@
 | HLE 系统服务 | nxnative 的 C 版 HLE（`dm/host`） | `droidplay-x64` 复用同一套 `dm/host` C 版 HLE |
 | 图形 | Apple 走 NVN→Metal（`nvn_mtl.m`）；Android 走 NVN→Vulkan 回放（`gfx_vk.c`） | Vulkan（`droidplay-x64` 复用 `gfx_vk.c`） |
 
-> 结论：「四端」指的是一个产品 + 统一归组与存档仓库 + 两大引擎家族，**不是一个二进制引擎跑四端**。如果 Windows 端最终采用 droidplay-core 的 x64 宿主，HLE、Profile、`RomFS.img` 和 Vulkan 回放可以做到四端同源，这是长期目标（见 [04-windows-spec.md](04-windows-spec.md)）。
+> 结论：「四端」指的是一个产品 + 统一归组与存档仓库 + 两大引擎家族，**不是一个二进制引擎跑四端**。随着 Phase W2（`droidplay-x64`，决策 D-010）与 D-011 落地，Windows 通用引擎已与 ARM64 三端共用同一套 `dm/host` HLE、Profile、`RomFS.img`、`build-seeds`、Vulkan 回放与 `DM_SAVE` 存档（见 [04-windows-spec.md](04-windows-spec.md)）。
 
 ---
 
@@ -34,8 +34,8 @@
 ```mermaid
 flowchart TB
     subgraph Launchers["1. 启动器 (共享设计 Token 与交互规范)"]
-        MacL["macOS 启动器 (SwiftUI)\n目标: Mac · Android · (后续 iOS)"]
-        WinL["Windows 启动器 (后续版本)\n目标: Windows x64 · Android"]
+        MacL["macOS 启动器 (SwiftUI)\n目标: Mac · Android · iOS"]
+        WinL["Windows 启动器 (Tauri 2 + Rust)\n目标: Windows x64 · Android"]
     end
 
     subgraph CommonAssets["2A. 四端通用资产层"]
@@ -53,7 +53,7 @@ flowchart TB
         HLE["dm/host C 版 HLE"]
         Metal["Apple: NVN→Metal\n(可选 Mac 单作特调)"]
         Vk["Android: NVN→Vulkan 回放"]
-        Apk["每款游戏一个 APK\n(build_apk.py / 后续 mkapk + 用户专属签名)"]
+        Apk["每款游戏一个 APK\n(免 JDK mkapk/apksign + 用户专属签名)"]
     end
 
     subgraph X64["3B. x86-64 引擎家族 (Windows 11 x64)"]

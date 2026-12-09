@@ -1,5 +1,6 @@
 # 02 · 界面与交互设计规范（MVP 版）
 
+> 状态：**已落地实施（v0.1.0～v0.5.0）**。下述 MVP 范围（D-005）已于 v0.1.0 交付，第 6 节的跨端存档中心、`FreeSpaceView`（v0.2.0）、iOS 共享壳（v0.3.0）及 Windows 11 x64 Tauri 2 启动器（v0.4.0～v0.5.0，[06-windows-w1-design.md](06-windows-w1-design.md)）均已按本规范的同一套 `design/tokens.json` 与暗色主机交互落地。正文保留初始设计规范供查阅。
 > 范围（[05-decision-log.md](05-decision-log.md) D-005）：**Home、出包页（Mac + Android）、密钥强制备份、空间预检、出包进度页、adb 安装与设备状态**。
 > 其他独立界面（iOS 出包、Windows、全局设置面板、空间可视化清理、跨端存档中心、金手指面板等）放在第 6 节「后续版本」，MVP 不单独做页面（游戏 APK 内的暂停菜单存档导出与桌面备份入口随 P0.3/P1.4 提供）。
 > 视觉沿用 S2Arm 的主机风格。从 S2Arm 移植的视图文件是 **Apache-2.0**，必须保留文件头并标注修改（见 [00-master-architecture.md](00-master-architecture.md) 第 8 节）。
