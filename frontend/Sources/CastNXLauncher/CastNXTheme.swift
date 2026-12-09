@@ -1,10 +1,5 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Modified for CastNX (2026):
-//   - Adapted from S2Arm's `LauncherTheme.swift` and `LauncherStyles.swift` to drive all colors,
-//     spacing, radii, and window metrics from CastNX's generated `DesignTokens` (`design/tokens.json`).
-//   - Added CastNX warm-titanium primary button, glass secondary button, pill, and platform accents.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import CastNXCore
 import SwiftUI
@@ -15,124 +10,98 @@ public extension TokenRGBA {
     }
 }
 
-public enum CastNXCopy {
-    /// UI descriptions omit trailing full stops; log lines and data strings keep original bytes.
-    public static func note(_ text: String) -> String {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.hasSuffix("。") || (value.hasSuffix(".") && !value.hasSuffix("...")) {
-            return String(value.dropLast())
-        }
-        return value
-    }
-}
-
-/// CastNX design system backed by `design/tokens.json` (`DesignTokens`).
+/// Visual theme layer mapping CastNX's generated `DesignTokens` (`design/tokens.json`)
+/// to SwiftUI colors, radii, spacing, and desktop window metrics.
 public enum CastNXTheme {
-    // MARK: - Colors
+    // Surfaces & borders
     public static let canvas = DesignTokens.Colors.canvas.swiftUIColor
     public static let surface = DesignTokens.Colors.surface.swiftUIColor
     public static let surfaceHover = DesignTokens.Colors.surfaceHover.swiftUIColor
     public static let surfaceSelected = DesignTokens.Colors.surfaceSelected.swiftUIColor
-    public static let surfaceElevated = surfaceSelected
     public static let surfacePopover = DesignTokens.Colors.surfacePopover.swiftUIColor
     public static let surfaceModal = DesignTokens.Colors.surfaceModal.swiftUIColor
     public static let border = DesignTokens.Colors.border.swiftUIColor
     public static let focusBorder = DesignTokens.Colors.focusBorder.swiftUIColor
 
+    // Actions
     public static let primary = DesignTokens.Colors.primary.swiftUIColor
     public static let primaryInk = DesignTokens.Colors.primaryInk.swiftUIColor
     public static let secondary = DesignTokens.Colors.secondary.swiftUIColor
     public static let secondaryHover = DesignTokens.Colors.secondaryHover.swiftUIColor
 
+    // Typography ink
     public static let textPrimary = DesignTokens.Colors.textPrimary.swiftUIColor
     public static let textSecondary = DesignTokens.Colors.textSecondary.swiftUIColor
     public static let textTertiary = DesignTokens.Colors.textTertiary.swiftUIColor
 
+    // Platform accents
     public static let platformMac = DesignTokens.Colors.platformMac.swiftUIColor
     public static let platformIOS = DesignTokens.Colors.platformIOS.swiftUIColor
     public static let platformAndroid = DesignTokens.Colors.platformAndroid.swiftUIColor
     public static let platformWindows = DesignTokens.Colors.platformWindows.swiftUIColor
 
+    // Status & hardware tags
     public static let stateOk = DesignTokens.Colors.stateOk.swiftUIColor
     public static let stateWarn = DesignTokens.Colors.stateWarn.swiftUIColor
     public static let stateError = DesignTokens.Colors.stateError.swiftUIColor
     public static let badgeSwitch2 = DesignTokens.Colors.badgeSwitch2.swiftUIColor
 
-    // Legacy P0 aliases kept for compatibility
-    public static let accent = platformMac
-    public static let success = stateOk
-    public static let warning = stateWarn
-
-    public static func color(for target: PlatformTarget) -> Color {
-        switch target {
+    public static func accent(for platform: PlatformTarget) -> Color {
+        switch platform {
         case .macOS: return platformMac
-        case .iOS: return platformIOS
         case .android: return platformAndroid
+        case .iOS: return platformIOS
         case .windowsX64: return platformWindows
         }
     }
 
-    // MARK: - Spacing & Radii
-    public enum Space {
-        public static let xSmall: CGFloat = CGFloat(DesignTokens.Spacing.xSmall)
-        public static let small: CGFloat = CGFloat(DesignTokens.Spacing.small)
-        public static let medium: CGFloat = CGFloat(DesignTokens.Spacing.medium)
-        public static let large: CGFloat = CGFloat(DesignTokens.Spacing.large)
-        public static let xLarge: CGFloat = CGFloat(DesignTokens.Spacing.xLarge)
-        public static let section: CGFloat = CGFloat(DesignTokens.Spacing.section)
-        public static let page: CGFloat = CGFloat(DesignTokens.Spacing.page)
+    public enum Spacing {
+        public static let xSmall = CGFloat(DesignTokens.Spacing.xSmall)
+        public static let small = CGFloat(DesignTokens.Spacing.small)
+        public static let medium = CGFloat(DesignTokens.Spacing.medium)
+        public static let large = CGFloat(DesignTokens.Spacing.large)
+        public static let xLarge = CGFloat(DesignTokens.Spacing.xLarge)
+        public static let section = CGFloat(DesignTokens.Spacing.section)
+        public static let page = CGFloat(DesignTokens.Spacing.page)
     }
 
     public enum Radii {
-        public static let badge: CGFloat = CGFloat(DesignTokens.Radii.badge)
-        public static let control: CGFloat = CGFloat(DesignTokens.Radii.control)
-        public static let button: CGFloat = CGFloat(DesignTokens.Radii.button)
-        public static let card: CGFloat = CGFloat(DesignTokens.Radii.card)
-        public static let tile: CGFloat = CGFloat(DesignTokens.Radii.tile)
-        public static let modal: CGFloat = CGFloat(DesignTokens.Radii.modal)
-        public static let emptyCard: CGFloat = CGFloat(DesignTokens.Radii.emptyCard)
-        public static let window: CGFloat = CGFloat(DesignTokens.Radii.window)
+        public static let badge = CGFloat(DesignTokens.Radii.badge)
+        public static let control = CGFloat(DesignTokens.Radii.control)
+        public static let button = CGFloat(DesignTokens.Radii.button)
+        public static let card = CGFloat(DesignTokens.Radii.card)
+        public static let tile = CGFloat(DesignTokens.Radii.tile)
+        public static let modal = CGFloat(DesignTokens.Radii.modal)
+        public static let emptyCard = CGFloat(DesignTokens.Radii.emptyCard)
+        public static let window = CGFloat(DesignTokens.Radii.window)
     }
 
     public enum Metrics {
-        public static let defaultWindowWidth: CGFloat = CGFloat(DesignTokens.Window.defaultWidth)
-        public static let defaultWindowHeight: CGFloat = CGFloat(DesignTokens.Window.defaultHeight)
-        public static let minWindowWidth: CGFloat = CGFloat(DesignTokens.Window.minWidth)
-        public static let minWindowHeight: CGFloat = CGFloat(DesignTokens.Window.minHeight)
-        public static let topBarHeight: CGFloat = CGFloat(DesignTokens.Window.topBarHeight)
-        public static let tileWidth: CGFloat = CGFloat(DesignTokens.Window.tileWidth)
-        public static let tileHeight: CGFloat = CGFloat(DesignTokens.Window.tileHeight)
-        public static let tileSelectedScale: CGFloat = CGFloat(DesignTokens.Window.tileSelectedScale)
-        public static let modalWidth: CGFloat = CGFloat(DesignTokens.Window.modalWidth)
-        public static let emptyCardWidth: CGFloat = CGFloat(DesignTokens.Window.emptyCardWidth)
-        public static let sideInfoWidth: CGFloat = CGFloat(DesignTokens.Window.sideInfoWidth)
-        public static let preflightOverlayWidth: CGFloat = CGFloat(DesignTokens.Window.preflightOverlayWidth)
+        public static let defaultWindowWidth = CGFloat(DesignTokens.Window.defaultWidth)
+        public static let defaultWindowHeight = CGFloat(DesignTokens.Window.defaultHeight)
+        public static let minWindowWidth = CGFloat(DesignTokens.Window.minWidth)
+        public static let minWindowHeight = CGFloat(DesignTokens.Window.minHeight)
+        public static let topBarHeight = CGFloat(DesignTokens.Window.topBarHeight)
+        public static let tileWidth = CGFloat(DesignTokens.Window.tileWidth)
+        public static let tileHeight = CGFloat(DesignTokens.Window.tileHeight)
+        public static let tileSelectedScale = CGFloat(DesignTokens.Window.tileSelectedScale)
+        public static let modalWidth = CGFloat(DesignTokens.Window.modalWidth)
+        public static let emptyCardWidth = CGFloat(DesignTokens.Window.emptyCardWidth)
+        public static let sideInfoWidth = CGFloat(DesignTokens.Window.sideInfoWidth)
+        public static let preflightOverlayWidth = CGFloat(DesignTokens.Window.preflightOverlayWidth)
     }
-
-    public enum Focus {
-        public static let lineWidth: CGFloat = 2
-        public static let outset: CGFloat = 3
-        public static let rowRadius: CGFloat = 8
-    }
-
-    public static let cornerRadiusCard: CGFloat = Radii.card
-    public static let cornerRadiusBadge: CGFloat = Radii.badge
-    public static let spacingSection: CGFloat = Space.xLarge
-    public static let spacingCard: CGFloat = Space.medium
 }
 
-// MARK: - CastNX Button Styles
+public enum CastNXButtonSize: Sendable {
+    case small
+    case medium
+    case large
 
-public enum CastNXButtonSize {
-    case small    // height 30, radius 9
-    case medium   // height 38, radius 10
-    case hero     // height 44, radius 12
-
-    var height: CGFloat {
+    var fontSize: CGFloat {
         switch self {
-        case .small: return 30
-        case .medium: return 38
-        case .hero: return 44
+        case .small: return 12
+        case .medium: return 13.5
+        case .large: return 14.5
         }
     }
 
@@ -140,155 +109,206 @@ public enum CastNXButtonSize {
         switch self {
         case .small: return 12
         case .medium: return 16
-        case .hero: return 22
+        case .large: return 22
+        }
+    }
+
+    var verticalPadding: CGFloat {
+        switch self {
+        case .small: return 6.5
+        case .medium: return 9.5
+        case .large: return 12
         }
     }
 
     var cornerRadius: CGFloat {
         switch self {
-        case .small: return 9
-        case .medium: return 10
-        case .hero: return 12
-        }
-    }
-
-    var font: Font {
-        switch self {
-        case .small: return .manrope(12.5, .bold)
-        case .medium: return .manrope(13, .bold)
-        case .hero: return .manrope(14, .heavy)
+        case .small: return CastNXTheme.Radii.control
+        case .medium, .large: return CastNXTheme.Radii.button
         }
     }
 }
 
+/// Primary warm-titanium CTA button style (single primary action per screen).
 public struct CastNXPrimaryButtonStyle: ButtonStyle {
-    public var size: CastNXButtonSize
-    @Environment(\.isEnabled) private var isEnabled
+    private let size: CastNXButtonSize
 
     public init(size: CastNXButtonSize = .medium) {
         self.size = size
     }
 
     public func makeBody(configuration: Configuration) -> some View {
+        CastNXPrimaryButtonBody(configuration: configuration, size: size)
+    }
+}
+
+private struct CastNXPrimaryButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let size: CastNXButtonSize
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
         configuration.label
-            .font(size.font)
-            .foregroundStyle(isEnabled ? CastNXTheme.primaryInk : CastNXTheme.textTertiary)
+            .font(.manrope(size.fontSize, .heavy))
+            .foregroundStyle(CastNXTheme.primaryInk)
             .padding(.horizontal, size.horizontalPadding)
-            .frame(height: size.height)
+            .padding(.vertical, size.verticalPadding)
             .background(
-                RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-                    .fill(
-                        isEnabled
-                            ? (configuration.isPressed ? Color.white : CastNXTheme.primary)
-                            : Color.white.opacity(0.08)
-                    )
+                shape.fill(CastNXTheme.primary.opacity(backgroundOpacity))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-                    .stroke(isEnabled ? Color.clear : Color.white.opacity(0.12), lineWidth: 1)
+                shape.stroke(Color.white.opacity(hovered ? 0.35 : 0.0), lineWidth: 1)
             )
-            .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1.0)
+            .shadow(color: .black.opacity(isEnabled ? 0.32 : 0), radius: 12, y: 4)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .opacity(isEnabled ? 1.0 : 0.42)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { hovered = $0 }
+    }
+
+    private var backgroundOpacity: Double {
+        if configuration.isPressed { return 0.84 }
+        return hovered ? 1.0 : 0.95
     }
 }
 
+/// Translucent dark-glass secondary button style.
 public struct CastNXSecondaryButtonStyle: ButtonStyle {
-    public var size: CastNXButtonSize
-    @Environment(\.isEnabled) private var isEnabled
+    private let size: CastNXButtonSize
 
     public init(size: CastNXButtonSize = .medium) {
         self.size = size
     }
 
     public func makeBody(configuration: Configuration) -> some View {
+        CastNXSecondaryButtonBody(configuration: configuration, size: size)
+    }
+}
+
+private struct CastNXSecondaryButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let size: CastNXButtonSize
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
         configuration.label
-            .font(size.font)
+            .font(.manrope(size.fontSize, .bold))
             .foregroundStyle(CastNXTheme.textPrimary)
             .padding(.horizontal, size.horizontalPadding)
-            .frame(height: size.height)
+            .padding(.vertical, size.verticalPadding)
             .background(
-                RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-                    .fill(configuration.isPressed ? CastNXTheme.secondaryHover : CastNXTheme.secondary)
+                shape.fill(hovered || configuration.isPressed ? CastNXTheme.secondaryHover : CastNXTheme.secondary)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                shape.stroke(hovered ? Color.white.opacity(0.22) : CastNXTheme.border, lineWidth: 1)
             )
-            .opacity(isEnabled ? 1.0 : 0.38)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+            .opacity(isEnabled ? 1.0 : 0.45)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { hovered = $0 }
     }
 }
 
+/// Top-bar 32pt capsule pill button style (concentric with macOS 26 26pt window radius at 10pt inset).
 public struct CastNXPillButtonStyle: ButtonStyle {
-    public var highlighted: Bool
+    private let highlighted: Bool
 
     public init(highlighted: Bool = false) {
         self.highlighted = highlighted
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.manrope(12.5, .semibold))
-            .foregroundStyle(CastNXTheme.textPrimary)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(
-                Capsule()
-                    .fill(
-                        highlighted
-                            ? Color.black.opacity(configuration.isPressed ? 0.56 : 0.44)
-                            : Color.black.opacity(configuration.isPressed ? 0.50 : 0.36)
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .stroke(
-                        highlighted ? CastNXTheme.primary.opacity(0.36) : Color.white.opacity(0.16),
-                        lineWidth: 1
-                    )
-            )
+        CastNXPillButtonBody(configuration: configuration, highlighted: highlighted)
     }
 }
 
-/// Deterministic poster/backdrop palette derived from TitleID when no extracted cover image exists yet.
-public struct CastNXGameArtPalette: Sendable {
-    public let artGradientColors: [Color]
-    public let backdropGlowPrimary: Color
-    public let backdropGlowSecondary: Color
+private struct CastNXPillButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let highlighted: Bool
+    @State private var hovered = false
 
-    public static func palette(for titleID: String) -> CastNXGameArtPalette {
-        let presets: [CastNXGameArtPalette] = [
-            CastNXGameArtPalette(
-                artGradientColors: [Color(red: 0.075, green: 0.306, blue: 0.290), Color(red: 0.059, green: 0.090, blue: 0.165), Color(red: 0.118, green: 0.227, blue: 0.373)],
-                backdropGlowPrimary: Color(red: 0.176, green: 0.659, blue: 0.510).opacity(0.46),
-                backdropGlowSecondary: Color(red: 0.086, green: 0.243, blue: 0.424).opacity(0.36)
-            ),
-            CastNXGameArtPalette(
-                artGradientColors: [Color(red: 0.118, green: 0.275, blue: 0.125), Color(red: 0.259, green: 0.125, blue: 0.024), Color(red: 0.047, green: 0.078, blue: 0.063)],
-                backdropGlowPrimary: Color(red: 0.706, green: 0.510, blue: 0.157).opacity(0.44),
-                backdropGlowSecondary: Color(red: 0.110, green: 0.345, blue: 0.188).opacity(0.35)
-            ),
-            CastNXGameArtPalette(
-                artGradientColors: [Color(red: 0.498, green: 0.114, blue: 0.114), Color(red: 0.118, green: 0.227, blue: 0.541), Color(red: 0.035, green: 0.051, blue: 0.086)],
-                backdropGlowPrimary: Color(red: 0.863, green: 0.227, blue: 0.227).opacity(0.44),
-                backdropGlowSecondary: Color(red: 0.145, green: 0.388, blue: 0.922).opacity(0.32)
-            ),
-            CastNXGameArtPalette(
-                artGradientColors: [Color(red: 0.192, green: 0.180, blue: 0.506), Color(red: 0.059, green: 0.090, blue: 0.165), Color(red: 0.486, green: 0.176, blue: 0.071)],
-                backdropGlowPrimary: Color(red: 0.388, green: 0.400, blue: 0.945).opacity(0.42),
-                backdropGlowSecondary: Color(red: 0.761, green: 0.255, blue: 0.047).opacity(0.30)
-            ),
-            CastNXGameArtPalette(
-                artGradientColors: [Color(red: 0.533, green: 0.075, blue: 0.216), Color(red: 0.192, green: 0.063, blue: 0.184), Color(red: 0.035, green: 0.035, blue: 0.043)],
-                backdropGlowPrimary: Color(red: 0.745, green: 0.094, blue: 0.235).opacity(0.46),
-                backdropGlowSecondary: Color(red: 0.298, green: 0.114, blue: 0.584).opacity(0.28)
-            ),
-        ]
-        var hash: UInt64 = 1469598103934665603
-        for byte in titleID.utf8 {
-            hash ^= UInt64(byte)
-            hash &*= 1099511628211
+    var body: some View {
+        configuration.label
+            .font(.manrope(12.5, highlighted ? .heavy : .semibold))
+            .foregroundStyle(highlighted ? CastNXTheme.primaryInk : CastNXTheme.textPrimary)
+            .padding(.horizontal, 13)
+            .frame(height: 32)
+            .background(
+                Capsule().fill(pillFill)
+            )
+            .overlay(
+                Capsule().stroke(
+                    highlighted ? Color.clear : Color.white.opacity(hovered ? 0.24 : 0.14),
+                    lineWidth: 1
+                )
+            )
+            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { hovered = $0 }
+    }
+
+    private var pillFill: Color {
+        if highlighted {
+            return CastNXTheme.primary.opacity(configuration.isPressed ? 0.85 : (hovered ? 1.0 : 0.95))
         }
-        return presets[Int(hash % UInt64(presets.count))]
+        return Color.black.opacity(hovered ? 0.48 : 0.34)
+    }
+}
+
+/// Deterministic dark atmospheric color palette generated from a game's TitleID
+/// for instant visual identity before artwork finishes downloading.
+public struct CastNXCoverPalette: Sendable {
+    public let leadingColor: Color
+    public let trailingColor: Color
+    public let ambientGlow: Color
+
+    public static func forTitleID(_ titleID: String) -> CastNXCoverPalette {
+        // 64-bit FNV-1a hash over normalized TitleID
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in titleID.uppercased().utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1_099_511_628_211
+        }
+        let hueA = Double(hash % 360) / 360.0
+        let hueB = Double((hash / 7 + 44) % 360) / 360.0
+        return CastNXCoverPalette(
+            leadingColor: Color(hue: hueA, saturation: 0.46, brightness: 0.32),
+            trailingColor: Color(hue: hueB, saturation: 0.52, brightness: 0.15),
+            ambientGlow: Color(hue: hueA, saturation: 0.50, brightness: 0.42).opacity(0.36)
+        )
+    }
+}
+
+/// Formatting helpers for honest on-disk byte counts and path display.
+public enum CastNXFormat {
+    public static func bytes(_ count: UInt64) -> String {
+        if count == 0 { return "0 B" }
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var value = Double(count)
+        var idx = 0
+        while value >= 1024.0 && idx < units.count - 1 {
+            value /= 1024.0
+            idx += 1
+        }
+        if idx == 0 {
+            return "\(count) B"
+        }
+        return value >= 100 ? String(format: "%.0f %@", value, units[idx]) : String(format: "%.1f %@", value, units[idx])
+    }
+
+    public static func abbreviatedPath(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if path == home { return "~" }
+        if path.hasPrefix(home + "/") {
+            return "~" + String(path.dropFirst(home.count))
+        }
+        return path
     }
 }

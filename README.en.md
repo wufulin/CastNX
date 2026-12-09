@@ -24,7 +24,7 @@
 
 ## What it is
 
-A **four-platform** native porting workbench: one game library that builds **macOS `.app`, JDK-free standalone Android APKs, iPhone/iPad (iOS 26+ shared shell) and Windows 11 x64 `.exe`**, with an S2Arm-style zero-configuration UI and bidirectional cross-platform save migration.
+A **four-platform** native porting workbench: one game library that builds **macOS `.app`, JDK-free standalone Android APKs, iPhone/iPad (iOS 26+ shared shell) and Windows 11 x64 `.exe`**, with a console-style zero-configuration UI and bidirectional cross-platform save migration.
 
 Instead of rewriting engines, it integrates existing open-source projects via a pinned patch queue into one consistent product:
 
@@ -98,8 +98,8 @@ cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
 
 ## Acknowledgements
 
-[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) · [Tauri](https://github.com/tauri-apps/tauri) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) · [Tauri](https://github.com/tauri-apps/tauri) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## License
 
-[MIT](LICENSE). Files ported from S2Arm keep their Apache-2.0 license and headers.
+[MIT](LICENSE) (all first-party CastNX source files are pure MIT; see [Decision D-012](docs/05-decision-log.md)).

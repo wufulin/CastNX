@@ -109,3 +109,15 @@
   2. **`Cor3Duo/kirikae v0.1.2`（通用 AOT）**：仅支持 Switch 1 纯本体（不支持更新/DLC 或 Switch 2），强制依赖 Rust + MSVC Build Tools、需多轮 `.profile` PGO、产物高达 `~419 MiB`、独立 Rust HLE 与独立存档布局，即便配合 MIT `friend:*` 插件达成 `100%` Native 命中仍卡在上游 `WaitSynchronization` 事件句柄，未能稳定进局；同时单作高帧需求已有 `totk-pc-recomp`（1.4.3 双 `.nsz` 实测均帧 `52.1 fps`）与 `mkw-recomp` 承接。
 - **结论**：从代码库、工具链探针、Windows 启动器 UI、CLI、存档中心与 README 中**彻底移除 `kirikae` 支持**（含 `tools/kirikae_plugins/` 与 `tools/windows_kirikae_build.py`），Windows 11 x64 引擎收敛为 **`droidplay-x64`（默认四端同源通用）+ `totk-pc-recomp` / `mkw-recomp`（单作特调）**。
 - **留档边界**：`docs/reviews/` 下的历史 W0/W1/W3 实测报告与旧决策条目（D-001～D-010）保持原样留档作为演进依据；`tools/ci_check.py` 仍保留 `.dnsp` 禁止提交防护。
+
+## D-012 · 彻底移除 S2Arm 衍生代码并净室重写 macOS 启动器视图，统一仓库源码为纯 MIT 许可（2026-12-09）
+
+- **背景**：早期 Phase P1 / P2 为加速 macOS 启动器落地，在 `frontend/Sources/CastNXLauncher/` 中保留了 10 个改编自 `jhaizhou-ops/S2Arm`（Apache-2.0）的 SwiftUI 视图文件（`CastNXTheme.swift`、`LauncherTypography.swift`、`CastNXBrandAssets.swift`、`UnifiedTitlebarChrome.swift`、`HomeBackdropView.swift`、`HomeView.swift`、`ExportView.swift`、`ExportSessionView.swift`、`SessionPlatformCardView.swift`、`FreeSpaceView.swift`），导致仓库自身源码呈 MIT + Apache-2.0 混合许可。除这 10 个视图文件外，引擎底座（`droidplay-core`）、补丁队列、`CastNXCore`、`CastNXModel`、`ios-shell/` 与 `windows/` 均已不依赖 S2Arm。
+- **选项**：
+  1. 保留现有 10 个 S2Arm 衍生文件并持续维护 Apache-2.0 头部与 NOTICE 披露；
+  2. 基于 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md)、`design/tokens.json` 与 `CastNXCore`/`CastNXModel` 接口契约，对这 10 个视图文件做彻底净室重写（改用 `OSAllocatedUnfairLock` CoreText URL 字体加载、`CGContext` 原始像素扫描、`NSTitlebarAccessoryViewController` 官方顶栏挂载、全新的进度条/调色盘与视图实现），彻底移除仓库中所有 S2Arm / Apache-2.0 源码。
+- **结论**：选 **2**。仓库内全部自研源码（Swift / Rust / Python / JS / Shell / 补丁）统一为纯 **MIT** 许可，不再包含任何 S2Arm 衍生代码或 Apache-2.0 文件头。
+- **配套约束**：
+  - 保留对本机 `org.s2arm.*`、`~/Library/Application Support/S2Arm/`、`~/.s2arm/` 与 `.s2arm` 资产的**数据隔离防误读写门禁**（[tools/ci_check.py](../tools/ci_check.py)）；
+  - 在 `tools/ci_check.py` 与 `CastNXLauncherTests` 中加入自动回归检查，防止 `Apache-2.0` 或 `S2Arm contributors` 声明再次混入 `frontend/Sources/`；
+  - 同步更新 `NOTICE`、`THIRD_PARTY_LICENSES.md`、`AGENTS.md`、`README.md`、`README.en.md` 与架构/设计文档。

@@ -113,7 +113,7 @@
           "id": "P1.1",
           "title": "设计 Token 与主题（客户端内嵌 Manrope）",
           "status": "done",
-          "verify": "design/tokens.json 生成 Swift 常量；保留 S2Arm Apache-2.0 头"
+          "verify": "design/tokens.json 生成 Swift 常量；全部启动器源码纯 MIT（见 D-012）"
         },
         {
           "id": "P1.2",

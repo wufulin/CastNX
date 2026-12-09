@@ -4,7 +4,7 @@
 
 ## 1. 定位
 
-一个产品，把用户自己合法提取的 Switch 1 / Switch 2 游戏变成 **macOS、iOS、Android、Windows 11 x64** 上的原生程序，并给出 S2Arm 风格的零配置体验。
+一个产品，把用户自己合法提取的 Switch 1 / Switch 2 游戏变成 **macOS、iOS、Android、Windows 11 x64** 上的原生程序，并给出暗色主机风格的零配置体验。
 
 **差异化**：
 
@@ -164,7 +164,7 @@ flowchart TB
 | 来源 | 许可证 | 使用方式 |
 |---|---|---|
 | droidplay-core、nxnative、NX2Apple、MacNativeGames、kid-with-sword-remake、no-lag-kart、BananaNative、Swap2-Native、totk-pc-recomp、mkw-recomp | MIT | 可以纳入代码或作为按需拉取引擎，保留版权声明 |
-| S2Arm 本体及其启动器新增文件（LauncherTheme、Home 等） | Apache-2.0 | 可以移植，但**必须保留 Apache 文件头和 NOTICE，并标注修改** |
+| S2Arm | Apache-2.0 | **不纳入仓库**（见 D-012：macOS 启动器视图已全部净室重写为纯 MIT） |
 | dynarmic | 0BSD | 可以纳入代码 |
 | nx2android | 仓库级无许可证 | **只有 `nxnative/` 子目录**能按 MIT 使用（例如 `mkapk.py`、`apksign.py`） |
 | nx2androidX（nx2arm）、Hokkaido、dkb-pc-recomp、ssbu-recomp、smo-recomp、switch2-recomp | GPL-3.0 | **禁止拷贝代码**。最多作为外部程序由用户自行下载和运行 |

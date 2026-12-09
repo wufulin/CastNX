@@ -20,7 +20,7 @@
 ### 许可证（硬性要求）
 
 - **禁止拷贝 GPL、AGPL，以及没有许可证的仓库代码**进本仓库。包括：nx2androidX（nx2arm）、Hokkaido、dkb-pc-recomp、ssbu-recomp、smo-recomp、switch2-recomp、Switch2RECOMP、LASRecomp，以及 nx2android 中 `nxnative/` 子目录以外的部分。
-- 从 S2Arm 移植的文件是 Apache-2.0：**保留原文件头，并在文件头标注修改**，同时更新 NOTICE。
+- 本仓库全部自研源码统一使用 **MIT** 许可，**禁止引入 S2Arm 衍生代码或 Apache-2.0 源码文件**（见决策 D-012，CI 与单测会拦截）。
 - 新引入任何第三方代码，都要同步更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
 ### 品牌与数据隔离

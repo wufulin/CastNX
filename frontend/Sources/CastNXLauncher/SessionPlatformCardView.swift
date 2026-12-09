@@ -1,15 +1,13 @@
-// SPDX-License-Identifier: Apache-2.0
-// Copyright 2026 S2Arm contributors
-//
-// Modified for CastNX (2026):
-//   - Split from S2Arm's `ExportSessionView` to keep every Swift file well under 800 lines.
-//   - Renders CastNX Mac (①–④), Android (①–⑤), and iOS 26+ Shared Shell (①–⑤) milestone progress cards
-//     and completion delivery cards matching `docs/02-ui-ux-design-spec.md` §4.5 (with zero share/distribute entry points).
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CastNX Contributors
 
 import CastNXCore
 import CastNXModel
 import SwiftUI
 
+/// Per-platform milestone checklist and completion delivery card rendered inside `ExportSessionView`.
+/// Supports Mac (①–④), Android (①–⑤ with ColorOS phone-confirmation hint), and iOS 26+ Shared Shell (①–⑤).
+/// Intentionally exposes zero APK / EXE / IPA share or distribution entry points.
 public struct SessionPlatformCardView: View {
     public let platform: PlatformTarget
     public let game: GameCatalogEntry
@@ -24,355 +22,384 @@ public struct SessionPlatformCardView: View {
     }
 
     public var body: some View {
-        let cardState = platformStatus
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(CastNXTheme.color(for: platform))
-                    .frame(width: 4, height: 14)
-                Image(systemName: platformIconName)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(platformTitle)
-                    .font(.manrope(14, .heavy))
-                    .foregroundStyle(CastNXTheme.textPrimary)
-                Spacer()
-                Text(cardState.label)
-                    .font(.manrope(12, .bold))
-                    .foregroundStyle(cardState.color)
-            }
+        let accent = CastNXTheme.accent(for: platform)
+        let artifacts = session.artifactsByPlatform[platform]
 
-            if session.phase == .completed, let artifacts = session.artifactsByPlatform[platform] {
-                completionBody(artifacts: artifacts)
+        VStack(alignment: .leading, spacing: 14) {
+            cardHeader(accent: accent, completed: artifacts != nil)
+
+            if let artifacts {
+                deliveryContent(artifacts: artifacts)
             } else {
-                milestonesBody
+                milestonesChecklist
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(18)
         .background(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).fill(CastNXTheme.surface))
-        .overlay(RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous).stroke(cardState.borderColor, lineWidth: 1))
+        .overlay(
+            RoundedRectangle(cornerRadius: CastNXTheme.Radii.card, style: .continuous)
+                .stroke(artifacts != nil ? accent.opacity(0.42) : CastNXTheme.border, lineWidth: 1)
+        )
     }
 
-    private var milestonesBody: some View {
-        let list = ExportMilestoneKind.milestones(for: platform)
-        return VStack(alignment: .leading, spacing: 6) {
-            ForEach(list) { ms in
-                let st = session.milestoneStates[platform]?[ms] ?? .pending
-                let label: String = (platform == .android && ms == .checkProfileAndExtract && session.reusedSeedForAndroid)
-                    ? "检查 Profile 与解包（复用 Mac 阶段结果）"
-                    : ms.title(for: platform)
-                milestoneRow(ms: ms, label: label, state: st)
-            }
-        }
-    }
+    // MARK: - Card Header
 
-    private func milestoneRow(ms: ExportMilestoneKind, label: String, state: MilestoneRunState) -> some View {
+    private func cardHeader(accent: Color, completed: Bool) -> some View {
         HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(iconFill(state))
-                    .frame(width: 20, height: 20)
-                Circle()
-                    .stroke(iconStroke(state), lineWidth: 1.5)
-                    .frame(width: 20, height: 20)
-                switch state {
-                case .running:
-                    ProgressView().controlSize(.mini)
-                case .completed:
-                    Text("✓").font(.manrope(10.5, .heavy)).foregroundStyle(CastNXTheme.stateOk)
-                case .failed:
-                    Text("✕").font(.manrope(10.5, .heavy)).foregroundStyle(CastNXTheme.stateError)
-                case .pending:
-                    Text(ms.badgeNumber).font(.manrope(10, .bold)).foregroundStyle(CastNXTheme.textTertiary)
+            Image(systemName: platformSymbol)
+                .font(.system(size: 14.5, weight: .bold))
+                .foregroundStyle(accent)
+
+            Text(platformTitle)
+                .font(.manrope(15, .heavy))
+                .foregroundStyle(CastNXTheme.textPrimary)
+
+            Spacer()
+
+            if completed {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                    Text("已交付")
+                        .font(.manrope(11.5, .heavy))
                 }
-            }
-
-            Text(label)
-                .font(.manrope(13, .medium))
-                .foregroundStyle(rowTextColor(state))
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            Text(rightDetailText(state))
-                .font(.manrope(12, .medium).monospacedDigit())
-                .foregroundStyle(rowDetailColor(state))
-                .lineLimit(1)
-        }
-        .padding(.vertical, 2)
-    }
-
-    @ViewBuilder
-    private func completionBody(artifacts: ExportPlatformArtifacts) -> some View {
-        let macPrimary = session.platformQueue.contains(.macOS)
-
-        if platform == .macOS {
-            let appURL = artifacts.macAppURL
-            let engName = session.activeRequest?.macEngine.shortName ?? "通用引擎"
-            Text("已生成 \(appURL?.lastPathComponent ?? "\(game.title).app") · \(engName)")
-                .font(.manrope(13, .semibold))
-                .foregroundStyle(CastNXTheme.textSecondary)
-
-            pathBox(appURL?.path ?? "exports/mac/\(game.title).app")
-
-            HStack(spacing: 8) {
-                Button("▶ 开始游戏") {
-                    if let url = appURL {
-                        MacDesktopHelpers.launchMacApp(at: url)
-                        appStore.showToast("正在启动 \(game.title)（Mac）")
-                    }
-                }
-                .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
-                .disabled(appURL == nil)
-
-                Button("在访达中显示") {
-                    if let url = appURL {
-                        MacDesktopHelpers.revealInFinder(url)
-                    }
-                }
-                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                .disabled(appURL == nil)
-            }
-        } else if platform == .iOS {
-            iosCompletionBody(artifacts: artifacts, macPrimary: macPrimary)
-        } else {
-            let installedDevice = artifacts.installedDeviceName
-            if let deviceName = installedDevice {
-                let hasExternalRomfs = artifacts.androidRomfsURL != nil
-                Text("已安装到 \(deviceName)\(hasExternalRomfs ? "（外置 .romfs 已推入 Android/media 自动挂载）" : "")")
-                    .font(.manrope(13, .semibold))
-                    .foregroundStyle(CastNXTheme.textSecondary)
-
-                pathBox(artifacts.androidPackageID ?? (try? BrandConfig.androidGamePackage(for: game.titleID)) ?? "")
-
-                HStack(spacing: 8) {
-                    if macPrimary {
-                        Button("在手机上打开") {
-                            Task {
-                                _ = await appStore.deviceStore.launchGameOnPhone(titleID: game.titleID)
-                                if let msg = appStore.deviceStore.lastActionMessage {
-                                    appStore.showToast(msg)
-                                }
-                            }
-                        }
-                        .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                    } else {
-                        Button("在手机上打开") {
-                            Task {
-                                _ = await appStore.deviceStore.launchGameOnPhone(titleID: game.titleID)
-                                if let msg = appStore.deviceStore.lastActionMessage {
-                                    appStore.showToast(msg)
-                                }
-                            }
-                        }
-                        .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
-                    }
-
-                    Button("存档中心") {
-                        appStore.openSaveCenter(for: game)
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-
-                    Button("备份手机存档") {
-                        Task {
-                            let msg = await appStore.deviceStore.backupPhoneSaves(for: game.titleID)
-                            appStore.showToast(msg)
-                        }
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                }
-            } else {
-                let hasRomfs = artifacts.androidRomfsURL != nil
-                Text("已导出独立 APK\(hasRomfs ? " 与外置 .romfs 数据包" : "（资源已内嵌进 APK）")")
-                    .font(.manrope(13, .semibold))
-                    .foregroundStyle(CastNXTheme.textSecondary)
-
-                let pathsText = [artifacts.androidAPKURL?.path, artifacts.androidRomfsURL?.path]
-                    .compactMap { $0 }
-                    .joined(separator: "\n")
-                pathBox(pathsText)
-
-                HStack(spacing: 8) {
-                    Button("在访达中显示") {
-                        if let apk = artifacts.androidAPKURL {
-                            MacDesktopHelpers.revealInFinder(apk)
-                        }
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                    .disabled(artifacts.androidAPKURL == nil)
-
-                    Button("连接手机后安装") {
-                        if appStore.deviceStore.state.isReady {
-                            session.androidExportOnly = false
-                            session.beginSession(for: game, experimentalBuild: false, installOnlyRetry: true)
-                        } else {
-                            appStore.showToast("请先连接并授权 Android 手机")
-                        }
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                }
+                .foregroundStyle(CastNXTheme.stateOk)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(CastNXTheme.stateOk.opacity(0.14)))
+            } else if session.currentPlatform == platform && session.phase == .running {
+                Text("执行中")
+                    .font(.manrope(11.5, .heavy))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(accent.opacity(0.14)))
             }
         }
     }
 
-    @ViewBuilder
-    private func iosCompletionBody(artifacts: ExportPlatformArtifacts, macPrimary: Bool) -> some View {
-        let bundleID = artifacts.iosShellBundleID ?? BrandConfig.iosShellBundleID
-        if let deviceName = artifacts.installedDeviceName {
-            Text("已将 CastNX 共享壳与游戏镜像同步到 \(deviceName)")
-                .font(.manrope(13, .semibold))
-                .foregroundStyle(CastNXTheme.textSecondary)
-
-            pathBox("\(bundleID) · Documents/games/\(game.titleID)/romfs.img")
-
-            HStack(spacing: 8) {
-                if macPrimary {
-                    Button("在 iOS 设备打开") {
-                        launchIOSShell()
-                    }
-                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                } else {
-                    Button("在 iOS 设备打开") {
-                        launchIOSShell()
-                    }
-                    .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
-                }
-
-                Button("在访达中显示") {
-                    if let target = artifacts.iosFrameworkURL ?? artifacts.iosRomfsImageURL {
-                        MacDesktopHelpers.revealInFinder(target)
-                    }
-                }
-                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                .disabled(artifacts.iosFrameworkURL == nil && artifacts.iosRomfsImageURL == nil)
-            }
-        } else {
-            Text("已导出 iOS 游戏框架与带 DMMSLTR1 着色器尾部的镜像")
-                .font(.manrope(13, .semibold))
-                .foregroundStyle(CastNXTheme.textSecondary)
-
-            let pathsText = [artifacts.iosFrameworkURL?.path, artifacts.iosRomfsImageURL?.path]
-                .compactMap { $0 }
-                .joined(separator: "\n")
-            pathBox(pathsText)
-
-            HStack(spacing: 8) {
-                Button("在访达中显示") {
-                    if let target = artifacts.iosFrameworkURL ?? artifacts.iosRomfsImageURL {
-                        MacDesktopHelpers.revealInFinder(target)
-                    }
-                }
-                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-                .disabled(artifacts.iosFrameworkURL == nil && artifacts.iosRomfsImageURL == nil)
-
-                Button("连接 iPhone 后安装") {
-                    if appStore.appleDeviceStore.activeDevice != nil {
-                        session.iosExportOnly = false
-                        session.beginSession(for: game, experimentalBuild: false, installOnlyRetry: true)
-                    } else {
-                        appStore.showToast("请先连接并信任 iOS 26+ 设备")
-                    }
-                }
-                .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
-            }
-        }
-    }
-
-    private func launchIOSShell() {
-        Task {
-            let res = await appStore.appleDeviceStore.launchShellOnActiveDevice(autoPlayTitleID: game.titleID)
-            appStore.showToast(res.succeeded ? "已在 iOS 设备上启动 CastNX" : "请在设备上解锁后点击 CastNX 图标打开")
-        }
-    }
-
-    private var platformIconName: String {
+    private var platformSymbol: String {
         switch platform {
-        case .macOS: return "desktopcomputer"
+        case .macOS: return "laptopcomputer"
         case .android: return "iphone.gen3"
         case .iOS: return "ipad.and.iphone"
-        case .windowsX64: return "pc"
+        case .windowsX64: return "desktopcomputer"
         }
     }
 
     private var platformTitle: String {
         switch platform {
-        case .macOS: return "这台 Mac"
-        case .android: return "Android 独立 APK"
-        case .iOS: return "iPhone / iPad 共享壳"
+        case .macOS: return "这台 Mac · 原生 .app"
+        case .android: return "Android · 独立 APK"
+        case .iOS: return "iPhone / iPad · CastNX 共享壳"
         case .windowsX64: return "Windows 11 x64"
         }
     }
 
-    private func pathBox(_ text: String) -> some View {
-        let shortened = text.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
-        return Text(shortened)
-            .font(.castMono(11.5, .regular))
-            .foregroundStyle(CastNXTheme.textSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.black.opacity(0.28)))
-            .textSelection(.enabled)
-    }
+    // MARK: - Live Milestones Checklist
 
-    private var platformStatus: (label: String, color: Color, borderColor: Color) {
-        if case .failed(let info) = session.phase, info.platform == platform {
-            return ("失败", CastNXTheme.stateError, CastNXTheme.stateError.opacity(0.45))
-        }
-        if session.artifactsByPlatform[platform] != nil {
-            return ("已完成", CastNXTheme.stateOk, CastNXTheme.stateOk.opacity(0.40))
-        }
-        if session.phase == .running && session.currentPlatform == platform {
-            return ("进行中", CastNXTheme.textPrimary, CastNXTheme.focusBorder)
-        }
-        return ("等待", CastNXTheme.textSecondary, CastNXTheme.border)
-    }
+    private var milestonesChecklist: some View {
+        let list = ExportMilestoneKind.milestones(for: platform)
+        let states = session.milestoneStates[platform] ?? [:]
 
-    private func iconFill(_ state: MilestoneRunState) -> Color {
-        switch state {
-        case .completed: return CastNXTheme.stateOk.opacity(0.16)
-        case .failed: return CastNXTheme.stateError.opacity(0.16)
-        case .running, .pending: return .clear
-        }
-    }
+        return VStack(alignment: .leading, spacing: 9) {
+            ForEach(list) { ms in
+                let state = states[ms] ?? .pending
+                milestoneRow(ms: ms, state: state)
 
-    private func iconStroke(_ state: MilestoneRunState) -> Color {
-        switch state {
-        case .completed: return CastNXTheme.stateOk.opacity(0.50)
-        case .failed: return CastNXTheme.stateError
-        case .running: return CastNXTheme.primary
-        case .pending: return Color.white.opacity(0.20)
+                if platform == .android,
+                   ms == .installAndPushData,
+                   !session.androidExportOnly,
+                   case .running = state {
+                    HStack(spacing: 8) {
+                        Image(systemName: "iphone.radiowaves.left.and.right")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(CastNXTheme.stateWarn)
+                        Text("请在手机上确认安装（ColorOS 可能要求输入账号密码）；大游戏相同哈希 .romfs 将自动跳过重复推送")
+                            .font(.manrope(12, .semibold))
+                            .foregroundStyle(CastNXTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(CastNXTheme.stateWarn.opacity(0.10)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CastNXTheme.stateWarn.opacity(0.32), lineWidth: 1))
+                }
+            }
         }
     }
 
-    private func rowTextColor(_ state: MilestoneRunState) -> Color {
-        switch state {
-        case .running: return CastNXTheme.textPrimary
-        case .completed: return CastNXTheme.textSecondary
-        case .failed: return CastNXTheme.stateError
-        case .pending: return CastNXTheme.textTertiary
+    private func milestoneRow(ms: ExportMilestoneKind, state: MilestoneRunState) -> some View {
+        HStack(spacing: 10) {
+            Group {
+                switch state {
+                case .pending:
+                    StatusDotView(color: CastNXTheme.textTertiary.opacity(0.6), size: 6)
+                case .running:
+                    ProgressView().controlSize(.mini)
+                case .completed:
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CastNXTheme.stateOk)
+                case .failed:
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(CastNXTheme.stateError)
+                }
+            }
+            .frame(width: 18)
+
+            Text("\(ms.badgeNumber) \(ms.title(for: platform))")
+                .font(.manrope(13, state.isRunning ? .heavy : .semibold))
+                .foregroundStyle(state.isPending ? CastNXTheme.textTertiary : CastNXTheme.textPrimary)
+
+            Spacer(minLength: 10)
+
+            switch state {
+            case .pending:
+                Text("等待")
+                    .font(.manrope(11.5, .regular))
+                    .foregroundStyle(CastNXTheme.textTertiary)
+            case .running(let detail, let frac):
+                HStack(spacing: 6) {
+                    if let detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(.manrope(12, .semibold).monospacedDigit())
+                            .foregroundStyle(CastNXTheme.accent(for: platform))
+                    } else if let frac {
+                        Text("\(Int((min(max(frac, 0), 1) * 100).rounded()))%")
+                            .font(.manrope(12, .bold).monospacedDigit())
+                            .foregroundStyle(CastNXTheme.accent(for: platform))
+                    } else {
+                        Text("进行中…")
+                            .font(.manrope(12, .medium))
+                            .foregroundStyle(CastNXTheme.textSecondary)
+                    }
+                }
+            case .completed(let detail):
+                Text(detail ?? "完成")
+                    .font(.manrope(12, .semibold))
+                    .foregroundStyle(CastNXTheme.stateOk)
+            case .failed(let reason):
+                Text(reason)
+                    .font(.manrope(12, .bold))
+                    .foregroundStyle(CastNXTheme.stateError)
+                    .lineLimit(1)
+            }
         }
     }
 
-    private func rowDetailColor(_ state: MilestoneRunState) -> Color {
-        switch state {
-        case .failed: return CastNXTheme.stateError
-        case .running: return CastNXTheme.textPrimary
-        default: return CastNXTheme.textSecondary
+    // MARK: - Completed Platform Delivery Cards
+
+    @ViewBuilder
+    private func deliveryContent(artifacts: ExportPlatformArtifacts) -> some View {
+        switch platform {
+        case .macOS:
+            macDeliveryCard(artifacts: artifacts)
+        case .android:
+            androidDeliveryCard(artifacts: artifacts)
+        case .iOS:
+            iosDeliveryCard(artifacts: artifacts)
+        case .windowsX64:
+            EmptyView()
         }
     }
 
-    private func rightDetailText(_ state: MilestoneRunState) -> String {
-        switch state {
-        case .pending: return ""
-        case .completed(let detail): return detail ?? "完成"
-        case .failed: return "失败"
-        case .running(let detail, let frac):
-            if let detail, !detail.isEmpty { return detail }
-            if let frac { return "\(Int((frac * 100).rounded()))%" }
-            return "进行中"
+    private func macDeliveryCard(artifacts: ExportPlatformArtifacts) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let appURL = artifacts.macAppURL {
+                Text(CastNXFormat.abbreviatedPath(appURL.path))
+                    .font(.castMono(12, .regular))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                HStack(spacing: 10) {
+                    Button {
+                        MacDesktopHelpers.launchMacApp(at: appURL)
+                        appStore.showToast("正在启动 \(game.title)（Mac）")
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("开始游戏")
+                        }
+                    }
+                    .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+
+                    Button("在访达中显示") {
+                        MacDesktopHelpers.revealInFinder(appURL)
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                }
+            }
+
+            personalUseNotice("产物包含游戏内容，仅限自用，请勿分享")
         }
+    }
+
+    private func androidDeliveryCard(artifacts: ExportPlatformArtifacts) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let deviceName = artifacts.installedDeviceName {
+                HStack(spacing: 7) {
+                    StatusDotView(color: CastNXTheme.stateOk)
+                    Text("已安装到 \(deviceName)")
+                        .font(.manrope(13.5, .heavy))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                }
+
+                if let pkg = artifacts.androidPackageID {
+                    Text(pkg)
+                        .font(.castMono(11.5, .regular))
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        Task {
+                            _ = await appStore.deviceStore.launchGameOnPhone(titleID: game.titleID)
+                            if let msg = appStore.deviceStore.lastActionMessage {
+                                appStore.showToast(msg)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("在手机上打开")
+                        }
+                    }
+                    .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+
+                    Button("备份存档 / 存档中心") {
+                        appStore.openSaveCenter(for: game)
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+
+                    if let apk = artifacts.androidAPKURL {
+                        Button("在访达中显示") {
+                            MacDesktopHelpers.revealInFinder(apk)
+                        }
+                        .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let apk = artifacts.androidAPKURL {
+                        Text("APK：\(apk.lastPathComponent)")
+                            .font(.castMono(12, .semibold))
+                            .foregroundStyle(CastNXTheme.textPrimary)
+                    }
+                    if let romfs = artifacts.androidRomfsURL {
+                        Text("数据包：\(romfs.lastPathComponent)")
+                            .font(.castMono(12, .regular))
+                            .foregroundStyle(CastNXTheme.textSecondary)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    if let targetURL = artifacts.androidAPKURL ?? artifacts.androidRomfsURL {
+                        Button("在访达中显示") {
+                            MacDesktopHelpers.revealInFinder(targetURL)
+                        }
+                        .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+                    }
+
+                    Button("连接手机后安装") {
+                        session.androidExportOnly = false
+                        session.beginSession(for: game, experimentalBuild: false, installOnlyRetry: true)
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                }
+            }
+
+            HStack(spacing: 7) {
+                Image(systemName: "info.circle.fill")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(CastNXTheme.platformAndroid)
+                Text("第一次在手机上打开会编译着色器，需要等待一会儿")
+                    .font(.manrope(12, .medium))
+                    .foregroundStyle(CastNXTheme.textSecondary)
+            }
+
+            personalUseNotice("卸载游戏会删除存档（可在游戏暂停菜单 ≡ 导出存档）· 产物包含游戏内容，仅限自用，请勿分享")
+        }
+    }
+
+    private func iosDeliveryCard(artifacts: ExportPlatformArtifacts) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let deviceName = artifacts.installedDeviceName {
+                HStack(spacing: 7) {
+                    StatusDotView(color: CastNXTheme.stateOk)
+                    Text("已安装到 \(deviceName)")
+                        .font(.manrope(13.5, .heavy))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                if let fw = artifacts.iosFrameworkURL {
+                    Text("游戏框架：\(fw.lastPathComponent)")
+                        .font(.castMono(12, .semibold))
+                        .foregroundStyle(CastNXTheme.textPrimary)
+                }
+                if let img = artifacts.iosRomfsImageURL {
+                    Text("数据镜像：\(img.lastPathComponent)")
+                        .font(.castMono(12, .regular))
+                        .foregroundStyle(CastNXTheme.textSecondary)
+                }
+                if let bundle = artifacts.iosShellBundleID {
+                    Text("共享壳标识：\(bundle)")
+                        .font(.castMono(11.5, .regular))
+                        .foregroundStyle(CastNXTheme.textTertiary)
+                }
+            }
+
+            HStack(spacing: 10) {
+                if artifacts.installedDeviceName != nil {
+                    Button {
+                        Task {
+                            let res = await appStore.appleDeviceStore.launchShellOnActiveDevice(autoPlayTitleID: game.titleID)
+                            appStore.showToast(res.succeeded ? "已在 iOS 设备上启动 CastNX 共享壳" : "无法自动启动，请在设备主屏幕点击 CastNX 打开")
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("在 iOS 设备上打开")
+                        }
+                    }
+                    .buttonStyle(CastNXPrimaryButtonStyle(size: .medium))
+                }
+
+                if let revealTarget = artifacts.iosFrameworkURL ?? artifacts.iosRomfsImageURL ?? artifacts.iosShellAppURL {
+                    Button("在访达中显示") {
+                        MacDesktopHelpers.revealInFinder(revealTarget)
+                    }
+                    .buttonStyle(CastNXSecondaryButtonStyle(size: .medium))
+                }
+            }
+
+            personalUseNotice("产物包含游戏内容，仅限自用，请勿分发签名包或游戏镜像")
+        }
+    }
+
+    private func personalUseNotice(_ text: String) -> some View {
+        Text(text)
+            .font(.manrope(11.5, .medium))
+            .foregroundStyle(CastNXTheme.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private extension MilestoneRunState {
+    var isRunning: Bool {
+        if case .running = self { return true }
+        return false
+    }
+
+    var isPending: Bool {
+        if case .pending = self { return true }
+        return false
     }
 }

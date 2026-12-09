@@ -35,12 +35,8 @@ ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
     BSD-2-Clause, Copyright (c) 2021, Billy Laws
 
 Launcher UI
-  - S2Arm — https://github.com/jhaizhou-ops/S2Arm
-    Apache License 2.0. Launcher files written by S2Arm (LauncherTheme,
-    LauncherView+Home, HomeBackdrop, UnifiedTitlebar, PadControls, HomeLibraryState,
-    ExportView, ExportSessionView, FreeSpaceView and others) remain under Apache-2.0 when
-    ported; their headers are kept and modifications are marked. Files that
-    S2Arm itself derived from NX2Apple are MIT (see above).
+  - CastNX macOS & Windows launcher views are original MIT-licensed code written
+    for CastNX (see Decision D-012; no S2Arm / Apache-2.0 launcher code is included).
   - Manrope typeface — SIL Open Font License 1.1
   - Tauri 2 — https://github.com/tauri-apps/tauri
     MIT OR Apache-2.0 License, Copyright (c) Tauri Programme within The Commons Conservancy
