@@ -172,6 +172,64 @@ GPU1:
             stage_plugin.stage_plugin(fake_kirikae, out_dir)
             self.assertEqual(services_mod.read_text(encoding="utf-8"), first_mod)
 
+    def test_windows_shared_font_prefers_cjk_and_sets_default_dm_lang(self) -> None:
+        win_script = ROOT / "engine" / "scripts" / "build_windows_x64_from_nsp.py"
+        and_script = ROOT / "engine" / "scripts" / "build_android_from_nsp.py"
+        if not win_script.is_file() or not and_script.is_file():
+            self.skipTest("engine/ not synced")
+
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("build_windows_x64_from_nsp", win_script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        cands = list(mod.STANDARD_FONT_CANDIDATES)
+        self.assertLess(cands.index(r"C:\Windows\Fonts\msyh.ttc"), cands.index(r"C:\Windows\Fonts\arial.ttf"))
+        self.assertLess(cands.index(r"C:\Windows\Fonts\Deng.ttf"), cands.index(r"C:\Windows\Fonts\arial.ttf"))
+        self.assertLess(cands.index(r"C:\Windows\Fonts\simhei.ttf"), cands.index(r"C:\Windows\Fonts\arial.ttf"))
+
+        and_src = and_script.read_text(encoding="utf-8")
+        self.assertLess(and_src.index(r"C:\Windows\Fonts\msyh.ttc"), and_src.index(r"C:\Windows\Fonts\arial.ttf"))
+        self.assertIn("_extract_ttc_face0", and_src)
+
+        self.assertEqual(mod.map_locale_to_dm_lang("zh_CN.UTF-8"), "zh-Hans")
+        self.assertEqual(mod.map_locale_to_dm_lang("zh-Hans-CN"), "zh-Hans")
+        self.assertEqual(mod.map_locale_to_dm_lang("zh_TW.UTF-8"), "zh-Hant")
+        self.assertEqual(mod.map_locale_to_dm_lang("ja_JP.UTF-8"), "ja")
+        self.assertEqual(mod.map_locale_to_dm_lang("ko_KR.UTF-8"), "ko")
+        self.assertEqual(mod.map_locale_to_dm_lang("C"), "en-US")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            exe = root / "dmhost_x64_0100ABF008968000.exe"
+            exe.write_bytes(b"MZ")
+            code = root / "code_in"
+            code.mkdir()
+            (code / "main.patched.bin").write_bytes(b"\x00")
+            out_dir = root / "bundle"
+            mod.pack_output(
+                out_dir=out_dir,
+                exe_path=exe,
+                tid="0100ABF008968000",
+                game_name="Pokémon Sword",
+                code_dir=code,
+                romfs_path=None,
+                spv_dir=None,
+                font_dir=None,
+                aoc_dir=None,
+                save_dir=root / "save",
+                cache_file=root / "cache" / "pipeline.cache",
+                portable=True,
+                progress_mode="text",
+                default_lang="zh-Hans",
+            )
+            bat = (out_dir / "Launch.bat").read_text(encoding="utf-8")
+            self.assertIn('if not defined DM_LANG set "DM_LANG=zh-Hans"', bat)
+            manifest = json.loads((out_dir / "castnx-win.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["defaultLang"], "zh-Hans")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -553,6 +553,22 @@ pub fn launch_windows_game(
             cmd.env("DM_PIPELINE_CACHE", cache_dir.join("pipeline.cache"));
         }
         cmd.env("DM_AUDIO", "1").env("DM_OPMODE", "1");
+        if std::env::var_os("DM_LANG").is_none() {
+            let manifest_lang = dir
+                .and_then(|d| fs::read_to_string(d.join("castnx-win.json")).ok())
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                .and_then(|val| {
+                    val.get("defaultLang")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                });
+            cmd.env(
+                "DM_LANG",
+                manifest_lang.unwrap_or_else(brand::detect_default_dm_lang),
+            );
+        }
     } else if let Ok(save_dir) = state.paths.kirikae_save_dir(&title_id) {
         let _ = fs::create_dir_all(&save_dir);
         cmd.env("KIRIKAE_SAVES", save_dir);
