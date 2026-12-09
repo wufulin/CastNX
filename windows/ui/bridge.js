@@ -125,7 +125,7 @@ const PREVIEW_ENGINES = {
     isTuned: true,
     availability: "readyForW0W1",
     acceptedInputs: "本体 + 1.1.0 / 1.2.1 / 1.4.3 更新（NSP/XCI/NSZ/XCZ）+ prod.keys",
-    saveBadge: "独立存档 · 跨架构迁移见 W3",
+    saveBadge: "独立存档 · 存档中心支持双向迁移",
     sharesSaveWithAndroid: false,
     peakDiskGib: 36,
     notes: "支持 60–144 fps、超宽屏、HDR 与按需下载 DLSS/FSR 4（峰值约 36 GiB）",
@@ -139,7 +139,7 @@ const PREVIEW_ENGINES = {
     isTuned: true,
     availability: "readyForW0W1",
     acceptedInputs: "Switch 2 1.0.0 / 1.8.0 / 1.9.0 已解密目录、.nup 或 .nx（免密钥）",
-    saveBadge: "独立存档 · 跨架构迁移见 W3",
+    saveBadge: "独立存档 · 存档中心支持双向迁移",
     sharesSaveWithAndroid: false,
     peakDiskGib: 30,
     notes: "首次构建按 NVIDIA 许可在用户机下载 nvdisasm/ptxas（约 126 MB）",
@@ -153,7 +153,7 @@ const PREVIEW_ENGINES = {
     isTuned: false,
     availability: "readyForW0W1",
     acceptedInputs: "已解密 exefs/+romfs/ 目录或 .dnsp（暂仅本体，不支持更新/DLC）",
-    saveBadge: "独立存档 · 跨架构迁移见 W3",
+    saveBadge: "独立存档 · 存档中心支持双向迁移",
     sharesSaveWithAndroid: false,
     peakDiskGib: 12,
     notes: "需要 Rust + MSVC 链接器 + Vulkan 1.3；支持运行后基于 .profile 二次补编",
@@ -403,14 +403,128 @@ export async function freeStorageParts(game, partIds) {
   return { titleId: game.titleId, freedBytes: 1_840_000_000 * partIds.length, removedParts: partIds };
 }
 
+export async function inspectGameSaves(titleId) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("inspect_game_saves", { titleId });
+  }
+  const adb = PREVIEW_ADB_PRESETS[previewState.adbPreset] || PREVIEW_ADB_PRESETS.ready;
+  const connected = adb.kind === "ready";
+  return {
+    titleId,
+    droidplaySlot: {
+      slot: "droidplayShared",
+      accountDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\save`,
+      deviceDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\save_device`,
+      fileCount: 2,
+      totalBytes: 1_572_864,
+      hasDeviceSave: false,
+      sampleFiles: ["main", "backup"],
+    },
+    kirikaeSlot: {
+      slot: "kirikae",
+      accountDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\kirikae\\${titleId.toLowerCase()}\\account-0000000070736e65`,
+      deviceDir: "",
+      fileCount: 0,
+      totalBytes: 0,
+      hasDeviceSave: false,
+      sampleFiles: [],
+    },
+    phoneConnected: connected,
+    phoneDeviceName: connected ? adb.device.displayName : null,
+    phoneSerial: connected ? adb.device.serial : null,
+    phonePackageName: `io.github.wufulin.castnx.game.t${titleId.toLowerCase()}`,
+    phonePackageInstalled: connected,
+    phoneExportedArchives: connected
+      ? [{ fileName: `${titleId}-20261208.zip`, remotePath: `/sdcard/Android/media/pkg/export/${titleId}-20261208.zip`, sizeBytes: 420_000 }]
+      : [],
+    phoneStagedImports: [],
+    snapshots: await listSaveSnapshots(titleId),
+    interoperabilityNote: `Windows droidplay-x64 与 Mac / iOS / Android 共用 saves/${titleId}/save/（四端同源）；Kirikae 与特调引擎支持本中心一键双向转换。`,
+  };
+}
+
 export async function listSaveSnapshots(titleId) {
   if (IS_LIVE_TAURI) {
     return tauriInvoke("list_save_snapshots", { titleId });
   }
   return [
     { filePath: `saves\\${titleId}\\phone-backups\\${titleId}-20261207.zip`, fileName: `${titleId}-20261207.zip`, origin: "phone", sizeBytes: 420_000 },
-    { filePath: `saves\\${titleId}\\phone-backups\\pre-restore-${titleId}-20261206.zip`, fileName: `pre-restore-${titleId}-20261206.zip`, origin: "preRestore", sizeBytes: 410_000 },
+    { filePath: `saves\\${titleId}\\win-snapshots\\pre-restore-${titleId}-20261206.zip`, fileName: `pre-restore-${titleId}-20261206.zip`, origin: "preRestore", sizeBytes: 410_000 },
   ];
+}
+
+export async function createSaveSnapshot(titleId, gameTitle, slot) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("create_save_snapshot", { titleId, gameTitle, slot });
+  }
+  return { filePath: `saves\\${titleId}\\win-snapshots\\win-${slot}-${titleId}.zip`, fileName: `win-${slot}-${titleId}.zip`, origin: "windows", sizeBytes: 420_000 };
+}
+
+export async function exportSaveArchive(titleId, gameTitle, slot, destPath) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("export_save_archive", { titleId, gameTitle, slot, destPath });
+  }
+  return 2;
+}
+
+export async function previewSaveArchive(archivePath, titleId) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("preview_save_archive", { archivePath, titleId });
+  }
+  return {
+    archivePath,
+    fileName: archivePath.split(/[\\/]/).pop() || "save.zip",
+    archiveBytes: 420_000,
+    detectedTitleId: titleId,
+    titleIdMatchesTarget: true,
+    detectedLayout: "CastNX / Android / Mac 标准存档包",
+    saveFileCount: 2,
+    uncompressedBytes: 1_572_864,
+    hasDeviceSave: false,
+    sampleEntries: [`saves/${titleId}/main`, `saves/${titleId}/backup`],
+  };
+}
+
+export async function restoreSaveArchive(titleId, gameTitle, archivePath, targetSlot) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("restore_save_archive", { titleId, gameTitle, archivePath, targetSlot });
+  }
+  return { targetSlot, restoredFileCount: 2, preRestoreBackupPath: `pre-restore-${titleId}.zip`, destinationDir: "saves", message: "示例模式：已恢复 2 个存档文件（含 pre-restore 备份）" };
+}
+
+export async function migrateSaveBetweenEngines(titleId, gameTitle, fromSlot, toSlot) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("migrate_save_between_engines", { titleId, gameTitle, fromSlot, toSlot });
+  }
+  return { fromSlot, toSlot, migratedFileCount: 2, transferArchivePath: "migrate.zip", preRestoreBackupPath: null, destinationDir: "saves", message: `示例模式：已从 ${fromSlot} 迁移至 ${toSlot}` };
+}
+
+export async function pullPhoneSaves(titleId, serial) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("pull_phone_saves", { titleId, serial });
+  }
+  return { pulledFiles: [`saves\\${titleId}\\phone-backups\\${titleId}-20261208.zip`], latestArchivePath: `saves\\${titleId}\\phone-backups\\${titleId}-20261208.zip`, destinationDir: "phone-backups", message: "示例模式：已拉取手机最新导出存档" };
+}
+
+export async function pushSaveToPhone(titleId, gameTitle, serial, slot = null, archivePath = null) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("push_save_to_phone", { titleId, gameTitle, serial, slot, archivePath });
+  }
+  return { localArchivePath: archivePath || "win.zip", remotePath: "/sdcard/Android/media/pkg/import/castnx-import.zip", sizeBytes: 420_000, sha256Hex: "a".repeat(64), message: "示例模式：已校验推送存档至手机", phoneStepsHint: "请在手机游戏内点「≡ → Export or import the save… → Import」" };
+}
+
+export async function launchGameOnPhone(titleId, serial) {
+  if (IS_LIVE_TAURI) {
+    return tauriInvoke("launch_game_on_phone", { titleId, serial });
+  }
+  return true;
+}
+
+export async function openSaveDialog(defaultPath) {
+  if (IS_LIVE_TAURI && window.__TAURI__?.dialog?.save) {
+    return window.__TAURI__.dialog.save({ defaultPath, filters: [{ name: "CastNX Save ZIP", extensions: ["zip"] }] });
+  }
+  return null;
 }
 
 export async function launchWindowsGame(exePath, titleId) {

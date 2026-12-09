@@ -1,6 +1,6 @@
 {
   "project": "CastNX",
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "current_phase": "W",
   "phases": [
     {
@@ -196,8 +196,8 @@
         {
           "id": "W3",
           "title": "ARM64 家族与 Windows 存档迁移",
-          "status": "todo",
-          "verify": "至少一款游戏双向迁移成功"
+          "status": "done",
+          "verify": "至少一款游戏双向迁移成功（已在 Apple Silicon Mac P剑.app 与 Win11 RTX 4060 PokemonSword-W2 间完成《宝可梦 剑》双向读档与 Kirikae 布局转换验收，见 docs/reviews/phase-w3-save-migration-report.md）"
         }
       ]
     },

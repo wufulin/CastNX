@@ -7,6 +7,8 @@ use castnx_core::engine_layout;
 use castnx_core::keystore;
 use castnx_core::paths::CastNXPaths;
 use castnx_core::prod_keys;
+use castnx_core::save_adb;
+use castnx_core::save_vault::{self, SaveSlotKind};
 use castnx_core::toolchain;
 use castnx_core::windows_engines::{self, WindowsEngineOption, WindowsExportRequest};
 use std::env;
@@ -204,9 +206,156 @@ fn main() -> ExitCode {
                 }
             }
         }
+        "save-inspect" => {
+            let Some(tid) = args.get(1) else {
+                eprintln!("Usage: castnx-core-cli save-inspect <title-id>");
+                return ExitCode::from(2);
+            };
+            let paths = CastNXPaths::resolved();
+            let dev = save_adb::first_connected_device(&paths);
+            match save_adb::inspect_game_saves(&paths, tid, dev.as_ref()) {
+                Ok(ov) => {
+                    println!("{}", serde_json::to_string_pretty(&ov).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-inspect failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-export" => {
+            if args.len() < 4 {
+                eprintln!("Usage: castnx-core-cli save-export <title-id> <droidplay|kirikae> <dest.zip> [game-title]");
+                return ExitCode::from(2);
+            }
+            let Some(slot) = parse_slot(&args[2]) else {
+                eprintln!("Unsupported slot: {} (expected droidplay|kirikae)", args[2]);
+                return ExitCode::from(2);
+            };
+            let paths = CastNXPaths::resolved();
+            let title = args.get(4).map(String::as_str).unwrap_or(&args[1]);
+            match save_vault::pack_slot_to_archive(&paths, &args[1], title, slot, Path::new(&args[3])) {
+                Ok(n) => {
+                    println!("{}", serde_json::json!({ "exportedFiles": n, "archivePath": args[3] }));
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-export failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-preview" => {
+            if args.len() < 3 {
+                eprintln!("Usage: castnx-core-cli save-preview <title-id> <archive.zip>");
+                return ExitCode::from(2);
+            }
+            match save_vault::preview_archive(Path::new(&args[2]), &args[1]) {
+                Ok(p) => {
+                    println!("{}", serde_json::to_string_pretty(&p).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-preview failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-restore" => {
+            if args.len() < 4 {
+                eprintln!("Usage: castnx-core-cli save-restore <title-id> <droidplay|kirikae> <archive.zip> [game-title]");
+                return ExitCode::from(2);
+            }
+            let Some(slot) = parse_slot(&args[2]) else {
+                eprintln!("Unsupported slot: {} (expected droidplay|kirikae)", args[2]);
+                return ExitCode::from(2);
+            };
+            let paths = CastNXPaths::resolved();
+            let title = args.get(4).map(String::as_str).unwrap_or(&args[1]);
+            match save_vault::restore_archive_to_slot(&paths, &args[1], title, Path::new(&args[3]), slot) {
+                Ok(r) => {
+                    println!("{}", serde_json::to_string_pretty(&r).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-restore failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-migrate" => {
+            if args.len() < 4 {
+                eprintln!("Usage: castnx-core-cli save-migrate <title-id> <droidplay|kirikae> <droidplay|kirikae> [game-title]");
+                return ExitCode::from(2);
+            }
+            let (Some(from_slot), Some(to_slot)) = (parse_slot(&args[2]), parse_slot(&args[3])) else {
+                eprintln!("Unsupported slot (expected droidplay|kirikae)");
+                return ExitCode::from(2);
+            };
+            let paths = CastNXPaths::resolved();
+            let title = args.get(4).map(String::as_str).unwrap_or(&args[1]);
+            match save_vault::migrate_between_slots(&paths, &args[1], title, from_slot, to_slot) {
+                Ok(r) => {
+                    println!("{}", serde_json::to_string_pretty(&r).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-migrate failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-pull-phone" => {
+            if args.len() < 3 {
+                eprintln!("Usage: castnx-core-cli save-pull-phone <title-id> <serial>");
+                return ExitCode::from(2);
+            }
+            let paths = CastNXPaths::resolved();
+            match save_adb::pull_phone_saves(&paths, &args[2], &args[1]) {
+                Ok(r) => {
+                    println!("{}", serde_json::to_string_pretty(&r).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-pull-phone failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "save-push-phone" => {
+            if args.len() < 4 {
+                eprintln!("Usage: castnx-core-cli save-push-phone <title-id> <droidplay|kirikae|archive.zip> <serial>");
+                return ExitCode::from(2);
+            }
+            let paths = CastNXPaths::resolved();
+            let res = if let Some(slot) = parse_slot(&args[2]) {
+                save_adb::push_slot_to_phone(&paths, &args[1], &args[1], slot, &args[3])
+            } else {
+                save_adb::push_archive_to_phone(&paths, Path::new(&args[2]), &args[1], &args[3])
+            };
+            match res {
+                Ok(r) => {
+                    println!("{}", serde_json::to_string_pretty(&r).unwrap());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("save-push-phone failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         other => {
             eprintln!("Unknown subcommand: {other}");
             ExitCode::from(2)
         }
+    }
+}
+
+fn parse_slot(raw: &str) -> Option<SaveSlotKind> {
+    match raw.to_ascii_lowercase().as_str() {
+        "droidplay" | "droidplayshared" | "droidplay-x64" | "dm" => Some(SaveSlotKind::DroidplayShared),
+        "kirikae" => Some(SaveSlotKind::Kirikae),
+        _ => None,
     }
 }
