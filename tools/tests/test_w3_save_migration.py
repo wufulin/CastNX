@@ -38,7 +38,7 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
         )
         return json.loads(proc.stdout)
 
-    def test_bidirectional_droidplay_kirikae_and_portable_zip_roundtrip(self) -> None:
+    def test_droidplay_portable_zip_export_preview_and_restore_roundtrip(self) -> None:
         tid = "0100ABF008968000"
         with tempfile.TemporaryDirectory() as tmp:
             data_dir = Path(tmp) / "CastNX-Data"
@@ -60,7 +60,6 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
             # 1. Inspect local overview
             ov = self._run_cli(env, "save-inspect", tid)
             self.assertEqual(ov["droidplaySlot"]["fileCount"], 2)
-            self.assertEqual(ov["kirikaeSlot"]["fileCount"], 0)
 
             # 2. Export portable ZIP & verify Android/Mac standard saves/<TID>/ layout
             export_zip = Path(tmp) / "portable-v1.zip"
@@ -78,20 +77,14 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
             self.assertTrue(prev["hasDeviceSave"])
             self.assertEqual(prev["saveFileCount"], 2)
 
-            # 4. Migrate droidplay -> kirikae and verify exact SHA-256 in account-0000000070736e65
-            mig1 = self._run_cli(env, "save-migrate", tid, "droidplay", "kirikae", "Pokemon Sword")
-            self.assertEqual(mig1["migratedFileCount"], 2)
-            k_main = data_dir / "saves" / tid / "kirikae" / tid.lower() / "account-0000000070736e65" / "main"
-            self.assertTrue(k_main.is_file())
-            self.assertEqual(hashlib.sha256(k_main.read_bytes()).hexdigest(), hashlib.sha256(payload_v1).hexdigest())
-
-            # 5. Update Kirikae save & migrate back kirikae -> droidplay with automatic pre-restore backup
+            # 4. Overwrite local save & restore portable ZIP with automatic pre-restore backup
             payload_v2 = b"CastNX-PokemonSword-v2-win-updated" * 64
-            k_main.write_bytes(payload_v2)
-            mig2 = self._run_cli(env, "save-migrate", tid, "kirikae", "droidplay", "Pokemon Sword")
-            self.assertIsNotNone(mig2["preRestoreBackupPath"])
-            self.assertTrue(Path(mig2["preRestoreBackupPath"]).is_file())
-            self.assertEqual((dm_acct / "main").read_bytes(), payload_v2)
+            (dm_acct / "main").write_bytes(payload_v2)
+            res = self._run_cli(env, "save-restore", tid, "droidplay", str(export_zip), "Pokemon Sword")
+            self.assertIsNotNone(res["preRestoreBackupPath"])
+            self.assertTrue(Path(res["preRestoreBackupPath"]).is_file())
+            self.assertEqual(hashlib.sha256((dm_acct / "main").read_bytes()).hexdigest(), hashlib.sha256(payload_v1).hexdigest())
+            self.assertEqual((dm_dev / "device.dat").read_bytes(), dev_payload)
             self.assertFalse(dm_work.exists(), "Stale save.work/ must be removed on restore")
 
 

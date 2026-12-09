@@ -66,7 +66,7 @@ class PhaseW0W1Tests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertEqual(res.stdout.strip(), ENGINE.stamp_key(ROOT))
 
-    def test_w0_vulkan_and_kirikae_parsers(self) -> None:
+    def test_w0_vulkan_parsers(self) -> None:
         vk_sample = """
 Devices:
 ========
@@ -98,23 +98,6 @@ GPU1:
         self.assertTrue(exts["VK_EXT_mesh_shader"])
         self.assertFalse(exts["VK_KHR_dynamic_rendering"])
 
-        stats = W0.parse_kirikae_stats(
-            "10.0s: 300 frames, 30.0 fps (54.2 unthrottled), 98.5% native\n"
-            "20.0s: 295 frames, 29.5 fps (52.0 unthrottled), 99.1% native\n"
-        )
-        self.assertEqual(stats["sample_count"], 2)
-        self.assertEqual(stats["fps_min"], 29.5)
-        self.assertEqual(stats["fps_max"], 30.0)
-        self.assertEqual(stats["native_ratio_pct_p50"], 98.8)
-
-        v012_stats = W0.parse_kirikae_stats(
-            "kirikae: [  10s] 0 frames (0.0 fps, 0.0 without the limit, longest 0 ms), GPU: 3 submits; 1474560 native calls, 95711232 interpreted\n"
-            "kirikae: [  40s] 120 frames (12.0 fps, 18.5 without the limit, longest 90 ms), GPU: 4 submits; 8633344 native calls, 395687936 interpreted\n"
-        )
-        self.assertEqual(v012_stats["sample_count"], 2)
-        self.assertEqual(v012_stats["unthrottled_fps_p50"], 9.25)
-        self.assertAlmostEqual(v012_stats["native_ratio_pct_p50"], 1.83, places=2)
-
     def test_w0_record_and_honest_report_rendering(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
@@ -145,32 +128,6 @@ GPU1:
             self.assertIn("60.0 / 54.2 fps", md)
             # Unmeasured fields must remain explicitly "未测", never fabricated
             self.assertIn("未测", md)
-
-    def test_kirikae_friend_plugin_staging_is_idempotent(self) -> None:
-        sys.path.insert(0, str(ROOT / "tools" / "kirikae_plugins"))
-        import stage_plugin  # noqa: E402
-
-        with tempfile.TemporaryDirectory() as td:
-            d = Path(td)
-            fake_kirikae = d / "kirikae-0.1.2" / "kirikae.exe"
-            services_mod = fake_kirikae.parent / "runtime" / "crates" / "rt" / "src" / "services" / "mod.rs"
-            services_mod.parent.mkdir(parents=True)
-            fake_kirikae.write_bytes(b"MZ")
-            services_mod.write_text(
-                "use std::sync::Arc;\npub fn open(name: &str) -> Arc<dyn Service> {\n    unimplemented!()\n}\n",
-                encoding="utf-8",
-            )
-            out_dir = d / "staged"
-            stage_plugin.stage_plugin(fake_kirikae, out_dir)
-            first_mod = services_mod.read_text(encoding="utf-8")
-            self.assertIn("pub fn register(", first_mod)
-            self.assertTrue((out_dir / "src" / "lib.rs").is_file())
-            cargo = (out_dir / "Cargo.toml").read_text(encoding="utf-8")
-            self.assertNotIn("__KIRIKAE_RT_PATH__", cargo)
-            self.assertIn("runtime/crates/rt", cargo)
-            # Second invocation must remain strictly idempotent
-            stage_plugin.stage_plugin(fake_kirikae, out_dir)
-            self.assertEqual(services_mod.read_text(encoding="utf-8"), first_mod)
 
     def test_windows_shared_font_prefers_cjk_and_sets_default_dm_lang(self) -> None:
         win_script = ROOT / "engine" / "scripts" / "build_windows_x64_from_nsp.py"

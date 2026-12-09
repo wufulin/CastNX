@@ -8,11 +8,8 @@ Subcommands:
   profile [--out FILE]
       Inspect host OS/arch (enforcing D-008: Windows x64 only), GPU/Vulkan 1.3 + extensions,
       Rust/MSVC/.NET 10/Python/OpenSSL/ADB toolchains, and free disk space.
-  kirikae --kirikae EXE --input PATH --title-id TID --game-name NAME --out DIR [...]
-      Run Kirikae build (with short CARGO_TARGET_DIR & isolated KIRIKAE_SAVES) and optional
-      timed `KIRIKAE_STATS=1` capture, writing a structured JSON result.
-  record --engine <kirikae|totk-pc-recomp|mkw-recomp> --title-id TID --game-name NAME --out FILE [...]
-      Record real measured benchmark results from GUI/installer runs (TotK / MKW / Kirikae).
+  record --engine <totk-pc-recomp|mkw-recomp|droidplay-x64> --title-id TID --game-name NAME --out FILE [...]
+      Record real measured benchmark results from GUI/installer/host runs.
   render-report --in DIR --out MD
       Render a Markdown W0 benchmark report strictly from recorded JSON files.
 """
@@ -27,14 +24,13 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand_config as BC  # noqa: E402
 
-ALLOWED_ENGINES = ("kirikae", "totk-pc-recomp", "mkw-recomp", "droidplay-x64")
+ALLOWED_ENGINES = ("totk-pc-recomp", "mkw-recomp", "droidplay-x64")
 ALLOWED_STATUSES = ("playable", "in-game", "booted", "build-only", "failed")
 
 
@@ -122,58 +118,6 @@ def parse_vulkan_extensions(full_vulkaninfo: str) -> dict[str, bool]:
         "VK_EXT_external_memory_host": "VK_EXT_external_memory_host" in full_vulkaninfo,
         "VK_EXT_mesh_shader": "VK_EXT_mesh_shader" in full_vulkaninfo,
         "VK_KHR_dynamic_rendering": "VK_KHR_dynamic_rendering" in full_vulkaninfo,
-    }
-
-
-def parse_kirikae_stats(log_text: str) -> dict[str, Any]:
-    """Extract real FPS & native-call ratio samples from `KIRIKAE_STATS=1` output."""
-    fps_samples: list[float] = []
-    unthrottled_samples: list[float] = []
-    native_pct_samples: list[float] = []
-
-    fps_re = re.compile(r"(\d+(?:\.\d+)?)\s*fps", re.IGNORECASE)
-    unthrot_re = re.compile(
-        r"(?:(\d+(?:\.\d+)?)\s+without\s+the\s+limit|\((\d+(?:\.\d+)?)\s*unthrottled)",
-        re.IGNORECASE,
-    )
-    native_re = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*native", re.IGNORECASE)
-    calls_re = re.compile(r"(\d+)\s+native\s+calls?\s*,\s*(\d+)\s+interpreted", re.IGNORECASE)
-
-    for line in log_text.splitlines():
-        m_fps = fps_re.search(line)
-        if m_fps:
-            fps_samples.append(float(m_fps.group(1)))
-        m_un = unthrot_re.search(line)
-        if m_un:
-            val = m_un.group(1) or m_un.group(2)
-            if val is not None:
-                unthrottled_samples.append(float(val))
-        m_nat = native_re.search(line)
-        if m_nat:
-            native_pct_samples.append(float(m_nat.group(1)))
-        else:
-            m_calls = calls_re.search(line)
-            if m_calls:
-                native_calls = int(m_calls.group(1))
-                interp_calls = int(m_calls.group(2))
-                total = native_calls + interp_calls
-                if total > 0:
-                    native_pct_samples.append(round((native_calls / total) * 100.0, 2))
-
-    def _median(vals: list[float]) -> float | None:
-        if not vals:
-            return None
-        s = sorted(vals)
-        mid = len(s) // 2
-        return s[mid] if len(s) % 2 == 1 else round((s[mid - 1] + s[mid]) / 2.0, 2)
-
-    return {
-        "sample_count": len(fps_samples),
-        "fps_p50": _median(fps_samples),
-        "fps_min": min(fps_samples) if fps_samples else None,
-        "fps_max": max(fps_samples) if fps_samples else None,
-        "unthrottled_fps_p50": _median(unthrottled_samples),
-        "native_ratio_pct_p50": _median(native_pct_samples),
     }
 
 
@@ -319,106 +263,6 @@ def cmd_profile(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_kirikae(args: argparse.Namespace) -> int:
-    tid = BC.normalize_title_id(args.title_id)
-    out_dir = Path(args.out).resolve()
-    game_out = out_dir / "game"
-    game_out.mkdir(parents=True, exist_ok=True)
-
-    data_root = BC.data_root()
-    short_target = data_root / "build-work" / "kt"
-    save_dir = data_root / "saves" / tid / "kirikae"
-    short_target.mkdir(parents=True, exist_ok=True)
-    save_dir.mkdir(parents=True, exist_ok=True)
-
-    env = os.environ.copy()
-    env["CARGO_TARGET_DIR"] = str(short_target)
-    env["KIRIKAE_SAVES"] = str(save_dir)
-    env["CASTNX_DATA_DIR"] = str(data_root)
-
-    build_cmd = [args.kirikae, "build", args.input, "-o", str(game_out)]
-    if args.profile:
-        build_cmd.extend(["--profile", args.profile])
-    if args.plugin:
-        build_cmd.extend(["--plugin", args.plugin])
-
-    t0 = time.monotonic()
-    res = subprocess.run(
-        build_cmd,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    build_seconds = round(time.monotonic() - t0, 2)
-    (out_dir / "kirikae-build.log").write_text(res.stdout + "\n" + res.stderr, encoding="utf-8")
-
-    exe_path = game_out / ("game.exe" if os.name == "nt" else "game")
-    if not exe_path.is_file():
-        candidates = list(game_out.glob("*.exe")) if os.name == "nt" else []
-        exe_path = candidates[0] if candidates else exe_path
-    exe_size = exe_path.stat().st_size if exe_path.is_file() else None
-
-    stats_summary = None
-    status = "failed"
-    if res.returncode == 0 and exe_path.is_file():
-        status = "build-only"
-        if args.run_seconds > 0:
-            run_env = env.copy()
-            run_env["KIRIKAE_STATS"] = "1"
-            if args.stats_input:
-                run_env["KIRIKAE_INPUT"] = args.stats_input
-            try:
-                run_res = subprocess.run(
-                    [str(exe_path)],
-                    cwd=str(game_out),
-                    env=run_env,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=args.run_seconds,
-                    check=False,
-                )
-                run_log = run_res.stdout + "\n" + run_res.stderr
-            except subprocess.TimeoutExpired as exc:
-                out_s = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-                err_s = (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-                run_log = out_s + "\n" + err_s
-            (out_dir / "kirikae-run.log").write_text(run_log, encoding="utf-8")
-            stats_summary = parse_kirikae_stats(run_log)
-            if stats_summary["sample_count"] > 0:
-                status = "booted"
-
-    record = {
-        "schema": "castnx-w0-benchmark-record-v1",
-        "recorded_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "engine": "kirikae",
-        "title_id": tid,
-        "game_name": args.game_name,
-        "game_version": args.game_version,
-        "pgo_profile_used": bool(args.profile),
-        "build_returncode": res.returncode,
-        "build_seconds": build_seconds,
-        "exe_size_bytes": exe_size,
-        "peak_disk_gib": None,
-        "fps_p50": stats_summary["fps_p50"] if stats_summary else None,
-        "fps_min": stats_summary["fps_min"] if stats_summary else None,
-        "native_ratio_pct_p50": stats_summary["native_ratio_pct_p50"] if stats_summary else None,
-        "resolution": None,
-        "upscaler": None,
-        "status": status,
-        "save_layout": str(save_dir),
-        "notes": args.notes or "",
-    }
-    rec_path = out_dir / "benchmark.json"
-    rec_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote Kirikae W0 benchmark record to {rec_path}")
-    return 0 if res.returncode == 0 else res.returncode
-
-
 def cmd_record(args: argparse.Namespace) -> int:
     tid = BC.normalize_title_id(args.title_id)
     record = {
@@ -552,20 +396,6 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("profile", help="Probe host OS/arch, Vulkan 1.3 GPU, and Windows toolchains")
     sp.add_argument("--out", help="Optional output JSON path")
     sp.set_defaults(func=cmd_profile)
-
-    sk = sub.add_parser("kirikae", help="Benchmark Cor3Duo/kirikae build and optional KIRIKAE_STATS run")
-    sk.add_argument("--kirikae", required=True, help="Path to kirikae.exe")
-    sk.add_argument("--input", required=True, help="Decrypted dump folder or .dnsp path")
-    sk.add_argument("--title-id", required=True, help="16-hex Switch TitleID")
-    sk.add_argument("--game-name", required=True, help="Game display name")
-    sk.add_argument("--game-version", default=None)
-    sk.add_argument("--profile", default=None, help="Optional .profile path for 2nd PGO pass")
-    sk.add_argument("--plugin", default=None, help="Optional Kirikae --plugin crate directory")
-    sk.add_argument("--run-seconds", type=int, default=0, help="Optional timed KIRIKAE_STATS=1 run seconds")
-    sk.add_argument("--stats-input", default=None, help="Optional KIRIKAE_INPUT script")
-    sk.add_argument("--out", required=True, help="Output directory for build and benchmark.json")
-    sk.add_argument("--notes", default="")
-    sk.set_defaults(func=cmd_kirikae)
 
     sr = sub.add_parser("record", help="Record real measured W0 results into standardized JSON")
     sr.add_argument("--engine", required=True, choices=ALLOWED_ENGINES)

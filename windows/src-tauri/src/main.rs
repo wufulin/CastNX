@@ -31,7 +31,6 @@ fn main() {
             commands::export_save_archive,
             commands::preview_save_archive,
             commands::restore_save_archive,
-            commands::migrate_save_between_engines,
             commands::pull_phone_saves,
             commands::push_save_to_phone,
             commands::launch_game_on_phone,

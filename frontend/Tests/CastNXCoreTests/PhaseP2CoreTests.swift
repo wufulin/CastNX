@@ -286,26 +286,26 @@ final class PhaseP2CoreTests: XCTestCase {
         }
     }
 
-    func testSaveVaultRestoresWindowsKirikaeLayoutAndCleansSaveWork() async throws {
+    func testSaveVaultRestoresWindowsPortableArchiveAndCleansSaveWork() async throws {
         let fm = FileManager.default
-        let tmp = fm.temporaryDirectory.appendingPathComponent("castnx-w3-kirikae-mac-\(UUID().uuidString)", isDirectory: true)
+        let tmp = fm.temporaryDirectory.appendingPathComponent("castnx-w3-win-mac-\(UUID().uuidString)", isDirectory: true)
         let paths = CastNXPaths(root: tmp)
         try paths.ensureBaseDirectories()
         defer { try? fm.removeItem(at: tmp) }
 
         let tid = "0100ABF008968000"
-        let stage = tmp.appendingPathComponent("kirikae-src", isDirectory: true)
-        let kAcct = stage.appendingPathComponent("0100abf008968000/account-0000000070736e65", isDirectory: true)
-        let kDev = stage.appendingPathComponent("0100abf008968000/device-0000000000000000", isDirectory: true)
-        try fm.createDirectory(at: kAcct, withIntermediateDirectories: true)
-        try fm.createDirectory(at: kDev, withIntermediateDirectories: true)
-        try Data("win-kirikae-main".utf8).write(to: kAcct.appendingPathComponent("main"))
-        try Data("win-kirikae-dev".utf8).write(to: kDev.appendingPathComponent("device.bin"))
+        let stage = tmp.appendingPathComponent("win-src", isDirectory: true)
+        let acctSrc = stage.appendingPathComponent("saves/\(tid)", isDirectory: true)
+        let devSrc = stage.appendingPathComponent("saves/\(tid)_device", isDirectory: true)
+        try fm.createDirectory(at: acctSrc, withIntermediateDirectories: true)
+        try fm.createDirectory(at: devSrc, withIntermediateDirectories: true)
+        try Data("win-droidplay-main".utf8).write(to: acctSrc.appendingPathComponent("main"))
+        try Data("win-droidplay-dev".utf8).write(to: devSrc.appendingPathComponent("device.bin"))
 
-        let zipURL = tmp.appendingPathComponent("kirikae-0100ABF008968000.zip")
+        let zipURL = tmp.appendingPathComponent("win-\(tid).zip")
         let zipRes = await SystemCommandRunner().run(
             executable: "/usr/bin/zip",
-            arguments: ["-rq", zipURL.path, "0100abf008968000"],
+            arguments: ["-rq", zipURL.path, "saves"],
             workingDirectory: stage,
             timeoutSeconds: 30
         )
@@ -325,8 +325,8 @@ final class PhaseP2CoreTests: XCTestCase {
         XCTAssertEqual(report.restoredFileCount, 2)
         let acctDir = try paths.macAccountSaveDirectory(for: tid)
         let devDir = try paths.macDeviceSaveDirectory(for: tid)
-        XCTAssertEqual(try Data(contentsOf: acctDir.appendingPathComponent("main")), Data("win-kirikae-main".utf8))
-        XCTAssertEqual(try Data(contentsOf: devDir.appendingPathComponent("device.bin")), Data("win-kirikae-dev".utf8))
+        XCTAssertEqual(try Data(contentsOf: acctDir.appendingPathComponent("main")), Data("win-droidplay-main".utf8))
+        XCTAssertEqual(try Data(contentsOf: devDir.appendingPathComponent("device.bin")), Data("win-droidplay-dev".utf8))
         XCTAssertFalse(fm.fileExists(atPath: workDir.path), "Stale save.work/ must be cleared on restore")
     }
 }

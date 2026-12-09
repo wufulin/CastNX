@@ -11,8 +11,7 @@ use castnx_core::paths::CastNXPaths;
 use castnx_core::prod_keys::{self, ProdKeysValidationResult};
 use castnx_core::save_adb::{self, GameSaveOverview, PhonePullReport, SaveTransferReport};
 use castnx_core::save_vault::{
-    self, SaveArchivePreview, SaveMigrationReport, SaveRestoreReport, SaveSlotKind,
-    SaveSnapshotRecord,
+    self, SaveArchivePreview, SaveRestoreReport, SaveSlotKind, SaveSnapshotRecord,
 };
 use castnx_core::storage::{
     self, GameStorageSurvey, StorageDeletablePartId, StorageFreeResult,
@@ -461,18 +460,6 @@ pub fn restore_save_archive(
 }
 
 #[tauri::command]
-pub fn migrate_save_between_engines(
-    state: State<'_, AppState>,
-    title_id: String,
-    game_title: String,
-    from_slot: SaveSlotKind,
-    to_slot: SaveSlotKind,
-) -> Result<SaveMigrationReport, String> {
-    save_vault::migrate_between_slots(&state.paths, &title_id, &game_title, from_slot, to_slot)
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 pub fn pull_phone_saves(
     state: State<'_, AppState>,
     title_id: String,
@@ -569,9 +556,6 @@ pub fn launch_windows_game(
                 manifest_lang.unwrap_or_else(brand::detect_default_dm_lang),
             );
         }
-    } else if let Ok(save_dir) = state.paths.kirikae_save_dir(&title_id) {
-        let _ = fs::create_dir_all(&save_dir);
-        cmd.env("KIRIKAE_SAVES", save_dir);
     }
     cmd.spawn()
         .map(|_| ())

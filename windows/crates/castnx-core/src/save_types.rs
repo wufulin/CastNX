@@ -8,22 +8,18 @@ use thiserror::Error;
 pub enum SaveSlotKind {
     /// Four-platform shared `DM_SAVE` (`saves/<TID>/save/` + optional `save_device/`).
     DroidplayShared,
-    /// `Cor3Duo/kirikae` isolated `KIRIKAE_SAVES` (`saves/<TID>/kirikae/<tid_lower>/account-*/`).
-    Kirikae,
 }
 
 impl SaveSlotKind {
     pub fn display_label(self) -> &'static str {
         match self {
             Self::DroidplayShared => "droidplay-x64（四端同源 DM_SAVE）",
-            Self::Kirikae => "Kirikae 通用 AOT（KIRIKAE_SAVES）",
         }
     }
 
     pub fn short_slug(self) -> &'static str {
         match self {
             Self::DroidplayShared => "droidplay",
-            Self::Kirikae => "kirikae",
         }
     }
 }
@@ -85,18 +81,6 @@ pub struct SaveRestoreReport {
     pub message: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SaveMigrationReport {
-    pub from_slot: SaveSlotKind,
-    pub to_slot: SaveSlotKind,
-    pub migrated_file_count: usize,
-    pub transfer_archive_path: String,
-    pub pre_restore_backup_path: Option<String>,
-    pub destination_dir: String,
-    pub message: String,
-}
-
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum SaveVaultError {
     #[error("无效的 TitleID：{0}")]
@@ -109,8 +93,6 @@ pub enum SaveVaultError {
     ArchiveEmpty,
     #[error("本地存档目录为空，请先运行游戏并存档")]
     SourceSaveEmpty,
-    #[error("源引擎与目标引擎相同，无需迁移")]
-    SameSlotMigration,
     #[error("存档文件操作失败：{0}")]
     Io(String),
 }
@@ -169,28 +151,7 @@ pub(crate) fn classify_archive_entry<'a>(raw_name: &'a str, tid: &str) -> Classi
             }
         }
     }
-    // Kirikae layout: `<tid_lower>/account-<hex>/...` or `kirikae/<tid_lower>/account-<hex>/...`
-    let kirikae_trimmed = strip_prefix_case_insensitive(trimmed, "kirikae/").unwrap_or(trimmed);
     let prefix_tid = format!("{tid}/");
-    let after_tid = strip_prefix_case_insensitive(kirikae_trimmed, &prefix_tid)
-        .unwrap_or(kirikae_trimmed);
-    if let Some((seg, rest)) = after_tid.split_once('/') {
-        let seg_low = seg.to_ascii_lowercase();
-        if seg_low.starts_with("account-") {
-            return ClassifiedEntry {
-                rel_path: rest,
-                is_device: false,
-                layout_label: "Kirikae 引擎布局 (account-*)",
-            };
-        }
-        if seg_low.starts_with("device-") {
-            return ClassifiedEntry {
-                rel_path: rest,
-                is_device: true,
-                layout_label: "Kirikae 引擎布局 (device-*)",
-            };
-        }
-    }
     if let Some(rest) = strip_prefix_case_insensitive(trimmed, "save_device/") {
         return ClassifiedEntry {
             rel_path: rest,

@@ -15,17 +15,15 @@ use thiserror::Error;
 pub const TOTK_TITLE_ID: &str = "0100F2C0115B6000";
 pub const MKW_SWITCH2_TITLE_ID: &str = "0400C3F00006E000";
 
-/// Permissive Windows x64 engines modeled in CastNX W1/W2 (`docs/04-windows-spec.md` §2).
+/// Permissive Windows x64 engines modeled in CastNX (`docs/04-windows-spec.md` §2 & D-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WindowsEngineOption {
-    /// Cor3Duo/kirikae — Generic Switch 1 AOT (Rust + Cranelift, MIT OR Apache-2.0).
-    Kirikae,
     /// valentderah/totk-pc-recomp — Tuned TotK 1.1.0 / 1.2.1 / 1.4.3 (MIT).
     TotkPcRecomp,
     /// adriadam10/mkw-recomp — Tuned Mario Kart World Switch 2 1.0.0 / 1.8.0 / 1.9.0 (MIT).
     MkwRecomp,
-    /// enjoyerofslop/droidplay-core x64 host (dynarmic 0BSD + MIT) — Phase W2 four-platform unified.
+    /// enjoyerofslop/droidplay-core x64 host (dynarmic 0BSD + MIT) — four-platform unified default.
     DroidplayX64,
 }
 
@@ -64,21 +62,6 @@ pub struct WindowsEngineDescriptor {
 impl WindowsEngineOption {
     pub fn descriptor(self) -> WindowsEngineDescriptor {
         match self {
-            Self::Kirikae => WindowsEngineDescriptor {
-                id: self,
-                display_name: "Kirikae 通用 AOT（Rust + Cranelift）".into(),
-                short_name: "Kirikae 通用".into(),
-                repository_slug: "Cor3Duo/kirikae".into(),
-                spdx_license: "MIT OR Apache-2.0".into(),
-                is_tuned: false,
-                availability: EngineAvailability::ReadyForW0W1,
-                supported_generation: Some(SwitchGeneration::Switch1),
-                accepted_inputs: "已解密 exefs/+romfs/ 目录或 .dnsp（暂仅本体，不支持更新/DLC）".into(),
-                save_badge: "独立存档 · 存档中心支持双向迁移".into(),
-                shares_save_with_android: false,
-                peak_disk_gib: 12,
-                notes: "需要 Rust + MSVC 链接器 + Vulkan 1.3；支持运行后基于 .profile 二次补编消除解释器回退".into(),
-            },
             Self::TotkPcRecomp => WindowsEngineDescriptor {
                 id: self,
                 display_name: "TotK Recomp 单作特调（王国之泪）".into(),
@@ -129,7 +112,6 @@ impl WindowsEngineOption {
 
     pub fn dir_slug(self) -> &'static str {
         match self {
-            Self::Kirikae => "kirikae",
             Self::TotkPcRecomp => "totk-pc-recomp",
             Self::MkwRecomp => "mkw-recomp",
             Self::DroidplayX64 => "droidplay-x64",
@@ -155,16 +137,13 @@ pub fn tuned_windows_engines(title_id: &str) -> Vec<WindowsEngineOption> {
 /// Returns all Windows engine descriptors to display in the Export Page engine drawer for `title_id`.
 pub fn available_windows_engines(
     title_id: &str,
-    generation: SwitchGeneration,
+    _generation: SwitchGeneration,
 ) -> Vec<WindowsEngineDescriptor> {
     let mut options = Vec::new();
     for tuned in tuned_windows_engines(title_id) {
         options.push(tuned.descriptor());
     }
     options.push(WindowsEngineOption::DroidplayX64.descriptor());
-    if generation == SwitchGeneration::Switch1 {
-        options.push(WindowsEngineOption::Kirikae.descriptor());
-    }
     options
 }
 
@@ -207,7 +186,6 @@ pub struct WindowsExportRequest {
     pub requires_prod_keys: bool,
     pub platforms: Vec<PlatformTarget>,
     pub windows_engine: Option<WindowsEngineOption>,
-    pub kirikae_profile_path: Option<String>,
     pub android_export_only: bool,
     pub android_external_romfs: bool,
     pub target_device_serial: Option<String>,
@@ -283,120 +261,6 @@ pub fn build_command_plan(
             env_overrides.insert("PYTHONIOENCODING".into(), "utf-8".into());
 
             match engine {
-                WindowsEngineOption::Kirikae => {
-                    let kirikae_bin = tools
-                        .kirikae_path
-                        .clone()
-                        .unwrap_or_else(|| {
-                            paths
-                                .x64_engine_dir("kirikae")
-                                .join(if cfg!(target_os = "windows") { "kirikae.exe" } else { "kirikae" })
-                                .to_string_lossy()
-                                .to_string()
-                        });
-                    // Short Cargo target dir prevents MSVC 260-char path failures (Cor3Duo/kirikae README)
-                    env_overrides.insert(
-                        "CARGO_TARGET_DIR".into(),
-                        paths.kirikae_short_target_dir().to_string_lossy().to_string(),
-                    );
-                    if let Ok(save_dir) = paths.kirikae_save_dir(&tid) {
-                        env_overrides.insert(
-                            "KIRIKAE_SAVES".into(),
-                            save_dir.to_string_lossy().to_string(),
-                        );
-                    }
-                    if let Ok(work) = paths.game_build_work_dir(&tid) {
-                        env_overrides.insert(
-                            "KIRIKAE_PIPELINE_CACHE".into(),
-                            work.join("kirikae-pipeline.cache")
-                                .to_string_lossy()
-                                .to_string(),
-                        );
-                    }
-                    inject_dotnet_env(tools, paths, &mut env_overrides);
-
-                    let src_path = Path::new(&request.source_path);
-                    let is_direct_kirikae = src_path
-                        .extension()
-                        .and_then(|e| e.to_str())
-                        .is_some_and(|e| e.eq_ignore_ascii_case("dnsp"))
-                        || src_path.join("exefs").is_dir()
-                        || src_path.join("ExeFS").is_dir();
-                    let wrapper_script = repo_root.join("tools").join("windows_kirikae_build.py");
-
-                    let (executable, args, working_dir) = if !is_direct_kirikae
-                        && wrapper_script.is_file()
-                        && tools.python_path.is_some()
-                    {
-                        let mut wargs = vec![
-                            "-B".into(),
-                            wrapper_script.to_string_lossy().to_string(),
-                            "--kirikae".into(),
-                            kirikae_bin,
-                            "--input".into(),
-                            request.source_path.clone(),
-                            "--out".into(),
-                            out_dir.to_string_lossy().to_string(),
-                            "--title-id".into(),
-                            tid.clone(),
-                            "--repo-root".into(),
-                            repo_root.to_string_lossy().to_string(),
-                            "--auto-profile".into(),
-                        ];
-                        if paths.prod_keys_file().is_file() {
-                            wargs.push("--keys".into());
-                            wargs.push(paths.prod_keys_file().to_string_lossy().to_string());
-                        }
-                        if let Some(dn) = tools.dotnet_path.as_deref() {
-                            wargs.push("--dotnet".into());
-                            wargs.push(dn.to_string());
-                        }
-                        if let Some(profile) = request
-                            .kirikae_profile_path
-                            .as_deref()
-                            .filter(|s| !s.trim().is_empty())
-                        {
-                            wargs.push("--profile".into());
-                            wargs.push(profile.to_string());
-                        }
-                        (
-                            tools.python_path.clone().unwrap(),
-                            wargs,
-                            repo_root.to_string_lossy().to_string(),
-                        )
-                    } else {
-                        let mut kargs = vec![
-                            "build".into(),
-                            request.source_path.clone(),
-                            "-o".into(),
-                            out_dir.to_string_lossy().to_string(),
-                        ];
-                        if let Some(profile) = request
-                            .kirikae_profile_path
-                            .as_deref()
-                            .filter(|s| !s.trim().is_empty())
-                        {
-                            kargs.push("--profile".into());
-                            kargs.push(profile.to_string());
-                        }
-                        (
-                            kirikae_bin,
-                            kargs,
-                            paths.x64_engine_dir("kirikae").to_string_lossy().to_string(),
-                        )
-                    };
-
-                    Ok(PlannedCommand {
-                        platform,
-                        executable,
-                        arguments: args,
-                        env_overrides,
-                        output_dir: out_dir.to_string_lossy().to_string(),
-                        working_dir,
-                        reused_seed: false,
-                        summary: format!("Kirikae AOT 编译 → {}", out_dir.display()),
-                    })
-                }
                 WindowsEngineOption::TotkPcRecomp => {
                     let setup_bin = tools.totk_setup_path.clone().unwrap_or_else(|| {
                         paths
@@ -686,7 +550,6 @@ mod tests {
             requires_prod_keys: true,
             platforms: vec![PlatformTarget::WindowsX64],
             windows_engine: Some(WindowsEngineOption::DroidplayX64),
-            kirikae_profile_path: None,
             android_export_only: true,
             android_external_romfs: false,
             target_device_serial: None,
@@ -704,23 +567,22 @@ mod tests {
     }
 
     #[test]
-    fn kirikae_and_android_command_plans_preserve_isolation() {
+    fn android_and_tuned_command_plans_preserve_isolation() {
         let paths = CastNXPaths::new("/tmp/castnx-win-test");
         let tools = ResolvedWindowsToolchains {
             python_path: Some("/usr/bin/python3".into()),
-            kirikae_path: Some("C:\\CastNX\\kirikae.exe".into()),
+            totk_setup_path: Some("C:\\CastNX\\TotK-Setup.exe".into()),
             dex_template_path: Some("/repo/tools/dex_template/classes.dex".into()),
             ..Default::default()
         };
         let req = WindowsExportRequest {
-            title_id: "0100A3501946E000".into(),
-            display_name: "OCTOPATH TRAVELER II".into(),
-            source_path: "D:\\Dumps\\OT2".into(),
+            title_id: TOTK_TITLE_ID.into(),
+            display_name: "Tears of the Kingdom".into(),
+            source_path: "D:\\Dumps\\TotK".into(),
             switch_generation: SwitchGeneration::Switch1,
             requires_prod_keys: true,
             platforms: vec![PlatformTarget::WindowsX64, PlatformTarget::Android],
-            windows_engine: Some(WindowsEngineOption::Kirikae),
-            kirikae_profile_path: Some("D:\\Dumps\\game.profile".into()),
+            windows_engine: Some(WindowsEngineOption::TotkPcRecomp),
             android_export_only: false,
             android_external_romfs: true,
             target_device_serial: Some("FINDX10".into()),
@@ -732,9 +594,7 @@ mod tests {
         let win_plan =
             build_command_plan(PlatformTarget::WindowsX64, &req, &paths, Path::new("/repo"), &tools)
                 .unwrap();
-        assert!(win_plan.arguments.contains(&"--profile".to_string()));
-        assert!(win_plan.env_overrides.contains_key("CARGO_TARGET_DIR"));
-        assert!(win_plan.env_overrides["KIRIKAE_SAVES"].contains("0100A3501946E000"));
+        assert!(win_plan.executable.ends_with("TotK-Setup.exe"));
 
         let and_plan =
             build_command_plan(PlatformTarget::Android, &req, &paths, Path::new("/repo"), &tools)
@@ -746,42 +606,18 @@ mod tests {
             and_plan.env_overrides.get("CASTNX_DEX_TEMPLATE").map(String::as_str),
             Some("/repo/tools/dex_template/classes.dex")
         );
-
-        // When repo_root has tools/windows_kirikae_build.py and input is not an exefs/ dump,
-        // Kirikae plan routes through the auto-decrypt wrapper.
-        let tmp_repo = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(tmp_repo.path().join("tools")).unwrap();
-        std::fs::write(
-            tmp_repo.path().join("tools").join("windows_kirikae_build.py"),
-            "# stub\n",
-        )
-        .unwrap();
-        let wrapped = build_command_plan(
-            PlatformTarget::WindowsX64,
-            &req,
-            &paths,
-            tmp_repo.path(),
-            &tools,
-        )
-        .unwrap();
-        assert_eq!(wrapped.executable, "/usr/bin/python3");
-        assert!(wrapped
-            .arguments
-            .iter()
-            .any(|a| a.ends_with("windows_kirikae_build.py")));
-        assert!(wrapped.arguments.contains(&"--auto-profile".to_string()));
     }
 
     #[test]
     fn cross_arch_save_warning_triggers_accurately() {
         assert!(should_show_cross_arch_save_warning(
-            WindowsEngineOption::Kirikae,
+            WindowsEngineOption::TotkPcRecomp,
             true,
             true,
             false
         ));
         assert!(!should_show_cross_arch_save_warning(
-            WindowsEngineOption::Kirikae,
+            WindowsEngineOption::TotkPcRecomp,
             true,
             false,
             false

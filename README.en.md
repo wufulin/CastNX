@@ -31,12 +31,12 @@ Instead of rewriting engines, it integrates existing open-source projects via a 
 | Engine family | Platforms | Base |
 |---|---|---|
 | **ARM64**: the game's own code runs natively; only a few instructions are rewritten at build time | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT, nxnative + Android port) + CastNX 18-patch queue |
-| **x86-64**: x86 CPUs cannot execute ARM64, so the code is recompiled | Windows 11 x64 (no WoA) | **droidplay-core x64 host** (`dynarmic` JIT, 0BSD + MIT, **four-platform unified**); [kirikae](https://github.com/Cor3Duo/kirikae) (generic AOT, MIT OR Apache-2.0); per-game [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp), [mkw-recomp](https://github.com/adriadam10/mkw-recomp) (MIT) |
+| **x86-64**: x86 CPUs cannot execute ARM64, so the code is recompiled | Windows 11 x64 (no WoA) | **droidplay-core x64 host** (`dynarmic` JIT, 0BSD + MIT, **four-platform unified**); per-game [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp), [mkw-recomp](https://github.com/adriadam10/mkw-recomp) (MIT) |
 
 **Key highlights:**
 - **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM `frontend/`) and Windows 11 x64 (Tauri 2 + pure-Rust `castnx-core` + zero-bundle `windows/ui/`) generate Swift / Rust / CSS tokens from [design/tokens.json](design/tokens.json) with full keyboard & gamepad navigation.
 - **Strict brand & data isolation:** Dedicated `io.github.wufulin.castnx.*` identifiers, isolated data roots, mandatory signing-key backup gate (D-004), and save-locked `FreeSpaceView` storage cleanup — never touching NX2Apple, S2Arm, or DroidPlay data.
-- **Cross-platform & cross-engine save migration:** Portable ZIP roundtrip across macOS, Android, and Windows 11 (including `droidplay-x64` ↔ `Kirikae` layout conversion) with pre-restore preview and automatic rollback snapshots.
+- **Cross-platform save interoperability:** Portable ZIP roundtrip across macOS, Android, and Windows 11 (`droidplay-x64` shared `DM_SAVE`) with pre-restore preview and automatic rollback snapshots.
 
 ---
 
@@ -51,9 +51,8 @@ All **28 / 28** planned roadmap items are complete and verified on physical hard
 | **iOS shared shell** (iOS 26+) | iPhone 15 (Apple A16 GPU) | *OCTOPATH TRAVELER II* over USB-C with real-time GPU `BC → ASTC` transcoding, steady `58.0 fps`, `0` audio underruns, `0` errors | [Phase I](docs/reviews/phase-i-ios-shell-report.md) |
 | **Windows 11 x64** (`droidplay-x64` unified) | NVIDIA RTX 4060 Laptop GPU | *Pokémon Sword* v1.3.2+DLC locked `30.0 fps` at 1080p, `143` pipelines `0` failures, `0` WASAPI underruns; Mac ↔ Win11 live save roundtrip; also builds JDK-free Android APKs without a Mac | [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
 | **Windows 11 x64** (`totk-pc-recomp v0.5.3-rc1`) | NVIDIA RTX 4060 Laptop GPU | *Tears of the Kingdom* 1.4.3 base+update `.nsz` native unpack & headless build (`1,841.54 s`, `49.52 GiB` peak), `52.1 fps` mean / `41.2 fps` 1% low at `1920×1200`, DLSS `310.9.1` | [W0](docs/reviews/phase-w0-benchmark-report.md) |
-| **Windows 11 x64** (`kirikae v0.1.2` + MIT plugin) | NVIDIA RTX 4060 Laptop GPU | *Pokémon Sword* 1080p first frame presented, `27.14 s` hot rebuild & `100.0%` native PGO (steady gameplay awaits upstream event-handle fix) | [W0](docs/reviews/phase-w0-benchmark-report.md) |
 
-> Note: Adreno/Turnip and Switch 2 `mkw-recomp` (`VK_EXT_mesh_shader=true` confirmed on RTX 4060) remain honestly marked untested pending corresponding test hardware / owned Switch 2 game dumps.
+> Note: The early generic AOT candidate `kirikae` was retired after live benchmarking in favor of the unified `droidplay-x64` host (see [decision D-011](docs/05-decision-log.md)); Adreno/Turnip and Switch 2 `mkw-recomp` (`VK_EXT_mesh_shader=true` confirmed on RTX 4060) remain honestly marked untested pending corresponding test hardware / owned Switch 2 game dumps.
 
 ---
 
@@ -99,7 +98,7 @@ cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
 
 ## Acknowledgements
 
-[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) · [Tauri](https://github.com/tauri-apps/tauri) · [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) · [Tauri](https://github.com/tauri-apps/tauri) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## License
 

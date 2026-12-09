@@ -18,7 +18,6 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 | nx2android (`nxnative/` subtree only) | [shirai91/nx2android](https://github.com/shirai91/nx2android) | MIT (subtree) | `mkapk.py`, `apksign.py` for JDK-free packaging (P2). **The rest of the repo has no license and is not used** |
 | libadrenotools | [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools) | BSD-2-Clause | Custom Vulkan driver loading on Adreno (via droidplay-core) |
 | liblinkernsbypass | [bylaws/liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass) | BSD-2-Clause | Android Bionic linker namespace bypass (via libadrenotools) |
-| kirikae | [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae) | MIT OR Apache-2.0 | Windows x64 generic engine candidate |
 | totk-pc-recomp | [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) | MIT | Windows per-game engine |
 | mkw-recomp | [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) | MIT | Windows per-game engine (downloads NVIDIA `nvdisasm`/`ptxas` under NVIDIA's license on the user's machine) |
 | dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Windows 11 x64 `droidplay-core` host A64→x64 JIT recompiler (W2, with bundled MIT/BSD externals: fmt, mcl, robin-map, xbyak, zydis) |

@@ -17,7 +17,6 @@ import {
   launchWindowsGame,
   listenBuildEvents,
   listenNativeDrop,
-  migrateSaveBetweenEngines,
   openPathPicker,
   openSaveDialog,
   previewSaveArchive,
@@ -205,8 +204,8 @@ async function openPreflight() {
   const report = await probeHostAndToolchains(cfg.windowsSelected, cfg.androidSelected, cfg.windowsEngine);
   const items = [...(report.components || [])];
 
-  // Switch 2 is keyless; Switch 1 checks prod.keys unless decrypted/Kirikae-only
-  const needsKeys = game.requiresProdKeys && !(cfg.windowsSelected && !cfg.androidSelected && game.hasKirikaeDirectInput);
+  // Switch 2 is keyless; Switch 1 checks prod.keys when encrypted containers are used
+  const needsKeys = Boolean(game.requiresProdKeys);
   if (game.switchGeneration === "switch2") {
     items.push({ id: "keys", name: "游戏密钥（Switch 2）", isReady: true, detail: "Switch 2 游戏免 prod.keys，直接通过" });
   } else if (needsKeys) {
@@ -350,7 +349,6 @@ async function launchExportSession() {
         requiresProdKeys: Boolean(game.requiresProdKeys),
         platforms,
         windowsEngine: cfg.windowsEngine,
-        kirikaeProfilePath: null,
         androidExportOnly: cfg.androidExportOnly,
         androidExternalRomfs: cfg.externalRomfs,
         targetDeviceSerial: state.adb?.device?.serial || null,
@@ -600,8 +598,8 @@ document.addEventListener("click", async (ev) => {
       }
       case "save-export-slot": {
         const game = state.selectedGame;
-        const slot = target.dataset.slot;
-        const dest = await openSaveDialog(`${game.titleId}-${slot === "kirikae" ? "kirikae" : "win"}-save.zip`);
+        const slot = target.dataset.slot || "droidplayShared";
+        const dest = await openSaveDialog(`${game.titleId}-win-save.zip`);
         if (dest) {
           const n = await exportSaveArchive(game.titleId, game.title, slot, dest);
           state.modal.bannerOk = `已导出 ${n} 个存档文件至 ${dest}`;
@@ -611,14 +609,6 @@ document.addEventListener("click", async (ev) => {
           state.modal.bannerOk = "示例模式：已导出跨端通用存档 .zip";
           render();
         }
-        break;
-      }
-      case "save-migrate": {
-        const game = state.selectedGame;
-        const rep = await migrateSaveBetweenEngines(game.titleId, game.title, target.dataset.from, target.dataset.to);
-        state.modal.bannerOk = rep.message;
-        state.modal.bannerErr = null;
-        await openSaveCenterModal(true);
         break;
       }
       case "save-pick-import": {

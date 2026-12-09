@@ -32,7 +32,6 @@ pub struct PhoneSaveRemoteEntry {
 pub struct GameSaveOverview {
     pub title_id: String,
     pub droidplay_slot: SaveSlotStats,
-    pub kirikae_slot: SaveSlotStats,
     pub phone_connected: bool,
     pub phone_device_name: Option<String>,
     pub phone_serial: Option<String>,
@@ -64,7 +63,7 @@ pub struct SaveTransferReport {
     pub phone_steps_hint: String,
 }
 
-/// Returns full local (`droidplay-x64` + `Kirikae`) + connected Android phone save overview.
+/// Returns full local (`droidplay-x64`) + connected Android phone save overview.
 pub fn inspect_game_saves(
     paths: &CastNXPaths,
     title_id: &str,
@@ -76,7 +75,6 @@ pub fn inspect_game_saves(
         .map_err(|_| SaveVaultError::InvalidTitleId(title_id.into()))?;
 
     let droidplay_slot = save_vault::inspect_slot(paths, &tid, SaveSlotKind::DroidplayShared)?;
-    let kirikae_slot = save_vault::inspect_slot(paths, &tid, SaveSlotKind::Kirikae)?;
     let snapshots = save_vault::list_snapshots(paths, &tid);
 
     let mut phone_installed = false;
@@ -117,13 +115,12 @@ pub fn inspect_game_saves(
 
     let interoperability_note = format!(
         "Windows droidplay-x64 与 Mac / iOS / Android 共用 saves/{tid}/save/（四端同源）；\
-         Kirikae 与特调引擎存档可通过本中心一键双向转换为通用 .zip 并自动写入回滚备份。"
+         单作特调引擎存档可通过通用 .zip 在本中心导入导出，覆盖前自动写入回滚备份。"
     );
 
     Ok(GameSaveOverview {
         title_id: tid,
         droidplay_slot,
-        kirikae_slot,
         phone_connected: device.is_some(),
         phone_device_name: device.map(|d| d.display_name.clone()),
         phone_serial: device.map(|d| d.serial.clone()),
@@ -220,7 +217,7 @@ pub fn pull_phone_saves(
     })
 }
 
-/// Snapshots a Windows save slot (`DroidplayShared` or `Kirikae`) and pushes it to Android `import/`.
+/// Snapshots a Windows save slot (`DroidplayShared`) and pushes it to Android `import/`.
 pub fn push_slot_to_phone(
     paths: &CastNXPaths,
     title_id: &str,

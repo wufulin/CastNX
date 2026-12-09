@@ -31,12 +31,12 @@
 | 引擎家族 | 平台 | 底座 |
 |---|---|---|
 | **ARM64 家族**：游戏代码原生执行，构建期只改写少量指令 | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT，nxnative + Android 移植）+ CastNX 18 项补丁队列 |
-| **x86-64 家族**：x86 处理器不能执行 ARM64 代码，只能重编译 | Windows 11 x64（不支持 WoA） | **droidplay-core x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**）；[kirikae](https://github.com/Cor3Duo/kirikae)（通用 AOT，MIT 或 Apache-2.0）；单作特调 [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)、[mkw-recomp](https://github.com/adriadam10/mkw-recomp)（MIT） |
+| **x86-64 家族**：x86 处理器不能执行 ARM64 代码，只能重编译 | Windows 11 x64（不支持 WoA） | **droidplay-core x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**）；单作特调 [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)、[mkw-recomp](https://github.com/adriadam10/mkw-recomp)（MIT） |
 
 **核心特点**：
 - **双原生桌面启动器，一套设计真源**：macOS（SwiftPM 四层架构 `frontend/`）与 Windows 11 x64（Tauri 2 + 纯 Rust `castnx-core` + 零打包前端 `windows/`）共享 [design/tokens.json](design/tokens.json)，自动生成 Swift / Rust / CSS Token，支持键盘与手柄导航。
 - **独立品牌与数据隔离**：全链路使用 `io.github.wufulin.castnx.*`、独立数据目录、私有签名密钥（D-004 强制备份门禁）与锁保护的 `FreeSpaceView` 空间清理，不触碰 NX2Apple / S2Arm / DroidPlay 的任何数据。
-- **跨端与跨引擎存档互通**：支持 Mac ↔ Android ↔ Windows 11（含 `droidplay-x64` ↔ `Kirikae` 布局转换）的便携 ZIP 双向迁移、覆盖前预览与自动 `pre-restore` 回滚快照。
+- **跨端存档互通**：支持 Mac ↔ Android ↔ Windows 11（`droidplay-x64` 四端同源 `DM_SAVE`）的便携 ZIP 双向迁移、覆盖前预览与自动 `pre-restore` 回滚快照。
 
 ---
 
@@ -51,9 +51,8 @@
 | **iOS 共享壳**（iOS 26+） | iPhone 15（Apple A16 GPU） | 《歧路旅人 2》USB-C 推包进局，实时 GPU `BC → ASTC` 转码，稳态 `58.0 fps`、`0` 音频欠载、`0` 报错 | [Phase I](docs/reviews/phase-i-ios-shell-report.md) |
 | **Windows 11 x64**（`droidplay-x64` 四端同源） | NVIDIA RTX 4060 Laptop GPU | 《宝可梦 剑》v1.3.2+DLC 1080p 锁稳 `30.0 fps`、`143` 管线 `0` 失败、WASAPI `0` underrun；与 Mac 双向存档迁移读档通过；无需 Mac/JDK 同时出 Android APK | [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
 | **Windows 11 x64**（`totk-pc-recomp v0.5.3-rc1`） | NVIDIA RTX 4060 Laptop GPU | 《塞尔达传说：王国之泪》1.4.3 双 `.nsz` 原生解包构建（`1,841.54 s`，峰值 `49.52 GiB`），`1920×1200` 均帧 `52.1 fps` / `1% low 41.2 fps`、DLSS `310.9.1` 就绪 | [W0](docs/reviews/phase-w0-benchmark-report.md) |
-| **Windows 11 x64**（`kirikae v0.1.2` + MIT 插件） | NVIDIA RTX 4060 Laptop GPU | 《宝可梦 剑》1080p 首帧呈出，合并 PGO 热重编 `27.14 s`、`100.0%` Native 命中（稳态待上游事件句柄修复） | [W0](docs/reviews/phase-w0-benchmark-report.md) |
 
-> 注：Adreno（Turnip）与 Switch 2 单作 `mkw-recomp`（RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`）因目前缺少对应测试硬件/自有游戏包，诚实标注为未测，留待后续补测。
+> 注：早期评估过的通用 AOT 候选 `kirikae` 已按实测对比正式退役（详见 [决策 D-011](docs/05-decision-log.md) 与 [W0 报告](docs/reviews/phase-w0-benchmark-report.md)）；Adreno（Turnip）与 Switch 2 单作 `mkw-recomp`（RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`）因目前缺少对应测试硬件/自有游戏包，诚实标注为未测，留待后续补测。
 
 ---
 
@@ -111,8 +110,8 @@ open docs/ui-preview/index.html
 | [01-android-spec.md](docs/01-android-spec.md) | 基于 droidplay-core 的 Android 独立 APK 方案与 Spike 清单 |
 | [02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 界面与交互规范（S2Arm 风格 + 设计 Token） |
 | [03-implementation-plan.md](docs/03-implementation-plan.md) | 分阶段计划与决策闸门 |
-| [04-windows-spec.md](docs/04-windows-spec.md) | Windows 11 x64 方案总览：kirikae、droidplay x64、单作特调 |
-| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-010） |
+| [04-windows-spec.md](docs/04-windows-spec.md) | Windows 11 x64 方案总览：droidplay x64 四端同源宿主与单作特调 |
+| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-011） |
 | [06-windows-w1-design.md](docs/06-windows-w1-design.md) · [07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md) | Windows 启动器（Tauri 2）与 `droidplay-x64`（dynarmic）详细设计 |
 | [reviews/](docs/reviews/phase-w0-benchmark-report.md) | 全阶段实机报告：[Spike](docs/reviews/phase-s-spike-report.md) · [Gate G2](docs/reviews/gate-g2-acceptance-report.md) · [P2](docs/reviews/phase-p2-verification-report.md) · [Phase I](docs/reviews/phase-i-ios-shell-report.md) · [W0](docs/reviews/phase-w0-benchmark-report.md) · [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
 
@@ -140,7 +139,6 @@ open docs/ui-preview/index.html
 - [jhaizhou-ops/S2Arm](https://github.com/jhaizhou-ops/S2Arm)（Apache-2.0）：主机风交互范式与移动端工程经验
 - [lioncash/dynarmic](https://github.com/lioncash/dynarmic)（0BSD）：Windows x64 `droidplay-x64` 宿主的 AArch64 → x86-64 JIT 引擎
 - [Tauri](https://github.com/tauri-apps/tauri)（MIT / Apache-2.0）：Windows 11 x64 轻量级原生桌面壳
-- [Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae)（MIT 或 Apache-2.0）：Switch → Windows 通用静态重编译
 - [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)、[adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp)（MIT）：单作 PC 重编译
 - [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools)（BSD-2-Clause）与 Mesa Turnip 社区
 

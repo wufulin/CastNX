@@ -27,7 +27,6 @@ const PREVIEW_CATALOG = [
     dlcCount: 0,
     totalSizeBytes: 17_600_000_000,
     containsCompressedContainer: false,
-    hasKirikaeDirectInput: false,
     warnings: [],
     exportedPlatforms: ["windowsX64", "android"],
     windowsExePath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\windows\\TotK\\totk.exe",
@@ -52,15 +51,14 @@ const PREVIEW_CATALOG = [
     dlcCount: 0,
     totalSizeBytes: 6_300_000_000,
     containsCompressedContainer: false,
-    hasKirikaeDirectInput: true,
     warnings: [],
     exportedPlatforms: ["android"],
     windowsExePath: null,
-    windowsEngine: "kirikae",
+    windowsEngine: "droidplayX64",
     androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100A3501946E000\\OT2.apk",
     androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100A3501946E000\\OT2.romfs",
     androidCompat: { tier: "verifiedOnDevice", label: "已在 Find X10 进局", detail: "Phase S 实测 · 26–29 fps" },
-    windowsCompat: { tier: "unverified", label: "待 RTX 4060 W0 实测", detail: "Kirikae 通用 AOT 候选" },
+    windowsCompat: { tier: "playable", label: "droidplay-x64 四端同源", detail: "支持本体 + 更新 + 四端同源存档" },
     accent: "linear-gradient(135deg, #3c2a1e 0%, #16202e 58%, #473222 100%)",
   },
   {
@@ -77,7 +75,6 @@ const PREVIEW_CATALOG = [
     dlcCount: 0,
     totalSizeBytes: 23_500_000_000,
     containsCompressedContainer: false,
-    hasKirikaeDirectInput: false,
     warnings: [],
     exportedPlatforms: [],
     windowsExePath: null,
@@ -102,15 +99,14 @@ const PREVIEW_CATALOG = [
     dlcCount: 2,
     totalSizeBytes: 13_400_000_000,
     containsCompressedContainer: false,
-    hasKirikaeDirectInput: false,
     warnings: [],
     exportedPlatforms: ["android"],
     windowsExePath: null,
-    windowsEngine: "kirikae",
+    windowsEngine: "droidplayX64",
     androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100ABF008968000\\Sword.apk",
     androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100ABF008968000\\Sword.romfs",
     androidCompat: { tier: "verifiedOnDevice", label: "已在 Find X10 进局", detail: "Phase S 实测 · 稳跑 30 fps" },
-    windowsCompat: { tier: "unverified", label: "待 RTX 4060 W0 实测", detail: null },
+    windowsCompat: { tier: "verifiedOnDevice", label: "RTX 4060 实测 30 fps", detail: "Phase W2 实测 · 四端同源存档" },
     accent: "linear-gradient(135deg, #17375e 0%, #261b47 60%, #102a43 100%)",
   },
 ];
@@ -143,20 +139,6 @@ const PREVIEW_ENGINES = {
     sharesSaveWithAndroid: false,
     peakDiskGib: 30,
     notes: "首次构建按 NVIDIA 许可在用户机下载 nvdisasm/ptxas（约 126 MB）",
-  },
-  kirikae: {
-    id: "kirikae",
-    displayName: "Kirikae 通用 AOT（Rust + Cranelift）",
-    shortName: "Kirikae 通用",
-    repositorySlug: "Cor3Duo/kirikae",
-    spdxLicense: "MIT OR Apache-2.0",
-    isTuned: false,
-    availability: "readyForW0W1",
-    acceptedInputs: "已解密 exefs/+romfs/ 目录或 .dnsp（暂仅本体，不支持更新/DLC）",
-    saveBadge: "独立存档 · 存档中心支持双向迁移",
-    sharesSaveWithAndroid: false,
-    peakDiskGib: 12,
-    notes: "需要 Rust + MSVC 链接器 + Vulkan 1.3；支持运行后基于 .profile 二次补编",
   },
   droidplayX64: {
     id: "droidplayX64",
@@ -283,10 +265,9 @@ export async function probeHostAndToolchains(forWindows, forAndroid, windowsEngi
       { id: "host-arch", name: "宿主架构（仅 Windows 11 x64）", isReady: true, detail: "Windows 11 x64（示例）" },
       { id: "vulkan", name: "Vulkan 1.3 显卡驱动", isReady: true, detail: "NVIDIA GeForce RTX 4060 Laptop GPU · Vulkan 1.3（示例）" },
     );
-    if (windowsEngine === "kirikae") {
+    if (windowsEngine === "droidplayX64" || !windowsEngine) {
       components.push(
-        { id: "rust", name: "Rust 工具链 (cargo)", isReady: true, detail: "已就绪（供 Kirikae Cranelift 编译）" },
-        { id: "msvc", name: "Visual Studio Build Tools (MSVC)", isReady: true, detail: "link.exe 已就绪" },
+        { id: "llvm-mingw", name: "llvm-mingw + dynarmic (0BSD)", isReady: true, detail: "四端同源 x64 宿主工具链已就绪" },
       );
     }
   }
@@ -306,7 +287,6 @@ export async function availableEnginesForGame(titleId, generation) {
   const list = [];
   if (titleId === "0100F2C0115B6000") list.push(PREVIEW_ENGINES.totkPcRecomp);
   if (titleId === "0400C3F00006E000") list.push(PREVIEW_ENGINES.mkwRecomp);
-  if (generation === "switch1") list.push(PREVIEW_ENGINES.kirikae);
   list.push(PREVIEW_ENGINES.droidplayX64);
   return list;
 }
@@ -420,15 +400,6 @@ export async function inspectGameSaves(titleId) {
       hasDeviceSave: false,
       sampleFiles: ["main", "backup"],
     },
-    kirikaeSlot: {
-      slot: "kirikae",
-      accountDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\kirikae\\${titleId.toLowerCase()}\\account-0000000070736e65`,
-      deviceDir: "",
-      fileCount: 0,
-      totalBytes: 0,
-      hasDeviceSave: false,
-      sampleFiles: [],
-    },
     phoneConnected: connected,
     phoneDeviceName: connected ? adb.device.displayName : null,
     phoneSerial: connected ? adb.device.serial : null,
@@ -439,7 +410,7 @@ export async function inspectGameSaves(titleId) {
       : [],
     phoneStagedImports: [],
     snapshots: await listSaveSnapshots(titleId),
-    interoperabilityNote: `Windows droidplay-x64 与 Mac / iOS / Android 共用 saves/${titleId}/save/（四端同源）；Kirikae 与特调引擎支持本中心一键双向转换。`,
+    interoperabilityNote: `Windows droidplay-x64 与 Mac / iOS / Android 共用 saves/${titleId}/save/（四端同源）；单作特调引擎存档可通过通用 .zip 在本中心导入导出。`,
   };
 }
 
@@ -490,13 +461,6 @@ export async function restoreSaveArchive(titleId, gameTitle, archivePath, target
     return tauriInvoke("restore_save_archive", { titleId, gameTitle, archivePath, targetSlot });
   }
   return { targetSlot, restoredFileCount: 2, preRestoreBackupPath: `pre-restore-${titleId}.zip`, destinationDir: "saves", message: "示例模式：已恢复 2 个存档文件（含 pre-restore 备份）" };
-}
-
-export async function migrateSaveBetweenEngines(titleId, gameTitle, fromSlot, toSlot) {
-  if (IS_LIVE_TAURI) {
-    return tauriInvoke("migrate_save_between_engines", { titleId, gameTitle, fromSlot, toSlot });
-  }
-  return { fromSlot, toSlot, migratedFileCount: 2, transferArchivePath: "migrate.zip", preRestoreBackupPath: null, destinationDir: "saves", message: `示例模式：已从 ${fromSlot} 迁移至 ${toSlot}` };
 }
 
 export async function pullPhoneSaves(titleId, serial) {

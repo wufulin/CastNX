@@ -101,3 +101,11 @@
   - **1:1 内存模型**：配置 `dynarmic::A64::UserConfig::fastmem_pointer = 0`（`r13 = 0`），使 guest 虚拟地址与宿主指针严格 1:1 一致；配合 Windows 向量化异常处理（VEH，`AddVectoredExceptionHandler`）优先于 dynarmic 的 SEH 捕获 `PAGE_READONLY` 写故障，直接支持 `nvn_dirty.c` 脏页写保护追踪。
   - **AAPCS64 ↔ Win64 桥接与 `DM_TARGET=x64`**：`patch_nso.py` 新增 `DM_TARGET=x64`（保留 `CUTS`/`MATCH_CUTS`/`OBS`/`SPIN`/`FRAME_STEP`，跳过由 dynarmic 原生处理的 `x18`/`tpidr`/`svc`/`cntpct` 改写）；所有 1,149 个 HLE/libc 导入与 ~477 个 NVN 入口统一映射到 8 字节 guest 桥接桩 `svc #(0x4000 + id); ret`，经由构建期生成的类型安全适配器转发至宿主 x64 函数；宿主回调 guest（`nnMain`、`DT_INIT`、`CreateSystemEvent`、音频/分配器回调）经哨兵 `LR` 与可重入嵌套 `Jit` 池完成。
   - **严格阶段门禁**：先在 RTX 4060 真机完成 **Phase W2.0（`dynarmic` 最小 Spike）** 验证 5 项底层不变量，通过后再进入 **W2.1（`gfx_null.c` 无头启动至帧循环）**、**W2.2（Win32 窗口 + `gfx_vk.c` Vulkan 渲染 + WASAPI + XInput）**与 **W2.3（打包器 + Windows 启动器 `droidplay-x64` 可选引擎接入）**。
+
+## D-011 · 退役 Windows 通用引擎 Kirikae，收敛为 droidplay-x64 四端同源 + 单作特调（2026-12-09）
+
+- **背景**：Phase W0 / W2 / W3 实机对比结果已充分验证两条 Windows 通用路线的差距：
+  1. **`droidplay-x64`（四端同源 JIT）**：支持 Switch 1 + Switch 2、完整更新与 DLC、共享 `build-seeds`、167+ 游戏 Profile、四端原生共用 `DM_SAVE` 存档，产物体积仅 `~14 MiB` EXE，在 RTX 4060 上《宝可梦 剑》v1.3.2 + 2 DLC 实测 1080p 锁稳 `30.0 fps`、`0` WASAPI 欠载，且与 Apple Silicon Mac 完成双向读档闭环；
+  2. **`Cor3Duo/kirikae v0.1.2`（通用 AOT）**：仅支持 Switch 1 纯本体（不支持更新/DLC 或 Switch 2），强制依赖 Rust + MSVC Build Tools、需多轮 `.profile` PGO、产物高达 `~419 MiB`、独立 Rust HLE 与独立存档布局，即便配合 MIT `friend:*` 插件达成 `100%` Native 命中仍卡在上游 `WaitSynchronization` 事件句柄，未能稳定进局；同时单作高帧需求已有 `totk-pc-recomp`（1.4.3 双 `.nsz` 实测均帧 `52.1 fps`）与 `mkw-recomp` 承接。
+- **结论**：从代码库、工具链探针、Windows 启动器 UI、CLI、存档中心与 README 中**彻底移除 `kirikae` 支持**（含 `tools/kirikae_plugins/` 与 `tools/windows_kirikae_build.py`），Windows 11 x64 引擎收敛为 **`droidplay-x64`（默认四端同源通用）+ `totk-pc-recomp` / `mkw-recomp`（单作特调）**。
+- **留档边界**：`docs/reviews/` 下的历史 W0/W1/W3 实测报告与旧决策条目（D-001～D-010）保持原样留档作为演进依据；`tools/ci_check.py` 仍保留 `.dnsp` 禁止提交防护。

@@ -1,26 +1,24 @@
-// CastNX Phase W3 Cross-Platform Save Center Modal (Windows droidplay-x64 / Kirikae ↔ Mac / iOS / Android)
+// CastNX Phase W3 Cross-Platform Save Center Modal (Windows droidplay-x64 ↔ Mac / iOS / Android)
 
 export function renderSaveCenterModal(state, esc, formatBytes) {
   const game = state.selectedGame;
   const modal = state.modal || {};
   const ov = modal.overview;
   const preview = modal.pendingPreview;
-  const targetSlot = modal.restoreTargetSlot || "droidplayShared";
   const snaps = ov?.snapshots || modal.snapshots || [];
 
   const dmSlot = ov?.droidplaySlot || { fileCount: 0, totalBytes: 0, accountDir: "", hasDeviceSave: false };
-  const kSlot = ov?.kirikaeSlot || { fileCount: 0, totalBytes: 0, accountDir: "", hasDeviceSave: false };
   const phoneConnected = Boolean(ov?.phoneConnected);
   const phoneExports = ov?.phoneExportedArchives || [];
   const phoneStaged = ov?.phoneStagedImports || [];
 
   return `
-    <div class="modal-card wide" style="max-width:780px">
+    <div class="modal-card wide" style="max-width:760px">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
         <div>
           <h3>跨端存档中心 · ${esc(game?.title || "")}</h3>
           <p class="modal-sub" style="margin-top:4px">
-            ${esc(ov?.interoperabilityNote || "Windows droidplay-x64 与 Mac / iOS / Android 共用四端同源存档；Kirikae / 特调引擎支持一键双向转换，覆盖前自动写入 pre-restore-*.zip 回滚备份。")}
+            ${esc(ov?.interoperabilityNote || "Windows droidplay-x64 与 Mac / iOS / Android 共用四端同源存档；单作特调引擎存档可通过通用 .zip 导入导出，覆盖前自动写入 pre-restore-*.zip 回滚备份。")}
           </p>
         </div>
         <button class="btn sm" data-action="save-refresh">↻ 刷新</button>
@@ -30,7 +28,7 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
       ${modal.phoneHint ? `<div class="banner-warn">📱 ${esc(modal.phoneHint)}</div>` : ""}
       ${modal.bannerErr ? `<div class="banner-err">✕ ${esc(modal.bannerErr)}</div>` : ""}
 
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <div class="step-box" style="gap:6px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
             <h3 style="font-size:13px">🪟 droidplay-x64</h3>
@@ -45,22 +43,6 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
             <button class="btn sm" data-action="save-export-slot" data-slot="droidplayShared" ${dmSlot.fileCount === 0 ? "disabled" : ""}>导出 .zip…</button>
             <button class="btn sm" data-action="save-snapshot" data-slot="droidplayShared" ${dmSlot.fileCount === 0 ? "disabled" : ""}>建快照</button>
             ${dmSlot.accountDir ? `<button class="btn sm" data-action="reveal-path" data-path="${esc(dmSlot.accountDir)}">目录</button>` : ""}
-          </div>
-        </div>
-
-        <div class="step-box" style="gap:6px">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <h3 style="font-size:13px">⚙ Kirikae AOT</h3>
-            <span class="chip ${kSlot.fileCount > 0 ? "win" : ""}">${kSlot.fileCount > 0 ? "已有存档" : "暂无存档"}</span>
-          </div>
-          <div style="font-size:12px;color:var(--castnx-color-text-secondary)">
-            ${kSlot.fileCount > 0
-              ? `<b>${kSlot.fileCount}</b> 个文件 · <span class="mono">${formatBytes(kSlot.totalBytes)}</span>`
-              : "KIRIKAE_SAVES 独立目录（account-*）"}
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
-            <button class="btn sm" data-action="save-export-slot" data-slot="kirikae" ${kSlot.fileCount === 0 ? "disabled" : ""}>导出 .zip…</button>
-            ${kSlot.accountDir ? `<button class="btn sm" data-action="reveal-path" data-path="${esc(kSlot.accountDir)}">目录</button>` : ""}
           </div>
         </div>
 
@@ -84,11 +66,9 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
         </div>
       </div>
 
-      <div class="section-label" style="margin-top:4px">跨端互推与引擎转换</div>
+      <div class="section-label" style="margin-top:4px">跨端互推与导入</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm primary" data-action="save-push-phone" data-slot="droidplayShared" ${!phoneConnected || dmSlot.fileCount === 0 ? "disabled" : ""}>🪟 droidplay → 推到手机 (SHA-256)</button>
-        <button class="btn sm" data-action="save-migrate" data-from="droidplayShared" data-to="kirikae" ${dmSlot.fileCount === 0 ? "disabled" : ""}>droidplay → 转为 Kirikae</button>
-        <button class="btn sm" data-action="save-migrate" data-from="kirikae" data-to="droidplayShared" ${kSlot.fileCount === 0 ? "disabled" : ""}>Kirikae → 转为 droidplay</button>
         <button class="btn sm" data-action="save-pick-import">📂 导入外部 .zip（Mac / iOS / Android / 特调）…</button>
       </div>
 
@@ -109,11 +89,7 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
             ${(preview.sampleEntries || []).slice(0, 8).map((e) => `• ${esc(e)}`).join("<br>")}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-            <div style="display:flex;align-items:center;gap:8px;font-size:12px">
-              <span>恢复目标：</span>
-              <button class="btn sm ${targetSlot === "droidplayShared" ? "primary" : ""}" data-action="save-set-target" data-slot="droidplayShared">droidplay-x64 (四端同源)</button>
-              <button class="btn sm ${targetSlot === "kirikae" ? "primary" : ""}" data-action="save-set-target" data-slot="kirikae">Kirikae AOT</button>
-            </div>
+            <span style="font-size:12px;color:var(--castnx-color-text-secondary)">恢复目标：droidplay-x64（四端同源 DM_SAVE）</span>
             <button class="btn sm primary" data-action="save-confirm-restore">确认覆盖并恢复（自动写 pre-restore 备份）</button>
           </div>
         </div>

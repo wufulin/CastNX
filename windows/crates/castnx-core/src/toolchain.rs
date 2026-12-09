@@ -1,4 +1,4 @@
-//! Cross-platform host, architecture (D-008), Vulkan 1.3, Rust/MSVC, and JDK-free Android toolchain probe.
+//! Cross-platform host, architecture (D-008), Vulkan 1.3, droidplay-x64, and JDK-free Android toolchain probe.
 
 use crate::engine_layout;
 use crate::paths::CastNXPaths;
@@ -152,8 +152,6 @@ pub fn version_at_least(ver: &str, req_major: u32, req_minor: u32) -> bool {
 pub enum WindowsToolchainFixKind {
     UnsupportedWindowsOnArm,
     InstallVulkanDriver,
-    InstallRustup,
-    InstallMsvcBuildTools,
     FetchWindowsEngine,
     SyncDroidplayEngine,
     SetupPythonVenv,
@@ -178,9 +176,6 @@ pub struct ToolchainComponentStatus {
 #[serde(rename_all = "camelCase")]
 pub struct ResolvedWindowsToolchains {
     pub vulkan_summary: Option<VulkanDeviceSummary>,
-    pub cargo_path: Option<String>,
-    pub msvc_linker_path: Option<String>,
-    pub kirikae_path: Option<String>,
     pub totk_setup_path: Option<String>,
     pub mkw_launcher_path: Option<String>,
     pub python_path: Option<String>,
@@ -368,31 +363,8 @@ pub fn probe_toolchains(
                 resolved.dotnet_path = dotnet.as_ref().map(|p| p.to_string_lossy().to_string());
             }
         } else {
-            if selected_engine == WindowsEngineOption::Kirikae {
-                let cargo = which_binary(if cfg!(target_os = "windows") { "cargo.exe" } else { "cargo" });
-                resolved.cargo_path = cargo.as_ref().map(|p| p.to_string_lossy().to_string());
-                components.push(ToolchainComponentStatus {
-                    id: "rust-cargo".into(),
-                    name: "Rust 工具链 (cargo)".into(),
-                    is_ready: cargo.is_some(),
-                    resolved_path: resolved.cargo_path.clone(),
-                    detail: if cargo.is_some() { "已就绪（供 Kirikae 编译与链接）".into() } else { "需要安装 Rust（rustup）".into() },
-                    fix_kind: if cargo.is_some() { None } else { Some(WindowsToolchainFixKind::InstallRustup) },
-                });
-                let msvc = probe_msvc_linker();
-                resolved.msvc_linker_path = msvc.as_ref().map(|p| p.to_string_lossy().to_string());
-                components.push(ToolchainComponentStatus {
-                    id: "msvc-linker".into(),
-                    name: "Visual Studio Build Tools (MSVC link.exe)".into(),
-                    is_ready: msvc.is_some(),
-                    resolved_path: resolved.msvc_linker_path.clone(),
-                    detail: if msvc.is_some() { "MSVC 链接器已就绪".into() } else { "Kirikae 在 Windows 上链接 .exe 需要 Visual Studio Build Tools（C++ 桌面开发）".into() },
-                    fix_kind: if msvc.is_some() { None } else { Some(WindowsToolchainFixKind::InstallMsvcBuildTools) },
-                });
-            }
             let eng_dir = paths.x64_engine_dir(selected_engine.dir_slug());
             let eng_bin_name = match selected_engine {
-                WindowsEngineOption::Kirikae => if cfg!(target_os = "windows") { "kirikae.exe" } else { "kirikae" },
                 WindowsEngineOption::TotkPcRecomp => "TotK-Setup.exe",
                 WindowsEngineOption::MkwRecomp => "mkw-recomp.exe",
                 WindowsEngineOption::DroidplayX64 => unreachable!(),
@@ -402,7 +374,6 @@ pub fn probe_toolchains(
             if eng_ready {
                 let s = eng_bin.to_string_lossy().to_string();
                 match selected_engine {
-                    WindowsEngineOption::Kirikae => resolved.kirikae_path = Some(s),
                     WindowsEngineOption::TotkPcRecomp => resolved.totk_setup_path = Some(s),
                     WindowsEngineOption::MkwRecomp => resolved.mkw_launcher_path = Some(s),
                     WindowsEngineOption::DroidplayX64 => {}
@@ -584,50 +555,6 @@ pub fn is_gnu_coreutils_link_path(path: &Path) -> bool {
     norm.contains("/git/usr/bin/link.exe")
         || norm.contains("/usr/bin/link.exe")
         || norm.contains("/msys")
-}
-
-fn probe_msvc_linker() -> Option<PathBuf> {
-    if !cfg!(target_os = "windows") {
-        return None;
-    }
-    let vswhere = PathBuf::from(
-        r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe",
-    );
-    if vswhere.is_file() {
-        if let Ok(out) = Command::new(&vswhere)
-            .args([
-                "-latest",
-                "-products",
-                "*",
-                "-requires",
-                "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                "-property",
-                "installationPath",
-            ])
-            .output()
-        {
-            let install_path = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if !install_path.is_empty() {
-                return Some(PathBuf::from(install_path));
-            }
-        }
-    }
-    if let Some(link) = which_binary("link.exe") {
-        if !is_gnu_coreutils_link_path(&link) {
-            if let Ok(out) = Command::new(&link).arg("/?").output() {
-                let text = format!(
-                    "{}{}",
-                    String::from_utf8_lossy(&out.stdout),
-                    String::from_utf8_lossy(&out.stderr)
-                )
-                .to_ascii_lowercase();
-                if text.contains("microsoft") && text.contains("linker") {
-                    return Some(link);
-                }
-            }
-        }
-    }
-    None
 }
 
 fn find_binary_in_dir_or_subdir(root: &Path, file_name: &str) -> Option<PathBuf> {
