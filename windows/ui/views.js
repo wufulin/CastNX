@@ -199,7 +199,7 @@ function renderEmptyState(state) {
               <h3>② 拖入第一款游戏</h3>
               <span class="chip win">非阻断入库</span>
             </div>
-            <p>支持直接拖入文件夹、NSP / XCI / NSZ / XCZ、Kirikae 解密目录 / .dnsp，以及 Switch 2 .nup / .nx。按 TitleID 自动合并本体、最新更新与 DLC。</p>
+            <p>支持直接拖入文件夹、NSP / XCI / NSZ / XCZ、解密目录，以及 Switch 2 .nup / .nx。按 TitleID 自动合并本体、最新更新与 DLC。</p>
             <div>
               <button class="btn md primary" data-action="add-games">＋ 添加游戏文件或目录…</button>
             </div>
@@ -249,7 +249,7 @@ export function renderExportView(state) {
             <span>🪟 这台 Windows 11 x64</span>
             <span class="pcard-check">${cfg.windowsSelected ? "✓" : ""}</span>
           </div>
-          <div class="pcard-sub">${isSwitch2WithoutEngine ? "Switch 2 通用 x64 引擎待 W2" : esc(selectedWinEngine?.shortName || "Kirikae AOT") + " · 原生 .exe (Vulkan 1.3)"}</div>
+          <div class="pcard-sub">${esc(selectedWinEngine?.shortName || "droidplay x64") + " · 原生 .exe (Vulkan 1.3)"}</div>
         </button>
 
         <button class="pcard android ${cfg.androidSelected ? "selected" : ""}" data-action="toggle-platform" data-platform="android">
@@ -577,7 +577,6 @@ export function renderModal(state) {
 
 function engineShortLabel(id) {
   switch (id) {
-    case "kirikae": return "Kirikae 通用 AOT";
     case "totkPcRecomp": return "TotK Recomp 特调";
     case "mkwRecomp": return "MKW Recomp 特调";
     case "droidplayX64": return "droidplay x64（四端同源）";

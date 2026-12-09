@@ -40,7 +40,6 @@ fn main() -> ExitCode {
         "probe" => {
             let repo = args.get(1).map(PathBuf::from);
             let eng = match args.get(2).map(String::as_str) {
-                Some("kirikae") => WindowsEngineOption::Kirikae,
                 Some("totk") | Some("totk-pc-recomp") => WindowsEngineOption::TotkPcRecomp,
                 Some("mkw") | Some("mkw-recomp") => WindowsEngineOption::MkwRecomp,
                 _ => WindowsEngineOption::DroidplayX64,
@@ -94,7 +93,6 @@ fn main() -> ExitCode {
                 requires_prod_keys: gen == SwitchGeneration::Switch1,
                 platforms: vec![PlatformTarget::WindowsX64, PlatformTarget::Android],
                 windows_engine: windows_engines::default_windows_engine(&title_id, gen),
-                kirikae_profile_path: None,
                 android_export_only: true,
                 android_external_romfs: true,
                 target_device_serial: None,
@@ -226,11 +224,11 @@ fn main() -> ExitCode {
         }
         "save-export" => {
             if args.len() < 4 {
-                eprintln!("Usage: castnx-core-cli save-export <title-id> <droidplay|kirikae> <dest.zip> [game-title]");
+                eprintln!("Usage: castnx-core-cli save-export <title-id> <droidplay> <dest.zip> [game-title]");
                 return ExitCode::from(2);
             }
             let Some(slot) = parse_slot(&args[2]) else {
-                eprintln!("Unsupported slot: {} (expected droidplay|kirikae)", args[2]);
+                eprintln!("Unsupported slot: {} (expected droidplay)", args[2]);
                 return ExitCode::from(2);
             };
             let paths = CastNXPaths::resolved();
@@ -264,11 +262,11 @@ fn main() -> ExitCode {
         }
         "save-restore" => {
             if args.len() < 4 {
-                eprintln!("Usage: castnx-core-cli save-restore <title-id> <droidplay|kirikae> <archive.zip> [game-title]");
+                eprintln!("Usage: castnx-core-cli save-restore <title-id> <droidplay> <archive.zip> [game-title]");
                 return ExitCode::from(2);
             }
             let Some(slot) = parse_slot(&args[2]) else {
-                eprintln!("Unsupported slot: {} (expected droidplay|kirikae)", args[2]);
+                eprintln!("Unsupported slot: {} (expected droidplay)", args[2]);
                 return ExitCode::from(2);
             };
             let paths = CastNXPaths::resolved();
@@ -280,28 +278,6 @@ fn main() -> ExitCode {
                 }
                 Err(e) => {
                     eprintln!("save-restore failed: {e}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        "save-migrate" => {
-            if args.len() < 4 {
-                eprintln!("Usage: castnx-core-cli save-migrate <title-id> <droidplay|kirikae> <droidplay|kirikae> [game-title]");
-                return ExitCode::from(2);
-            }
-            let (Some(from_slot), Some(to_slot)) = (parse_slot(&args[2]), parse_slot(&args[3])) else {
-                eprintln!("Unsupported slot (expected droidplay|kirikae)");
-                return ExitCode::from(2);
-            };
-            let paths = CastNXPaths::resolved();
-            let title = args.get(4).map(String::as_str).unwrap_or(&args[1]);
-            match save_vault::migrate_between_slots(&paths, &args[1], title, from_slot, to_slot) {
-                Ok(r) => {
-                    println!("{}", serde_json::to_string_pretty(&r).unwrap());
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("save-migrate failed: {e}");
                     ExitCode::FAILURE
                 }
             }
@@ -325,7 +301,7 @@ fn main() -> ExitCode {
         }
         "save-push-phone" => {
             if args.len() < 4 {
-                eprintln!("Usage: castnx-core-cli save-push-phone <title-id> <droidplay|kirikae|archive.zip> <serial>");
+                eprintln!("Usage: castnx-core-cli save-push-phone <title-id> <droidplay|archive.zip> <serial>");
                 return ExitCode::from(2);
             }
             let paths = CastNXPaths::resolved();
@@ -355,7 +331,6 @@ fn main() -> ExitCode {
 fn parse_slot(raw: &str) -> Option<SaveSlotKind> {
     match raw.to_ascii_lowercase().as_str() {
         "droidplay" | "droidplayshared" | "droidplay-x64" | "dm" => Some(SaveSlotKind::DroidplayShared),
-        "kirikae" => Some(SaveSlotKind::Kirikae),
         _ => None,
     }
 }

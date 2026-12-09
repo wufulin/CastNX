@@ -152,11 +152,6 @@ impl CastNXPaths {
         Ok(self.build_work_dir().join(brand::normalize_title_id(title_id)?))
     }
 
-    /// Short Cargo target directory to avoid MSVC's 260-character path limit during Kirikae builds.
-    pub fn kirikae_short_target_dir(&self) -> PathBuf {
-        self.build_work_dir().join("kt")
-    }
-
     pub fn save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
         Ok(self.saves_dir().join(brand::normalize_title_id(title_id)?))
     }
@@ -174,31 +169,6 @@ impl CastNXPaths {
     /// Transactional staging dir (`saves/<TID>/save.work/`) used by `hle_fs.c`.
     pub fn dm_host_work_save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
         Ok(self.save_dir(title_id)?.join("save.work"))
-    }
-
-    /// Isolated `KIRIKAE_SAVES` root (`saves/<TID>/kirikae/`).
-    pub fn kirikae_save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
-        Ok(self.save_dir(title_id)?.join("kirikae"))
-    }
-
-    /// Kirikae per-title subdirectory (`saves/<TID>/kirikae/<tid_lower>/`).
-    pub fn kirikae_title_save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
-        let tid = brand::normalize_title_id(title_id)?;
-        Ok(self.kirikae_save_dir(&tid)?.join(tid.to_ascii_lowercase()))
-    }
-
-    /// Kirikae default account save dir (`account-0000000070736e65`, derived from `Cor3Duo/kirikae` `USER_ID`).
-    pub fn kirikae_default_account_save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
-        Ok(self
-            .kirikae_title_save_dir(title_id)?
-            .join("account-0000000070736e65"))
-    }
-
-    /// Kirikae default device save dir (`device-0000000000000000`).
-    pub fn kirikae_default_device_save_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {
-        Ok(self
-            .kirikae_title_save_dir(title_id)?
-            .join("device-0000000000000000"))
     }
 
     pub fn phone_backups_dir(&self, title_id: &str) -> Result<PathBuf, BrandError> {

@@ -92,7 +92,7 @@ public struct SaveVaultManager: Sendable {
            !EngineCatalog.sharesSaveWithAndroid(macEngine: tuned, titleID: tid) {
             interopNote = "通用引擎（droidplay-core）与 Android / iOS / Windows droidplay-x64 四端同源互通；若 Mac 使用 \(tuned.shortName) 独立构建，存档目录相互独立"
         } else {
-            interopNote = "Mac、iOS、Android 与 Windows（droidplay-x64 / Kirikae）共用标准 saves/\(tid)/ 存档包，支持双向导入导出与自动回滚备份"
+            interopNote = "Mac、iOS、Android 与 Windows（droidplay-x64）共用标准 saves/\(tid)/ 存档包，支持双向导入导出与自动回滚备份"
         }
 
         return GameSaveOverview(
@@ -499,34 +499,6 @@ public struct SaveVaultManager: Sendable {
                 if fileManager.fileExists(atPath: cand.path, isDirectory: &isDir), isDir.boolValue { return cand }
             }
             return nil
-        }
-        func firstPrefixedDir(in parent: URL, prefix: String) -> URL? {
-            guard let kids = try? fileManager.contentsOfDirectory(at: parent, includingPropertiesForKeys: [.isDirectoryKey]) else {
-                return nil
-            }
-            return kids
-                .filter { url in
-                    var isDir: ObjCBool = false
-                    return fileManager.fileExists(atPath: url.path, isDirectory: &isDir)
-                        && isDir.boolValue
-                        && url.lastPathComponent.lowercased().hasPrefix(prefix)
-                }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
-                .first
-        }
-        // Support Windows Kirikae layout: `<tid_lower>/account-*/` and `kirikae/<tid_lower>/account-*/`
-        for kirikaeTitle in [
-            stageDir.appendingPathComponent("kirikae/\(titleID.lowercased())", isDirectory: true),
-            stageDir.appendingPathComponent("kirikae/\(titleID)", isDirectory: true),
-            stageDir.appendingPathComponent(titleID.lowercased(), isDirectory: true),
-            stageDir.appendingPathComponent(titleID, isDirectory: true),
-            stageDir,
-        ] {
-            let kAcct = firstPrefixedDir(in: kirikaeTitle, prefix: "account-")
-            let kDev = firstPrefixedDir(in: kirikaeTitle, prefix: "device-")
-            if kAcct != nil || kDev != nil {
-                return (kAcct, kDev)
-            }
         }
         let deviceRoot = firstDir([
             stageDir.appendingPathComponent("saves/\(titleID)_device", isDirectory: true),

@@ -1,5 +1,5 @@
 //! Parses real-time build output from both `droidplay-core` (`--progress json` / plain lines)
-//! and Windows x64 engines (`kirikae`, `totk-pc-recomp`, `mkw-recomp`), classifies canonical
+//! and Windows x64 engines (`droidplay-x64`, `totk-pc-recomp`, `mkw-recomp`), classifies canonical
 //! failure recovery modes, and redacts sensitive paths/serials/keys before diagnostic export.
 
 use crate::brand::PlatformTarget;
@@ -44,9 +44,9 @@ impl ExportMilestoneKind {
     pub fn title_for(self, platform: PlatformTarget) -> &'static str {
         match (platform, self) {
             (PlatformTarget::WindowsX64, Self::CheckProfileAndExtract) => "检查游戏文件与引擎环境",
-            (PlatformTarget::WindowsX64, Self::RewriteOrLiftCode) => "提升 ARM64 代码并重编译（Cranelift / AOT）",
+            (PlatformTarget::WindowsX64, Self::RewriteOrLiftCode) => "改写或静态提升 ARM64 代码",
             (PlatformTarget::WindowsX64, Self::TranslateShaders) => "准备 Vulkan 着色器与管线缓存",
-            (PlatformTarget::WindowsX64, Self::LinkAndPackage) => "MSVC 链接并封装 Windows .exe",
+            (PlatformTarget::WindowsX64, Self::LinkAndPackage) => "编译链接并封装 Windows .exe",
             (_, Self::CheckProfileAndExtract) => "检查 Profile 与解包",
             (_, Self::RewriteOrLiftCode) => "改写游戏代码",
             (_, Self::TranslateShaders) => "翻译着色器",
@@ -77,8 +77,7 @@ pub enum ExportFailureKind {
     BuildOrLinkFailed,
     InstallDeniedByUser,
     PhoneOutOfSpace,
-    MsvcPathTooLong,
-    KirikaeRequiresDecryptedDump,
+    PathTooLong,
     VulkanTooOld,
 }
 
@@ -91,15 +90,6 @@ pub struct ExportFailureInfo {
     pub headline: String,
     pub detail: String,
     pub primary_action_title: String,
-}
-
-/// Telemetry parsed from a `KIRIKAE_STATS=1` output line (never fabricated).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct KirikaeStatsSample {
-    pub fps: Option<f64>,
-    pub native_ratio_percent: Option<f64>,
-    pub raw_line: String,
 }
 
 pub fn parse_line(raw_line: &str, platform: PlatformTarget) -> Option<BuildProgressUpdate> {
@@ -298,7 +288,6 @@ pub fn map_stage_name_to_milestone(
     }
     if lower.contains("patch")
         || lower.contains("rewrite")
-        || lower.contains("cranelift")
         || lower.contains("lift")
         || lower.contains("discover")
         || lower.contains("nso")
@@ -324,30 +313,6 @@ pub fn extract_speed_mib_per_sec(text: &str) -> Option<f64> {
         .rsplit(|c: char| !c.is_ascii_digit() && c != '.')
         .next()?;
     num_token.parse::<f64>().ok()
-}
-
-pub fn parse_kirikae_stats_line(line: &str) -> Option<KirikaeStatsSample> {
-    let lower = line.to_ascii_lowercase();
-    if !lower.contains("fps") {
-        return None;
-    }
-    let fps = extract_number_before(&lower, "fps");
-    let native_ratio = extract_number_before(&lower, "% native")
-        .or_else(|| extract_number_before(&lower, "%"));
-    Some(KirikaeStatsSample {
-        fps,
-        native_ratio_percent: native_ratio,
-        raw_line: line.trim().to_string(),
-    })
-}
-
-fn extract_number_before(lower: &str, marker: &str) -> Option<f64> {
-    let idx = lower.find(marker)?;
-    let prefix = lower[..idx].trim_end();
-    let tok = prefix
-        .rsplit(|c: char| !c.is_ascii_digit() && c != '.')
-        .next()?;
-    tok.parse::<f64>().ok()
 }
 
 pub fn classify_failure(
@@ -390,28 +355,15 @@ pub fn classify_failure(
     }
 
     if platform == PlatformTarget::WindowsX64
-        && (lower.contains("lnk1104") || lower.contains("filename or extension is too long") || lower.contains("260"))
+        && (lower.contains("filename or extension is too long") || lower.contains("260"))
     {
         return ExportFailureInfo {
-            kind: ExportFailureKind::MsvcPathTooLong,
+            kind: ExportFailureKind::PathTooLong,
             platform,
             milestone: ExportMilestoneKind::LinkAndPackage,
-            headline: "MSVC 链接器路径超出 Windows 260 字符限制".into(),
-            detail: "请将构建工作目录 / CARGO_TARGET_DIR 切换到短路径（例如 C:\\CastNXWork）后重试".into(),
+            headline: "构建路径超出 Windows 260 字符限制".into(),
+            detail: "请将构建工作目录切换到短路径（例如 D:\\CastNX-Data）后重试".into(),
             primary_action_title: "切换短路径并重试".into(),
-        };
-    }
-
-    if platform == PlatformTarget::WindowsX64
-        && (lower.contains("encrypted") || lower.contains("kirikae never decrypts") || lower.contains("not a valid dnsp"))
-    {
-        return ExportFailureInfo {
-            kind: ExportFailureKind::KirikaeRequiresDecryptedDump,
-            platform,
-            milestone: ExportMilestoneKind::CheckProfileAndExtract,
-            headline: "Kirikae 需要已解密的 exefs/+romfs/ 目录或 .dnsp".into(),
-            detail: "Kirikae 本身不执行解密，请从自有主机导出解密目录（nxdumptool）后重新拖入".into(),
-            primary_action_title: "重新选择解密目录".into(),
         };
     }
 
@@ -515,7 +467,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_droidplay_ndjson_and_kirikae_stats() {
+    fn parses_droidplay_ndjson_and_transfer_speed() {
         let ev = r#"{"ev":"step","name":"Install","step":"Installing APK — confirm on phone","frac":0.5}"#;
         let parsed = parse_line(ev, PlatformTarget::Android).unwrap();
         assert_eq!(parsed.milestone, Some(ExportMilestoneKind::InstallAndPushData));
@@ -524,10 +476,6 @@ mod tests {
         let speed_line = "verified push: 1024/5800 MiB (24.6 MiB/s)";
         let parsed2 = parse_line(speed_line, PlatformTarget::Android).unwrap();
         assert_eq!(parsed2.transfer_speed_mib_per_sec, Some(24.6));
-
-        let stats = parse_kirikae_stats_line("10.0s: 300 frames, 30.0 fps (58.2 unthrottled), 99.4% native").unwrap();
-        assert_eq!(stats.fps, Some(30.0));
-        assert_eq!(stats.native_ratio_percent, Some(99.4));
     }
 
     #[test]

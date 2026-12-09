@@ -2,7 +2,7 @@
 
 > 范围：**只支持 Windows 11 x64**，不支持 Windows on Arm（[05-decision-log.md](05-decision-log.md) D-008）。
 
-> 状态：**规划**，排在 Mac + Android MVP 之后。验证机：NVIDIA RTX 4060 游戏本（x86-64）。
+> 状态：**已落地（v0.5.0）**。Windows 通用引擎按 [D-011](05-decision-log.md) 收敛为四端同源 **`droidplay-x64`** + 单作特调 `totk-pc-recomp` / `mkw-recomp`（`kirikae` 已退役移除）。验证机：NVIDIA RTX 4060 游戏本（x86-64）。
 > 前置决策：Windows 产物在 Windows 上构建，并单独做 Windows 版启动器（[05-decision-log.md](05-decision-log.md) D-003）。
 
 ## 1. 为什么 Windows x64 是一种不同的移植
@@ -27,7 +27,7 @@ ARM64 三端执行的是游戏**自己的指令**：构建期只改写操作系�
 
 | 引擎 | 类型 | 许可证 | 现状 | 和 ARM64 三端的关系 |
 |---|---|---|---|---|
-| **[Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae)** | 通用 AOT：Rust 实现，Cranelift 把函数并行编译成 `.obj`，再链接成 `game.exe`；内置解释器做回退，并记录回退路径供下次编译 | MIT 或 Apache-2.0 | 「Early preview」，已能玩通完整的商业 3D 游戏，在普通 GPU 上 30 fps；Switch 1；需要 Vulkan 1.3、Rust 和 MSVC 链接器 | HLE（Rust）和图形（Maxwell 命令处理器 → Vulkan）是**另一套实现**，不共享 Profile，存档需要转换 |
+| **[Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae)**（**已按 D-011 退役移除**） | 通用 AOT（历史评估候选） | MIT 或 Apache-2.0 | W0 实测仅支持 Switch 1 纯本体、依赖 Rust + MSVC 与多轮 PGO，且卡在上游事件句柄未进局；已在代码层面彻底移除（历史记录留存于 `docs/reviews/phase-w0-benchmark-report.md`） | 独立 Rust HLE 与存档布局，已被 `droidplay-x64` 四端同源取代 |
 | **droidplay-core x64 宿主**（[plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md) · CastNX [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md)） | 运行时 JIT：dynarmic（A64 前端 + x64 后端），通过生成的 AAPCS64 适配器桥接到宿主函数 | dynarmic 为 0BSD，主仓库 MIT | **Phase W2 已落地实机验证**（RTX 4060《宝可梦 剑》v1.3.2+DLC 1080p 锁定 30 fps、WASAPI 0 underrun、143 条 Vulkan 管线 0 失败，补丁队列见 `patches/windows_x64/`） | **四端同源**：同一套 nxnative HLE、Profile、`gfx_vk.c` Vulkan 回放和 `DM_SAVE` 存档格式 |
 | **[valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)** | 单作 AOT（王国之泪 1.1.0 / 1.2.1 / 1.4.3） | MIT | 「playable」，支持 DLSS、FSR、HDR、超宽屏、Mod | 单作特调 |
 | **[adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp)** | 单作 AOT（马力欧卡丁车：世界，Switch 2 的 1.0.0 / 1.8.0 / 1.9.0），AArch64 → C，NVN2 → Vulkan | MIT | 能完成比赛；构建时会下载 NVIDIA 的 `nvdisasm` 和 `ptxas`（NVIDIA 许可） | 单作特调 |

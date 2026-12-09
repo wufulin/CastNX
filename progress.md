@@ -212,7 +212,7 @@
 
 ### 已完成（详录见 [docs/reviews/phase-w1-acceptance-report.md](docs/reviews/phase-w1-acceptance-report.md)）
 1. **双端出包管线加固与零 JDK Windows 环境闭环**：
-   - 新增 [tools/windows_kirikae_build.py](tools/windows_kirikae_build.py) 自动承接加密 XCI/NSP 解密、`.profile` 自动复用与隔离 `BaseIntermediateOutputPath`；升级 [toolchain.rs](windows/crates/castnx-core/src/toolchain.rs) 支持嵌套 `kirikae.exe`、用户空间 `.NET 10` / Android SDK 探测与 Python 3.12+ 硬校验；修复 [runner.rs](windows/src-tauri/src/runner.rs) 并发 `stdout`/`stderr` 流防 Windows 管道死锁，并新增 `catalog::record_export_artifact` + `record_export_completion` IPC 与双平台进度切换。
+   - 新增 `tools/windows_kirikae_build.py`（后按 D-011 退役移除）自动承接加密 XCI/NSP 解密、`.profile` 自动复用与隔离 `BaseIntermediateOutputPath`；升级 [toolchain.rs](windows/crates/castnx-core/src/toolchain.rs) 支持嵌套 `kirikae.exe`、用户空间 `.NET 10` / Android SDK 探测与 Python 3.12+ 硬校验；修复 [runner.rs](windows/src-tauri/src/runner.rs) 并发 `stdout`/`stderr` 流防 Windows 管道死锁，并新增 `catalog::record_export_artifact` + `record_export_completion` IPC 与双平台进度切换。
    - 在 `wufulin win11`（`D:` 盘）部署 `Python 3.12.16` 隔离 venv 与最小化 Android SDK（仅 `platform-tools` + `cmake;3.22.1` + `ndk;28.2.13676358`，零 JDK、零 `build-tools`），`castnx-core-cli.exe probe` 全 `11/11` 组件绿灯（`allReady: true`）。
 2. **全程无需 Mac、无需 JDK 的双端实机出包验收（《宝可梦 剑》 `0100ABF008968000`）**：
    - **D-004 密钥门禁**：经 Git OpenSSL 生成 `castnx-user.p12` 并完成 SHA-256 备份核验（`ebe45d954e35f9be...`）。
@@ -231,8 +231,8 @@
 
 ### 已完成
 1. **PR #7 合入主干（`e63a238`）**：合并解决 `origin/main`（Phase I1 iOS `v0.3.0`）两处冲突，经 12 项引擎补丁、`ci_check.py`、19/19 Python 测试、26/26 Rust 测试与 25 项 Swift 测试全绿后合入 `main`。
-2. **最小 MIT Kirikae `--plugin`（[tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs](tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs) + [stage_plugin.py](tools/kirikae_plugins/stage_plugin.py)）**：
-   - 为 `kirikae-rt/src/services/mod.rs` 幂等提供 10 行 `services::register` 服务注册钩子，并实现离线 `friend:*`（`IServiceCreator` / `IFriendService` / `INotificationService`），同步接入 [tools/windows_kirikae_build.py](tools/windows_kirikae_build.py) 与 [tools/w0_benchmark.py](tools/w0_benchmark.py)。
+2. **最小 MIT Kirikae `--plugin`（`tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs` + `stage_plugin.py`，后按 D-011 退役移除）**：
+   - 为 `kirikae-rt/src/services/mod.rs` 幂等提供 10 行 `services::register` 服务注册钩子，并实现离线 `friend:*`（`IServiceCreator` / `IFriendService` / `INotificationService`），同步接入 `tools/windows_kirikae_build.py` 与 [tools/w0_benchmark.py](tools/w0_benchmark.py)。
 3. **RTX 4060 实机推进至 `1920×1080` Vulkan 首帧呈出与 `100.0%` Native 命中**（详录见 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)）：
    - **Pass 3（Pass 1 `.profile` + `castnx-friend-plugin`）**：`44.98 s` 重编，零崩溃越过 `friend:u` cmd 0 / `GetFriendList`，成功在 RTX 4060 创建 `1920×1080`（`B8G8R8A8_SRGB` / `MAILBOX`）Vulkan 交换链、编译 `6` 条管线、执行 `34` 次提交 / `6` 次 draw / `117` 次 clear 并**呈出首帧**（`display: first frame presented`），Native 命中率从 `1.13%` 跃升至 **`66.99%`**。
    - **合并 PGO（Pass 1+3 共 `254` 项地址 + `castnx-friend-plugin`）**：重编耗时降至 **`27.14 s`**（较 Pass 1 提速 **7.55×**），实测 **`35,174,463` native calls / `0` interpreted（`100.0%` Native 执行）**。
@@ -300,5 +300,16 @@
    - `mkw-recomp` 已确认 RTX 4060 满足 `VK_EXT_mesh_shader=true`，按 D-006 同等原则诚实标注为「缺自有 Switch 2 MKW 测试包、留待后续补测」并收敛 W0 范围；在 [feature_list.json](feature_list.json) 正式将 `W0` 标记为 `done`。
 
 ### 下一步
-1. 合入 W0 收尾 PR 至 `main`，打标发布 **`v0.5.0`**（汇总 W2 四端同源宿主、W3 跨端存档迁移双向验收、Windows 中文字体修复及 W0 全线实测收尾）。
+1. 合入 W0 收尾 PR 至 `main`，打标发布 **`v0.5.0`**（✅ 已合入 PR #12/#13 并发布 `v0.5.0`）。
 2. 后续持续跟进：按需向上游 `enjoyerofslop/droidplay-core` 回馈 `patches/windows_x64/` 核心补丁；获得 Switch 2《马力欧卡丁车：世界》测试资产后补测 `mkw-recomp`。
+
+---
+
+## 2026-12-09 · 决策 D-011：彻底移除 `kirikae`，Windows 通用引擎收敛为 `droidplay-x64` 四端同源
+
+### 已完成
+1. **追加决策 [D-011](docs/05-decision-log.md)**：基于 W0/W2/W3 实机对比结果，正式退役 Windows 通用 AOT 引擎 `Cor3Duo/kirikae`，收敛为 **`droidplay-x64`（四端同源默认通用）+ `totk-pc-recomp` / `mkw-recomp`（单作特调）**。
+2. **代码层面彻底清零**：
+   - 删除 `tools/kirikae_plugins/` 与 `tools/windows_kirikae_build.py`，精简 `tools/w0_benchmark.py` 及 Python 单元测试；
+   - 清理 `windows/crates/castnx-core`（`windows_engines.rs`、`toolchain.rs`、`paths.rs`、`classifier.rs`、`catalog.rs`、`build_log.rs`、`storage.rs`、`save_types.rs`、`save_vault.rs`、`save_adb.rs`）、`castnx-core-cli`、`windows/src-tauri`、`windows/ui` 与 macOS `SaveVaultManager.swift` 中全部 `Kirikae` 枚举、工具链 Rust/MSVC 检查、`.dnsp` 分类及跨引擎槽位分支（`windows/`、`frontend/`、`tools/` 零残留）；
+   - 同步更新 [README.md](README.md)、[README.en.md](README.en.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md)、[docs/04-windows-spec.md](docs/04-windows-spec.md)、[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)，保留 `docs/reviews/` 历史实测报告及旧决策条目原样留档。

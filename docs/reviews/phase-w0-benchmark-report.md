@@ -53,7 +53,7 @@
 
 ### 3.3 实测阻塞点与空间优化建议（直接指导 Phase W2）
 1. **`friend:u` 服务桩缺失已通过 MIT `--plugin` 解决，推进至 RTX 4060 `1920×1080` 首帧呈出与 `100%` Native 命中**：
-   - 新增最小 MIT 插件 [tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs](../../tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs) 与 [stage_plugin.py](../../tools/kirikae_plugins/stage_plugin.py)（向 `kirikae-rt/src/services/mod.rs` 幂等注入 10 行 `services::register` 注册钩子，并实现离线 `IServiceCreator` / `IFriendService` / `INotificationService`）。
+   - 新增最小 MIT 插件 `tools/kirikae_plugins/castnx_friend_plugin/src/lib.rs` 与 `tools/kirikae_plugins/stage_plugin.py`（后按 D-011 随 Kirikae 一并移除；当时向 `kirikae-rt/src/services/mod.rs` 幂等注入 10 行 `services::register` 注册钩子，并实现离线 `IServiceCreator` / `IFriendService` / `INotificationService`）。
    - 实测《宝可梦 剑》完全越过 `friend:u` cmd 0 与 `IFriendService` cmd `10101`（`GetFriendList`），在 RTX 4060 上成功创建 `1920×1080`（`B8G8R8A8_SRGB` / `MAILBOX`）Vulkan 交换链、编译 `6` 条管线、执行 `34` 次 GPU 提交 / `6` 次 draw / `117` 次 clear / `31` 次 copy / `16 MiB` 上传并**呈出首帧**（`display: first frame presented`，`frame000001.png` 为开场黑屏淡入帧）。
    - 合并 Pass 1（`109` 项）+ Pass 3（`147` 项）共 `254` 项 `.profile` 地址后，热重编降至 **`27.14 s`**，且实现 **`35,174,463` native calls / `0` interpreted（`100.0%` Native 执行）**。
    - **重要工程发现**：Kirikae 每次运行只写出当次新落入解释器的地址，CastNX 后续应在多轮 PGO 时自动**合并历次 `.profile`** 而非覆盖。

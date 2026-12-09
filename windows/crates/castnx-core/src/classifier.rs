@@ -1,7 +1,7 @@
 //! Input asset classification and TitleID grouping for Switch 1, Switch 2, and Windows x64 dumps.
 //!
-//! Mirrors `frontend/Sources/CastNXCore/GameInputClassifier.swift` and extends it for Kirikae
-//! `.dnsp` decrypted packages and `mkw-recomp` `.nx` Switch 2 dumps.
+//! Mirrors `frontend/Sources/CastNXCore/GameInputClassifier.swift` and extends it for
+//! `mkw-recomp` `.nx` Switch 2 dumps.
 
 use crate::brand;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,6 @@ pub struct GameImportWarning {
 #[serde(rename_all = "camelCase")]
 pub enum GameInputKind {
     Switch1BaseOrPackage, // .nsp, .nsz, .xci, .xcz
-    KirikaeDecryptedDnsp, // .dnsp (plaintext PFS0 accepted directly by kirikae)
     Switch2Nup,           // .nup / .nx (unencrypted Switch 2 dump, no prod.keys required)
     DecryptedDumpFolder,  // folder containing exefs/main.npdm (+ optional romfs/)
     CastNXBuildSeed,      // CastNX build-seeds/<TID>/ with seed.json
@@ -57,10 +56,6 @@ pub enum GameInputKind {
 impl GameInputKind {
     pub fn requires_prod_keys(self) -> bool {
         matches!(self, Self::Switch1BaseOrPackage)
-    }
-
-    pub fn is_kirikae_direct_input(self) -> bool {
-        matches!(self, Self::DecryptedDumpFolder | Self::KirikaeDecryptedDnsp)
     }
 }
 
@@ -108,7 +103,6 @@ pub struct GroupedGameInput {
     pub dlc_count: usize,
     pub total_size_bytes: u64,
     pub contains_compressed_container: bool,
-    pub has_kirikae_direct_input: bool,
     pub base_version: Option<String>,
     pub latest_update_version: Option<String>,
     pub items: Vec<ClassifiedInput>,
@@ -302,15 +296,6 @@ pub fn classify_path(path: &Path) -> ClassifiedInput {
             version_tag: ver,
             file_size_bytes: size,
         },
-        "dnsp" => ClassifiedInput {
-            path: path_str,
-            kind: GameInputKind::KirikaeDecryptedDnsp,
-            role: derived.as_ref().map(|d| d.1).unwrap_or(GameContentRole::Base),
-            base_title_id: derived.as_ref().map(|d| d.0.clone()).or_else(|| tid.clone()),
-            title_id: tid,
-            version_tag: ver,
-            file_size_bytes: size,
-        },
         "nsp" | "nsz" | "xci" | "xcz" => ClassifiedInput {
             path: path_str,
             kind: GameInputKind::Switch1BaseOrPackage,
@@ -415,7 +400,6 @@ fn build_group(base_tid: String, items: Vec<ClassifiedInput>) -> GroupedGameInpu
     let dlc_count = items.iter().filter(|i| i.role == GameContentRole::Dlc).count();
     let total_size_bytes = items.iter().fold(0u64, |acc, i| acc.saturating_add(i.file_size_bytes));
     let contains_compressed_container = items.iter().any(ClassifiedInput::is_compressed_container);
-    let has_kirikae_direct_input = items.iter().any(|i| i.kind.is_kirikae_direct_input());
 
     let base_version = items
         .iter()
@@ -455,7 +439,6 @@ fn build_group(base_tid: String, items: Vec<ClassifiedInput>) -> GroupedGameInpu
         dlc_count,
         total_size_bytes,
         contains_compressed_container,
-        has_kirikae_direct_input,
         base_version,
         latest_update_version,
         items,
@@ -587,7 +570,7 @@ mod tests {
     }
 
     #[test]
-    fn groups_mixed_switch1_switch2_and_kirikae_dnsp() {
+    fn groups_mixed_switch1_and_switch2_dumps() {
         let dir = tempdir().unwrap();
         let sw1 = dir.path().join("Octopath");
         fs::create_dir_all(&sw1).unwrap();
@@ -597,8 +580,9 @@ mod tests {
         let sw2 = dir.path().join("Mario Kart World [0400C3F00006E000][v1.8.0].nup");
         fs::write(&sw2, b"nup").unwrap();
 
-        let dnsp = dir.path().join("Sample [0100111122220000].dnsp");
-        fs::write(&dnsp, b"dnsp").unwrap();
+        let dec = dir.path().join("Sample [0100111122220000]");
+        fs::create_dir_all(dec.join("exefs")).unwrap();
+        fs::write(dec.join("exefs").join("main.npdm"), b"META").unwrap();
 
         let groups = group_dropped_paths(&[dir.path().to_path_buf()]);
         assert_eq!(groups.len(), 3);
@@ -613,9 +597,8 @@ mod tests {
         assert_eq!(mkw.generation, SwitchGeneration::Switch2);
         assert!(!mkw.requires_prod_keys);
 
-        let kir = groups.iter().find(|g| g.base_title_id == "0100111122220000").unwrap();
-        assert!(kir.has_kirikae_direct_input);
-        assert!(!kir.requires_prod_keys);
+        let sample = groups.iter().find(|g| g.base_title_id == "0100111122220000").unwrap();
+        assert!(!sample.requires_prod_keys);
     }
 
     #[test]

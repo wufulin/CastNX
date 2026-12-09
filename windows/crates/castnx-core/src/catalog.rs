@@ -53,8 +53,6 @@ pub struct GameCatalogEntry {
     #[serde(default)]
     pub contains_compressed_container: bool,
     #[serde(default)]
-    pub has_kirikae_direct_input: bool,
-    #[serde(default)]
     pub warnings: Vec<GameImportWarning>,
     #[serde(default)]
     pub exported_platforms: Vec<PlatformTarget>,
@@ -112,7 +110,6 @@ impl GameCatalogEntry {
             dlc_count: group.dlc_count,
             total_size_bytes: group.total_size_bytes,
             contains_compressed_container: group.contains_compressed_container,
-            has_kirikae_direct_input: group.has_kirikae_direct_input,
             warnings: group.warnings.clone(),
             exported_platforms: Vec::new(),
             mac_app_path: None,
@@ -174,7 +171,6 @@ pub fn upsert_grouped_games(
             existing.base_version = incoming.base_version;
             existing.update_version = incoming.update_version;
             existing.contains_compressed_container = incoming.contains_compressed_container;
-            existing.has_kirikae_direct_input = incoming.has_kirikae_direct_input;
             existing.warnings = incoming.warnings;
         } else {
             catalog.push(incoming);
@@ -282,12 +278,11 @@ mod tests {
             dlc_count: 0,
             total_size_bytes: 6_000_000_000,
             contains_compressed_container: true,
-            has_kirikae_direct_input: false,
             warnings: Vec::new(),
             exported_platforms: vec![PlatformTarget::Android],
             mac_app_path: None,
             windows_exe_path: None,
-            windows_engine: Some(WindowsEngineOption::Kirikae),
+            windows_engine: Some(WindowsEngineOption::DroidplayX64),
             android_apk_path: None,
             android_romfs_path: None,
             android_compat: CompatBadge::default(),

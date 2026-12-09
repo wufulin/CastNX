@@ -1,12 +1,11 @@
-//! Cross-platform pure-Rust Save Vault & cross-engine migration engine (Phase W3).
+//! Cross-platform pure-Rust Save Vault engine (Phase W3).
 //!
 //! Produces and consumes portable `saves/<TID>/...` (and optional `saves/<TID>_device/...`) ZIP
 //! archives byte-compatible with Android `GameAppSaves.java` and macOS `SaveVaultManager.swift`,
-//! and bidirectionally converts between `droidplay-x64` (`DM_SAVE`), `Kirikae` (`KIRIKAE_SAVES`),
-//! and custom raw Switch save folders (`totk-pc-recomp`, `mkw-recomp`).
+//! supporting `droidplay-x64` (`DM_SAVE`) and custom raw Switch save folders (`totk-pc-recomp`, `mkw-recomp`).
 
 pub use crate::save_types::{
-    SaveArchivePreview, SaveMigrationReport, SaveRestoreReport, SaveSlotKind, SaveSlotStats,
+    SaveArchivePreview, SaveRestoreReport, SaveSlotKind, SaveSlotStats,
     SaveSnapshotOrigin, SaveSnapshotRecord, SaveVaultError,
 };
 
@@ -36,18 +35,10 @@ pub fn resolve_slot_dirs(
             paths.dm_host_save_dir(&tid).unwrap(),
             paths.dm_host_device_save_dir(&tid).unwrap(),
         )),
-        SaveSlotKind::Kirikae => {
-            let title_dir = paths.kirikae_title_save_dir(&tid).unwrap();
-            let account = find_prefixed_subdir(&title_dir, "account-")
-                .unwrap_or_else(|| paths.kirikae_default_account_save_dir(&tid).unwrap());
-            let device = find_prefixed_subdir(&title_dir, "device-")
-                .unwrap_or_else(|| paths.kirikae_default_device_save_dir(&tid).unwrap());
-            Ok((account, device))
-        }
     }
 }
 
-/// Scans an individual local engine save slot (`DroidplayShared` or `Kirikae`).
+/// Scans an individual local engine save slot (`DroidplayShared`).
 pub fn inspect_slot(
     paths: &CastNXPaths,
     title_id: &str,
@@ -178,7 +169,7 @@ pub fn pack_save_directory(
     pack_account_and_device_dirs(source_save_dir, None, title_id, title_id, dest_zip)
 }
 
-/// Packs an engine slot (`DroidplayShared` or `Kirikae`, including optional device save)
+/// Packs an engine slot (`DroidplayShared`, including optional device save)
 /// into a portable `saves/<TID>/...` ZIP compatible with Android, macOS, iOS, and Windows.
 pub fn pack_slot_to_archive(
     paths: &CastNXPaths,
@@ -241,7 +232,7 @@ pub fn pack_account_and_device_dirs(
 
         let readme = format!(
             "CastNX portable save archive: {game_title} ({tid}), exported {}.\n\
-             saves/{tid}/ holds the standard Switch account save files shared across Windows (droidplay-x64 / Kirikae), macOS, iOS, and Android.\n",
+             saves/{tid}/ holds the standard Switch account save files shared across Windows (droidplay-x64), macOS, iOS, and Android.\n",
             Utc::now().format("%Y-%m-%d %H:%M:%S UTC")
         );
         writer
@@ -297,7 +288,7 @@ pub fn create_slot_snapshot(
     })
 }
 
-/// Safely restores a portable/Kirikae/flat ZIP archive into `target_slot`.
+/// Safely restores a portable/flat ZIP archive into `target_slot`.
 /// Writes an automatic `pre-restore-*.zip` rollback backup first when target has files,
 /// clears stale files, and cleans stale `save.work/` for `DroidplayShared`.
 pub fn restore_archive_to_slot(
@@ -439,39 +430,6 @@ fn restore_archive_to_dirs(
     })
 }
 
-/// Directly migrates saves between Windows `droidplay-x64` (`DM_SAVE`) and `Kirikae` (`KIRIKAE_SAVES`).
-pub fn migrate_between_slots(
-    paths: &CastNXPaths,
-    title_id: &str,
-    game_title: &str,
-    from_slot: SaveSlotKind,
-    to_slot: SaveSlotKind,
-) -> Result<SaveMigrationReport, SaveVaultError> {
-    if from_slot == to_slot {
-        return Err(SaveVaultError::SameSlotMigration);
-    }
-    let tid = brand::normalize_title_id(title_id)
-        .map_err(|_| SaveVaultError::InvalidTitleId(title_id.into()))?;
-    let prefix = format!("migrate-{}-to-{}-", from_slot.short_slug(), to_slot.short_slug());
-    let snap = create_slot_snapshot(paths, &tid, game_title, from_slot, &prefix)?;
-    let restore =
-        restore_archive_to_slot(paths, &tid, game_title, Path::new(&snap.file_path), to_slot)?;
-    Ok(SaveMigrationReport {
-        from_slot,
-        to_slot,
-        migrated_file_count: restore.restored_file_count,
-        transfer_archive_path: snap.file_path,
-        pre_restore_backup_path: restore.pre_restore_backup_path,
-        destination_dir: restore.destination_dir,
-        message: format!(
-            "已将 {} 个存档文件从 {} 迁移至 {}",
-            restore.restored_file_count,
-            from_slot.display_label(),
-            to_slot.display_label()
-        ),
-    })
-}
-
 /// Lists all saved `.zip` snapshots across `win-snapshots/`, `phone-backups/`, and `mac-snapshots/`.
 pub fn list_snapshots(paths: &CastNXPaths, title_id: &str) -> Vec<SaveSnapshotRecord> {
     let Ok(save_root) = paths.save_dir(title_id) else {
@@ -510,28 +468,6 @@ pub fn list_snapshots(paths: &CastNXPaths, title_id: &str) -> Vec<SaveSnapshotRe
     }
     out.sort_by(|a, b| b.file_name.cmp(&a.file_name));
     out
-}
-
-fn find_prefixed_subdir(dir: &Path, prefix: &str) -> Option<PathBuf> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return None;
-    };
-    let mut matches: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_dir()
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.to_ascii_lowercase().starts_with(prefix))
-        })
-        .collect();
-    matches.sort();
-    matches
-        .iter()
-        .find(|p| collect_files(p).is_ok_and(|f| !f.is_empty()))
-        .cloned()
-        .or_else(|| matches.into_iter().next())
 }
 
 fn write_zip_file(
@@ -603,7 +539,7 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    fn migrates_bidirectionally_between_droidplay_and_kirikae_with_rollback_and_cleanup() {
+    fn roundtrips_portable_zip_with_rollback_and_save_work_cleanup() {
         let dir = tempdir().unwrap();
         let paths = CastNXPaths::new(dir.path().join("CastNX"));
         paths.ensure_base_dirs().unwrap();
@@ -619,62 +555,55 @@ mod tests {
         fs::write(dm_dev.join("device.dat"), b"dev-v1").unwrap();
         fs::write(dm_work.join("stale"), b"uncommitted").unwrap();
 
-        let m1 = migrate_between_slots(
+        let snap = create_slot_snapshot(
             &paths,
             tid,
             "Pokemon Sword",
             SaveSlotKind::DroidplayShared,
-            SaveSlotKind::Kirikae,
+            "win-droidplay-",
         )
         .unwrap();
-        assert_eq!(m1.migrated_file_count, 2);
-        let k_acct = paths.kirikae_default_account_save_dir(tid).unwrap();
-        let k_dev = paths.kirikae_default_device_save_dir(tid).unwrap();
-        assert_eq!(fs::read(k_acct.join("main")).unwrap(), b"pokemon-sword-save-v1");
-        assert_eq!(fs::read(k_dev.join("device.dat")).unwrap(), b"dev-v1");
 
-        fs::write(k_acct.join("main"), b"pokemon-sword-save-v2-kirikae").unwrap();
+        fs::write(dm_acct.join("main"), b"pokemon-sword-save-v2").unwrap();
         fs::write(dm_acct.join("old_stale_file"), b"must-be-cleared").unwrap();
-        let m2 = migrate_between_slots(
+        let rep = restore_archive_to_slot(
             &paths,
             tid,
             "Pokemon Sword",
-            SaveSlotKind::Kirikae,
+            Path::new(&snap.file_path),
             SaveSlotKind::DroidplayShared,
         )
         .unwrap();
-        assert_eq!(m2.migrated_file_count, 2);
-        assert!(m2.pre_restore_backup_path.is_some());
-        assert_eq!(
-            fs::read(dm_acct.join("main")).unwrap(),
-            b"pokemon-sword-save-v2-kirikae"
-        );
+        assert_eq!(rep.restored_file_count, 2);
+        assert!(rep.pre_restore_backup_path.is_some());
+        assert_eq!(fs::read(dm_acct.join("main")).unwrap(), b"pokemon-sword-save-v1");
+        assert_eq!(fs::read(dm_dev.join("device.dat")).unwrap(), b"dev-v1");
         assert!(!dm_acct.join("old_stale_file").exists());
         assert!(!dm_work.exists());
-        assert!(list_snapshots(&paths, tid).len() >= 3);
+        assert!(list_snapshots(&paths, tid).len() >= 2);
     }
 
     #[test]
-    fn parses_kirikae_and_android_zip_layouts_and_rejects_zip_slip() {
+    fn parses_standard_android_zip_layout_and_rejects_zip_slip() {
         let dir = tempdir().unwrap();
         let tid = "0100A3501946E000";
 
-        let k_zip = dir.path().join("kirikae-export.zip");
+        let std_zip = dir.path().join("android-export.zip");
         {
-            let f = File::create(&k_zip).unwrap();
+            let f = File::create(&std_zip).unwrap();
             let mut w = ZipWriter::new(f);
             let opts = SimpleFileOptions::default();
-            w.start_file("0100a3501946e000/account-0000000070736e65/MJSystemData", opts)
+            w.start_file("saves/0100A3501946E000/MJSystemData", opts)
                 .unwrap();
-            w.write_all(b"octopath-k").unwrap();
+            w.write_all(b"octopath-std").unwrap();
             w.start_file("README.txt", opts).unwrap();
             w.write_all(b"ignore-me").unwrap();
             w.finish().unwrap();
         }
-        let prev = preview_archive(&k_zip, tid).unwrap();
+        let prev = preview_archive(&std_zip, tid).unwrap();
         assert_eq!(prev.save_file_count, 1);
         assert_eq!(prev.detected_title_id.as_deref(), Some(tid));
-        assert!(prev.detected_layout.contains("Kirikae"));
+        assert!(prev.detected_layout.contains("标准存档包"));
 
         let paths = CastNXPaths::new(dir.path().join("CastNX"));
         paths.ensure_base_dirs().unwrap();
@@ -682,14 +611,14 @@ mod tests {
             &paths,
             tid,
             "OCTOPATH TRAVELER II",
-            &k_zip,
+            &std_zip,
             SaveSlotKind::DroidplayShared,
         )
         .unwrap();
         assert_eq!(rep.restored_file_count, 1);
         assert_eq!(
             fs::read(paths.dm_host_save_dir(tid).unwrap().join("MJSystemData")).unwrap(),
-            b"octopath-k"
+            b"octopath-std"
         );
 
         let bad_zip = dir.path().join("evil.zip");

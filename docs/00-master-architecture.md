@@ -21,9 +21,9 @@
 | | ARM64 家族（Mac / iOS / Android） | x86-64 家族（Windows 11 x64，不支持 Windows on Arm） |
 |---|---|---|
 | CPU 执行方式 | 游戏自身的 ARM64 指令**原生执行**，构建期只改写操作系统不允许的指令（TLS、x18、svc 等） | x86-64 处理器不能执行 ARM64 指令，只能**重编译**：构建期 AOT 或运行时 JIT |
-| 引擎底座 | **droidplay-core**（MIT，nxnative + Android 移植，定期合并 nxnative 上游） | 候选：**kirikae**（AOT / Cranelift，MIT 或 Apache-2.0）；**droidplay-core x64 宿主**（dynarmic JIT，规划中）；单作特调 totk-pc-recomp、mkw-recomp（MIT） |
-| HLE 系统服务 | nxnative 的 C 版 HLE（`dm/host`） | kirikae 用自己的 Rust HLE；droidplay x64 方案则复用 nxnative 的 HLE |
-| 图形 | Apple 走 NVN→Metal（`nvn_mtl.m`）；Android 走 NVN→Vulkan 回放（`gfx_vk.c`） | 都是 Vulkan（kirikae 用 Maxwell 命令处理器；droidplay x64 方案复用 `gfx_vk.c`） |
+| 引擎底座 | **droidplay-core**（MIT，nxnative + Android 移植，定期合并 nxnative 上游） | **droidplay-core x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**，已落地）；单作特调 `totk-pc-recomp`、`mkw-recomp`（MIT）；早期候选 `kirikae` 已按 [D-011](05-decision-log.md) 退役 |
+| HLE 系统服务 | nxnative 的 C 版 HLE（`dm/host`） | `droidplay-x64` 复用同一套 `dm/host` C 版 HLE |
+| 图形 | Apple 走 NVN→Metal（`nvn_mtl.m`）；Android 走 NVN→Vulkan 回放（`gfx_vk.c`） | Vulkan（`droidplay-x64` 复用 `gfx_vk.c`） |
 
 > 结论：「四端」指的是一个产品 + 统一归组与存档仓库 + 两大引擎家族，**不是一个二进制引擎跑四端**。如果 Windows 端最终采用 droidplay-core 的 x64 宿主，HLE、Profile、`RomFS.img` 和 Vulkan 回放可以做到四端同源，这是长期目标（见 [04-windows-spec.md](04-windows-spec.md)）。
 
@@ -57,8 +57,7 @@ flowchart TB
     end
 
     subgraph X64["3B. x86-64 引擎家族 (Windows 11 x64)"]
-        Kirikae["kirikae (AOT, 读已解密目录/.dnsp)"]
-        DynX64["droidplay x64 宿主 (JIT, 规划中)"]
+        DynX64["droidplay x64 宿主 (dynarmic JIT, 四端同源)"]
         Tuned["单作特调: totk-pc-recomp · mkw-recomp"]
     end
 
@@ -68,11 +67,10 @@ flowchart TB
     Seeds --> Rewriter --> HLE
     HLE --> Metal
     HLE --> Vk --> Apk
-    Seeds -.->|"仅规划中的同源宿主复用"| DynX64
-    Import -->|"解密目录 / 原件直读"| Kirikae
+    Seeds -->|"四端同源宿主复用"| DynX64
     Import -->|"原件 / .nup 直读"| Tuned
     Saves -.-> HLE
-    Saves -.-> Kirikae
+    Saves -.-> DynX64
 ```
 
 ---
@@ -139,9 +137,9 @@ flowchart TB
 |---|---|---|
 | `RomFS.img`（DMROMFS1）在 Mac / Android 之间复用 | **成立（解包层）** | `nx_extract --romfs-image` 生成一次 `RomFS.img`；Mac 直接使用，Android `--game-apk` 小于 2 GiB 时打进 APK，大于 2 GiB 时克隆（或拼接外置 DLC）为 `<Game>.romfs` |
 | 着色器 SPIR-V 两端共用 | **部分成立** | `dmsh_xlate` 先产出 SPIR-V。Apple 端还要经过 `spirv-cross` 转 MSL 并在 MSL 层做修补；Android 端由 droidplay-core 的 `spv_build.py` 和 `spv_android.py` 处理。中间拆分可共享，最终产物两端各做一份 |
-| `build-seeds` | **需要移植，仅限 `nxnative` 系** | 这是 NX2Apple 的补丁 0053，要 rebase 到 droidplay-core 树上。**Windows 端的 `kirikae` / `totk-pc-recomp` / `mkw-recomp` 不能读取 `RomFS.img` 或 `build-seeds`**，它们直接读取解密目录、`.nup` 或原始 NSP |
+| `build-seeds` | **已移植，供四端同源引擎复用** | 覆盖 Mac / iOS / Android 及 Windows `droidplay-x64`。**单作特调 `totk-pc-recomp` / `mkw-recomp` 不能读取 `RomFS.img` 或 `build-seeds`**，它们直接读取原始 NSP/NSZ 或 `.nup` |
 | Mac ↔ Android 存档（含特调引擎边界） | **同源引擎成立，特调按引擎区分** | 通用引擎（droidplay-core）、`Kid with Sword`（时之笛 NS2）与 `No Lag Kart`（马车世界）共用 `dm/host` 存档结构，互通；`MacNativeGames` 仅 5 款统一构建作品（含王国之泪、旷野之息、时之笛 NS2、咚奇刚 蕉力全开、Pokopia）支持共享存档，其余 7 款独立移植及 `nxkit` / `s2arm` 不互通 |
-| ARM64 ↔ Windows（kirikae）存档 | **需要实测** | 存档内容由游戏自己写入，理论上可按目录迁移；但外层目录布局由各引擎自行管理 |
+| ARM64 ↔ Windows（`droidplay-x64`）存档 | **实机双向验收通过** | 与 Mac / iOS / Android 共用 `DM_SAVE` 布局与标准 `saves/<TID>/` 便携 ZIP（详录见 [phase-w3-save-migration-report.md](reviews/phase-w3-save-migration-report.md)） |
 
 ---
 
@@ -166,7 +164,6 @@ flowchart TB
 | 来源 | 许可证 | 使用方式 |
 |---|---|---|
 | droidplay-core、nxnative、NX2Apple、MacNativeGames、kid-with-sword-remake、no-lag-kart、BananaNative、Swap2-Native、totk-pc-recomp、mkw-recomp | MIT | 可以纳入代码或作为按需拉取引擎，保留版权声明 |
-| kirikae | MIT 或 Apache-2.0（双许可） | 可以纳入代码 |
 | S2Arm 本体及其启动器新增文件（LauncherTheme、Home 等） | Apache-2.0 | 可以移植，但**必须保留 Apache 文件头和 NOTICE，并标注修改** |
 | dynarmic | 0BSD | 可以纳入代码 |
 | nx2android | 仓库级无许可证 | **只有 `nxnative/` 子目录**能按 MIT 使用（例如 `mkapk.py`、`apksign.py`） |

@@ -299,7 +299,7 @@ mod tests {
         fs::create_dir_all(&work).unwrap();
         fs::write(work.join("shader.tmp"), vec![1u8; 4096]).unwrap();
 
-        let save = paths.kirikae_save_dir(tid).unwrap();
+        let save = paths.dm_host_save_dir(tid).unwrap();
         fs::create_dir_all(&save).unwrap();
         fs::write(save.join("slot0.sav"), b"important-save").unwrap();
 
