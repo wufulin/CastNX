@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase I1 unit tests for CastNX iOS 26+ Shared Shell, DMMSLTR1 trailer, and framework manifest."""
+"""Phase I1 unit tests for Karto iOS 26+ Shared Shell, DMMSLTR1 trailer, and framework manifest."""
 from __future__ import annotations
 
 import json
@@ -23,8 +23,8 @@ class TestPhaseIIOSShell(unittest.TestCase):
         self.assertIn("-mcpu=apple-m1", yml)
         self.assertNotIn("-mcpu=apple-a18", yml)
         self.assertIn("STRIP_BITCODE_FROM_COPIED_FILES: NO", yml)
-        self.assertIn("PRODUCT_NAME: CastNX", yml)
-        self.assertIn("io.github.wufulin.castnx.shell", sh)
+        self.assertIn("PRODUCT_NAME: Karto", yml)
+        self.assertIn("io.github.wufulin.karto.shell", sh)
         self.assertNotIn("org.nxnative", yml)
         self.assertNotIn("org.nxnative", sh)
         # Verify bash syntax of build_shell.sh
@@ -40,7 +40,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
         self.assertIn("-D_mh_execute_header=_mh_dylib_header", yml)
         self.assertNotIn("-mcpu=apple-a18", yml)
 
-    def test_gen_manifest_emits_castnx_fh_schema(self) -> None:
+    def test_gen_manifest_emits_karto_fh_schema(self) -> None:
         if not ENGINE.is_dir():
             self.skipTest("engine/ not synced")
         script = ENGINE / "dm/ios/tools/gen_manifest.py"
@@ -71,7 +71,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
                     "--loader",
                     "FH",
                     "--built-by",
-                    "CastNX",
+                    "Karto",
                 ],
                 capture_output=True,
                 text=True,
@@ -84,7 +84,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
             self.assertEqual(data["framework"], "DmGame0100A3501946E000.framework")
             self.assertEqual(data["framework_executable"], "DmGame0100A3501946E000")
             self.assertEqual(data["image_marker"], "dmgame_image_marker")
-            self.assertEqual(data["built_by"], "CastNX")
+            self.assertEqual(data["built_by"], "Karto")
 
     def test_dmmsltr1_trailer_append_replace_and_identity_invariance(self) -> None:
         if not ENGINE.is_dir():
@@ -94,9 +94,9 @@ class TestPhaseIIOSShell(unittest.TestCase):
             root = Path(td)
             romfs_src = root / "romfs_src"
             (romfs_src / "data").mkdir(parents=True)
-            (romfs_src / "data/hello.txt").write_text("castnx romfs payload\n", encoding="utf-8")
+            (romfs_src / "data/hello.txt").write_text("karto romfs payload\n", encoding="utf-8")
 
-            msl_src = root / "b-castnxtest"
+            msl_src = root / "b-kartotest"
             msl_src.mkdir()
             (msl_src / "0000.metallib").write_bytes(b"MTLB" + b"\x00" * 128)
             (msl_src / "inputs.tsv").write_text("game\t0100A3501946E000\n", encoding="utf-8")
@@ -119,7 +119,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
             append = subprocess.run(
                 [
                     sys.executable, "-I", str(romfs_tool),
-                    "--replace-msl", "--gfx-api", "nvn", "--chain", "b-castnxtest",
+                    "--replace-msl", "--gfx-api", "nvn", "--chain", "b-kartotest",
                     str(img), str(msl_src),
                 ],
                 capture_output=True,
@@ -144,7 +144,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
             info = json.loads(inspect.stdout)
             self.assertTrue(info["has_trailer"])
             self.assertEqual(info["gfx_api"], "nvn")
-            self.assertEqual(info["chain"], "b-castnxtest")
+            self.assertEqual(info["chain"], "b-kartotest")
 
 
 if __name__ == "__main__":

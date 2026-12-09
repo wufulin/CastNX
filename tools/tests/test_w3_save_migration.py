@@ -20,12 +20,12 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
         if not shutil.which("cargo"):
             raise unittest.SkipTest("cargo not available")
         subprocess.run(
-            ["cargo", "build", "--manifest-path", str(CARGO_MANIFEST), "-p", "castnx-core-cli"],
+            ["cargo", "build", "--manifest-path", str(CARGO_MANIFEST), "-p", "karto-core-cli"],
             check=True,
             capture_output=True,
             text=True,
         )
-        exe = "castnx-core-cli.exe" if os.name == "nt" else "castnx-core-cli"
+        exe = "karto-core-cli.exe" if os.name == "nt" else "karto-core-cli"
         cls.cli = REPO_ROOT / "windows" / "target" / "debug" / exe
 
     def _run_cli(self, env: dict[str, str], *args: str) -> dict:
@@ -41,8 +41,8 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
     def test_droidplay_portable_zip_export_preview_and_restore_roundtrip(self) -> None:
         tid = "0100ABF008968000"
         with tempfile.TemporaryDirectory() as tmp:
-            data_dir = Path(tmp) / "CastNX-Data"
-            env = {**os.environ, "CASTNX_DATA_DIR": str(data_dir)}
+            data_dir = Path(tmp) / "Karto-Data"
+            env = {**os.environ, "KARTO_DATA_DIR": str(data_dir)}
 
             # Seed droidplay-x64 (DM_SAVE) account + device save + stale save.work
             dm_acct = data_dir / "saves" / tid / "save"
@@ -51,7 +51,7 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
             dm_acct.mkdir(parents=True)
             dm_dev.mkdir(parents=True)
             dm_work.mkdir(parents=True)
-            payload_v1 = b"CastNX-PokemonSword-v1-mac-save" * 64
+            payload_v1 = b"Karto-PokemonSword-v1-mac-save" * 64
             dev_payload = b"device-save-payload"
             (dm_acct / "main").write_bytes(payload_v1)
             (dm_dev / "device.dat").write_bytes(dev_payload)
@@ -78,7 +78,7 @@ class TestPhaseW3SaveMigration(unittest.TestCase):
             self.assertEqual(prev["saveFileCount"], 2)
 
             # 4. Overwrite local save & restore portable ZIP with automatic pre-restore backup
-            payload_v2 = b"CastNX-PokemonSword-v2-win-updated" * 64
+            payload_v2 = b"Karto-PokemonSword-v2-win-updated" * 64
             (dm_acct / "main").write_bytes(payload_v2)
             res = self._run_cli(env, "save-restore", tid, "droidplay", str(export_zip), "Pokemon Sword")
             self.assertIsNotNone(res["preRestoreBackupPath"])

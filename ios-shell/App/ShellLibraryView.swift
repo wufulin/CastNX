@@ -1,4 +1,4 @@
-// CastNX iOS 26+ Shared Shell SwiftUI library screen (dark console aesthetic).
+// Karto iOS 26+ Shared Shell SwiftUI library screen (dark console aesthetic).
 import SwiftUI
 import UIKit
 
@@ -71,7 +71,7 @@ struct ShellLibraryView: View {
                     await catalogue.stitchPendingPartsIfNeeded(for: item.id)
                 }
             }
-            if let autoTid = castnx_shell_auto_play_title_id().map({ String(cString: $0).uppercased() }),
+            if let autoTid = karto_shell_auto_play_title_id().map({ String(cString: $0).uppercased() }),
                let target = catalogue.games.first(where: { $0.id == autoTid && $0.isPlayable }) {
                 catalogue.launch(target, window: hostWindow())
             }
@@ -82,7 +82,7 @@ struct ShellLibraryView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text("CastNX")
+                    Text("Karto")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(ShellPalette.textPrimary)
                     Text("iOS")
@@ -116,7 +116,7 @@ struct ShellLibraryView: View {
             Label("还没有嵌入任何游戏", systemImage: "iphone.and.arrow.right.inward")
                 .font(.headline)
                 .foregroundStyle(ShellPalette.textPrimary)
-            Text("在 Mac 端打开 CastNX，选择已导入的游戏并勾选「iPhone / iPad 共享壳」即可自动编译、签名并把游戏数据同步到此设备。")
+            Text("在 Mac 端打开 Karto，选择已导入的游戏并勾选「iPhone / iPad 共享壳」即可自动编译、签名并把游戏数据同步到此设备。")
                 .font(.subheadline)
                 .foregroundStyle(ShellPalette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -248,7 +248,7 @@ struct ShellLibraryView: View {
     }
 
     private var footerNote: some View {
-        Text("个人自用 · 仅运行你本人合法转储的游戏备份。存档位于「文件」App → CastNX → games/<TitleID>/save。")
+        Text("个人自用 · 仅运行你本人合法转储的游戏备份。存档位于「文件」App → Karto → games/<TitleID>/save。")
             .font(.footnote)
             .foregroundStyle(ShellPalette.textSecondary.opacity(0.75))
             .frame(maxWidth: .infinity, alignment: .leading)

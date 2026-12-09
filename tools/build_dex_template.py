@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or verify CastNX's precompiled Android shell `classes.dex` template (Phase P2.1).
+"""Build or verify Karto's precompiled Android shell `classes.dex` template (Phase P2.1).
 
 Compiles the patched MIT-licensed Java shell sources (`engine/dm/android/java/**/*.java`)
 into `tools/dex_template/classes.dex` with a deterministic source-tree SHA-256 manifest
@@ -111,7 +111,7 @@ def build_template(java_dir: Path, sdk: Path, build_tools: str, platform: str) -
     java_sha, rel_files = hash_java_sources(java_dir)
     javas = [str(java_dir / rel) for rel in rel_files]
 
-    with tempfile.TemporaryDirectory(prefix="castnx-dex-template-") as td:
+    with tempfile.TemporaryDirectory(prefix="karto-dex-template-") as td:
         d = Path(td)
         cls = d / "classes"
         cls.mkdir()
@@ -216,7 +216,7 @@ def check_template(java_dir: Path, require_engine: bool = False) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Build or check CastNX precompiled classes.dex template")
+    ap = argparse.ArgumentParser(description="Build or check Karto precompiled classes.dex template")
     ap.add_argument("--check", action="store_true", help="Verify classes.dex and manifest.json integrity")
     ap.add_argument("--require-engine", action="store_true", help="With --check: fail if engine/ Java sources are absent")
     ap.add_argument("--java-dir", type=Path, default=DEFAULT_JAVA_DIR, help="Path to dm/android/java")

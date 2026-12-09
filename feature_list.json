@@ -1,5 +1,5 @@
 {
-  "project": "CastNX",
+  "project": "Karto",
   "updated": "2026-12-09",
   "current_phase": "W",
   "phases": [
@@ -18,6 +18,12 @@
           "title": "全仓替换品牌并改名 GitHub 仓库",
           "status": "done",
           "verify": "python3 tools/ci_check.py 通过；wufulin/CastNX 改名生效"
+        },
+        {
+          "id": "D3",
+          "title": "品牌升级为 Karto（D-013）全仓切换与视觉资产刷新",
+          "status": "done",
+          "verify": "python3 tools/ci_check.py、tools/engine.py check、Swift/Rust/Python 测试全部通过"
         }
       ]
     },
@@ -87,7 +93,7 @@
         },
         {
           "id": "P0.2",
-          "title": "品牌与包名隔离补丁：io.github.wufulin.castnx.*、私有密钥、DM_SAVE",
+          "title": "品牌与包名隔离补丁：io.github.wufulin.karto.*、私有密钥、DM_SAVE",
           "status": "done",
           "verify": "本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 同机共存且 16KB 对齐"
         },

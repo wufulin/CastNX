@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: CastNX Developer <dev@castnx.local>
+From: Karto Developer <dev@karto.local>
 Date: Sat, 5 Dec 2026 22:56:09 +0800
 Subject: [PATCH] android: deflate spv.zip entries and store spv.zip
  uncompressed in game APK

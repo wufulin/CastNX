@@ -1,4 +1,4 @@
-/* CastNX Windows 11 x64 Launcher UI — driven by auto-generated tokens.css (design/tokens.json) */
+/* Karto Windows 11 x64 Launcher UI — driven by auto-generated tokens.css (design/tokens.json) */
 
 @font-face {
   font-family: "Manrope";
@@ -17,10 +17,10 @@
 html, body {
   width: 100%;
   height: 100%;
-  background: var(--castnx-color-canvas);
-  color: var(--castnx-color-text-primary);
-  font-family: var(--castnx-font-family);
-  font-size: var(--castnx-text-body);
+  background: var(--karto-color-canvas);
+  color: var(--karto-color-text-primary);
+  font-family: var(--karto-font-family);
+  font-size: var(--karto-text-body);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -66,7 +66,7 @@ button:disabled {
 
 .preview-tag {
   font-weight: 800;
-  color: var(--castnx-color-platform-windows);
+  color: var(--karto-color-platform-windows);
 }
 
 .preview-group {
@@ -90,7 +90,7 @@ button:disabled {
 }
 
 .rv-btn.on {
-  background: var(--castnx-color-platform-windows);
+  background: var(--karto-color-platform-windows);
   color: #0b0d12;
   border-color: transparent;
 }
@@ -110,7 +110,7 @@ button:disabled {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--castnx-color-canvas);
+  background: var(--karto-color-canvas);
   overflow: hidden;
 }
 
@@ -122,7 +122,7 @@ body.has-preview-bar .app-shell {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transition: opacity var(--castnx-motion-backdrop-fade-seconds) ease, background 0.35s ease;
+  transition: opacity var(--karto-motion-backdrop-fade-seconds) ease, background 0.35s ease;
   opacity: 0.9;
 }
 
@@ -145,7 +145,7 @@ body.has-preview-bar .app-shell {
 .topbar {
   position: relative;
   z-index: 25;
-  height: var(--castnx-win-top-bar-height);
+  height: var(--karto-win-top-bar-height);
   flex-shrink: 0;
   padding: 0 20px;
   display: flex;
@@ -166,7 +166,7 @@ body.has-preview-bar .app-shell {
 }
 
 .brand-btn:hover {
-  background: var(--castnx-color-surface);
+  background: var(--karto-color-surface);
 }
 
 .brand-logo {
@@ -187,13 +187,13 @@ body.has-preview-bar .app-shell {
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 999px;
-  color: var(--castnx-color-platform-windows);
+  color: var(--karto-color-platform-windows);
   background: rgba(96, 165, 250, 0.14);
   border: 1px solid rgba(96, 165, 250, 0.35);
 }
 
 .host-tag.warn {
-  color: var(--castnx-color-state-warn);
+  color: var(--karto-color-state-warn);
   background: rgba(251, 191, 36, 0.12);
   border-color: rgba(251, 191, 36, 0.35);
 }
@@ -206,19 +206,19 @@ body.has-preview-bar .app-shell {
   height: 32px;
   width: 224px;
   border-radius: 999px;
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 0 12px;
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
   transition: width 0.2s ease, border-color 0.2s ease;
 }
 
 .search-box:focus-within {
   width: 276px;
-  border-color: var(--castnx-color-focus-border);
+  border-color: var(--karto-color-focus-border);
 }
 
 .search-box input {
@@ -226,12 +226,12 @@ body.has-preview-bar .app-shell {
   border: 0;
   outline: 0;
   width: 100%;
-  font-size: var(--castnx-text-caption);
-  color: var(--castnx-color-text-primary);
+  font-size: var(--karto-text-caption);
+  color: var(--karto-color-text-primary);
 }
 
 .search-box input::placeholder {
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
 }
 
 .pill-wrap {
@@ -242,9 +242,9 @@ body.has-preview-bar .app-shell {
   height: 32px;
   padding: 0 13px;
   border-radius: 999px;
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
-  font-size: var(--castnx-text-caption);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
+  font-size: var(--karto-text-caption);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -253,7 +253,7 @@ body.has-preview-bar .app-shell {
 }
 
 .pill:hover {
-  background: var(--castnx-color-surface-hover);
+  background: var(--karto-color-surface-hover);
 }
 
 .pill.accent {
@@ -265,14 +265,14 @@ body.has-preview-bar .app-shell {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--castnx-color-text-tertiary);
+  background: var(--karto-color-text-tertiary);
   display: inline-block;
   flex-shrink: 0;
 }
 
-.dot.ok { background: var(--castnx-color-state-ok); }
-.dot.warn { background: var(--castnx-color-state-warn); }
-.dot.err { background: var(--castnx-color-state-error); }
+.dot.ok { background: var(--karto-color-state-ok); }
+.dot.warn { background: var(--karto-color-state-warn); }
+.dot.err { background: var(--karto-color-state-error); }
 
 /* Device Popover */
 .popover {
@@ -281,12 +281,12 @@ body.has-preview-bar .app-shell {
   right: 0;
   width: 420px;
   z-index: 40;
-  background: var(--castnx-color-surface-popover);
-  border: 1px solid var(--castnx-color-border);
-  border-radius: var(--castnx-radius-card);
+  background: var(--karto-color-surface-popover);
+  border: 1px solid var(--karto-color-border);
+  border-radius: var(--karto-radius-card);
   padding: 15px;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
-  font-size: var(--castnx-text-caption);
+  font-size: var(--karto-text-caption);
 }
 
 .popover h4 {
@@ -298,7 +298,7 @@ body.has-preview-bar .app-shell {
 }
 
 .popover h4 span {
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
   font-weight: 600;
 }
 
@@ -307,13 +307,13 @@ body.has-preview-bar .app-shell {
   align-items: flex-start;
   gap: 8px;
   line-height: 1.55;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
 }
 
 .popover-actions {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--castnx-color-border);
+  border-top: 1px solid var(--karto-color-border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -335,7 +335,7 @@ body.has-preview-bar .app-shell {
 .btn {
   height: 42px;
   padding: 0 20px;
-  border-radius: var(--castnx-radius-button);
+  border-radius: var(--karto-radius-button);
   font-size: 13.5px;
   font-weight: 800;
   display: inline-flex;
@@ -343,18 +343,18 @@ body.has-preview-bar .app-shell {
   justify-content: center;
   gap: 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--castnx-color-secondary);
+  background: var(--karto-color-secondary);
   white-space: nowrap;
   transition: transform 0.12s ease, background 0.16s ease;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--castnx-color-secondary-hover);
+  background: var(--karto-color-secondary-hover);
 }
 
 .btn.primary {
-  background: var(--castnx-color-primary);
-  color: var(--castnx-color-primary-ink);
+  background: var(--karto-color-primary);
+  color: var(--karto-color-primary-ink);
   border-color: transparent;
 }
 
@@ -367,7 +367,7 @@ body.has-preview-bar .app-shell {
   height: 30px;
   padding: 0 12px;
   font-size: 12px;
-  border-radius: var(--castnx-radius-control);
+  border-radius: var(--karto-radius-control);
   font-weight: 700;
 }
 
@@ -375,7 +375,7 @@ body.has-preview-bar .app-shell {
   height: 36px;
   padding: 0 15px;
   font-size: 12.5px;
-  border-radius: var(--castnx-radius-control);
+  border-radius: var(--karto-radius-control);
 }
 
 .btn.danger {
@@ -389,38 +389,38 @@ body.has-preview-bar .app-shell {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
-  border: 1px solid var(--castnx-color-border);
-  background: var(--castnx-color-surface);
-  color: var(--castnx-color-text-secondary);
+  border: 1px solid var(--karto-color-border);
+  background: var(--karto-color-surface);
+  color: var(--karto-color-text-secondary);
   white-space: nowrap;
 }
 
 .chip.ok {
-  color: var(--castnx-color-state-ok);
+  color: var(--karto-color-state-ok);
   border-color: rgba(52, 211, 153, 0.35);
   background: rgba(52, 211, 153, 0.1);
 }
 
 .chip.warn {
-  color: var(--castnx-color-state-warn);
+  color: var(--karto-color-state-warn);
   border-color: rgba(251, 191, 36, 0.35);
   background: rgba(251, 191, 36, 0.12);
 }
 
 .chip.err {
-  color: var(--castnx-color-state-error);
+  color: var(--karto-color-state-error);
   border-color: rgba(248, 113, 113, 0.38);
   background: rgba(248, 113, 113, 0.12);
 }
 
 .chip.win {
-  color: var(--castnx-color-platform-windows);
+  color: var(--karto-color-platform-windows);
   border-color: rgba(96, 165, 250, 0.4);
   background: rgba(96, 165, 250, 0.14);
 }
 
 .chip.android {
-  color: var(--castnx-color-platform-android);
+  color: var(--karto-color-platform-android);
   border-color: rgba(61, 220, 132, 0.4);
   background: rgba(61, 220, 132, 0.14);
 }
@@ -430,7 +430,7 @@ body.has-preview-bar .app-shell {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 18px var(--castnx-space-page) 4px;
+  padding: 18px var(--karto-space-page) 4px;
 }
 
 .tab-btn {
@@ -440,29 +440,29 @@ body.has-preview-bar .app-shell {
   background: transparent;
   font-size: 13px;
   font-weight: 700;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
 }
 
 .tab-btn:hover {
   background: rgba(255, 255, 255, 0.05);
-  color: var(--castnx-color-text-primary);
+  color: var(--karto-color-text-primary);
 }
 
 .tab-btn.active {
-  background: var(--castnx-color-surface-selected);
+  background: var(--karto-color-surface-selected);
   border-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
 }
 
 .tab-btn b {
   margin-left: 4px;
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
 }
 
 .pad-hint {
   margin-left: auto;
   font-size: 11.5px;
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -475,14 +475,14 @@ body.has-preview-bar .app-shell {
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
 }
 
 .shelf {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 28px var(--castnx-space-page) 18px;
+  padding: 28px var(--karto-space-page) 18px;
   min-height: 236px;
   overflow-x: auto;
 }
@@ -492,10 +492,10 @@ body.has-preview-bar .app-shell {
 }
 
 .tile {
-  width: var(--castnx-win-tile-width);
-  height: var(--castnx-win-tile-height);
+  width: var(--karto-win-tile-width);
+  height: var(--karto-win-tile-height);
   flex-shrink: 0;
-  border-radius: var(--castnx-radius-tile);
+  border-radius: var(--karto-radius-tile);
   position: relative;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.11);
@@ -503,7 +503,7 @@ body.has-preview-bar .app-shell {
   align-items: flex-end;
   padding: 12px;
   text-align: left;
-  transition: transform var(--castnx-motion-tile-spring-response) cubic-bezier(0.2, 0.9, 0.2, 1),
+  transition: transform var(--karto-motion-tile-spring-response) cubic-bezier(0.2, 0.9, 0.2, 1),
     border-color 0.2s ease,
     box-shadow 0.24s ease;
 }
@@ -520,8 +520,8 @@ body.has-preview-bar .app-shell {
 }
 
 .tile.selected {
-  transform: scale(var(--castnx-win-tile-selected-scale));
-  border-color: var(--castnx-color-primary);
+  transform: scale(var(--karto-win-tile-selected-scale));
+  border-color: var(--karto-color-primary);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(243, 239, 230, 0.2);
   margin: 0 10px;
 }
@@ -543,8 +543,8 @@ body.has-preview-bar .app-shell {
   font-size: 9.5px;
   font-weight: 800;
   padding: 2px 6px;
-  border-radius: var(--castnx-radius-badge);
-  background: var(--castnx-color-badge-switch2);
+  border-radius: var(--karto-radius-badge);
+  background: var(--karto-color-badge-switch2);
 }
 
 .tile-badges {
@@ -560,25 +560,25 @@ body.has-preview-bar .app-shell {
   font-size: 9.5px;
   font-weight: 800;
   padding: 2px 6px;
-  border-radius: var(--castnx-radius-badge);
+  border-radius: var(--karto-radius-badge);
   border: 1px solid;
 }
 
 .pbadge.win {
-  color: var(--castnx-color-platform-windows);
+  color: var(--karto-color-platform-windows);
   background: rgba(96, 165, 250, 0.22);
   border-color: rgba(96, 165, 250, 0.45);
 }
 
 .pbadge.apk {
-  color: var(--castnx-color-platform-android);
+  color: var(--karto-color-platform-android);
   background: rgba(61, 220, 132, 0.22);
   border-color: rgba(61, 220, 132, 0.45);
 }
 
 .hero {
   margin-top: auto;
-  padding: 0 var(--castnx-space-page) 34px;
+  padding: 0 var(--karto-space-page) 34px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -597,12 +597,12 @@ body.has-preview-bar .app-shell {
   flex-wrap: wrap;
   font-size: 13px;
   font-weight: 600;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
   margin-bottom: 8px;
 }
 
 .hero-title {
-  font-size: var(--castnx-text-hero-title);
+  font-size: var(--karto-text-hero-title);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -617,14 +617,14 @@ body.has-preview-bar .app-shell {
 }
 
 .side-card {
-  width: var(--castnx-win-side-info-width);
+  width: var(--karto-win-side-info-width);
   flex-shrink: 0;
   padding: 13px 16px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   backdrop-filter: blur(18px);
-  font-size: var(--castnx-text-caption);
+  font-size: var(--karto-text-caption);
 }
 
 .side-row {
@@ -632,21 +632,21 @@ body.has-preview-bar .app-shell {
   justify-content: space-between;
   gap: 10px;
   padding: 5px 0;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
 }
 
 .side-row b {
-  color: var(--castnx-color-text-primary);
+  color: var(--karto-color-text-primary);
   text-align: right;
   font-weight: 700;
 }
 
 .side-row b.ok {
-  color: var(--castnx-color-state-ok);
+  color: var(--karto-color-state-ok);
 }
 
 .side-row b.warn {
-  color: var(--castnx-color-state-warn);
+  color: var(--karto-color-state-warn);
 }
 
 /* First-Run Empty State (Non-blocking dual column) */
@@ -659,23 +659,23 @@ body.has-preview-bar .app-shell {
 }
 
 .empty-card {
-  width: var(--castnx-win-empty-card-width);
+  width: var(--karto-win-empty-card-width);
   max-width: 100%;
   padding: 28px 32px;
-  border-radius: var(--castnx-radius-empty-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-empty-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   backdrop-filter: blur(22px);
 }
 
 .empty-card h2 {
-  font-size: var(--castnx-text-section-title);
+  font-size: var(--karto-text-section-title);
   font-weight: 800;
   margin-bottom: 6px;
 }
 
 .empty-sub {
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
   margin-bottom: 20px;
   line-height: 1.55;
 }
@@ -688,9 +688,9 @@ body.has-preview-bar .app-shell {
 
 .step-box {
   padding: 18px;
-  border-radius: var(--castnx-radius-card);
+  border-radius: var(--karto-radius-card);
   background: rgba(255, 255, 255, 0.035);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -702,8 +702,8 @@ body.has-preview-bar .app-shell {
 }
 
 .step-box p {
-  font-size: var(--castnx-text-caption);
-  color: var(--castnx-color-text-secondary);
+  font-size: var(--karto-text-caption);
+  color: var(--karto-color-text-secondary);
   line-height: 1.55;
   flex: 1;
 }
@@ -713,7 +713,7 @@ body.has-preview-bar .app-shell {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px var(--castnx-space-page) 24px;
+  padding: 22px var(--karto-space-page) 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -724,9 +724,9 @@ body.has-preview-bar .app-shell {
   align-items: center;
   gap: 16px;
   padding: 14px 18px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
 }
 
 .mini-cover {
@@ -743,15 +743,15 @@ body.has-preview-bar .app-shell {
 }
 
 .page-header .sub {
-  color: var(--castnx-color-text-secondary);
-  font-size: var(--castnx-text-caption);
+  color: var(--karto-color-text-secondary);
+  font-size: var(--karto-text-caption);
   margin-top: 3px;
 }
 
 .section-label {
   font-size: 12.5px;
   font-weight: 800;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
   letter-spacing: 0.02em;
 }
 
@@ -763,9 +763,9 @@ body.has-preview-bar .app-shell {
 
 .pcard {
   padding: 14px 15px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1.5px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1.5px solid var(--karto-color-border);
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -775,16 +775,16 @@ body.has-preview-bar .app-shell {
 }
 
 .pcard:hover:not(:disabled) {
-  background: var(--castnx-color-surface-hover);
+  background: var(--karto-color-surface-hover);
 }
 
 .pcard.selected.win {
-  border-color: var(--castnx-color-platform-windows);
+  border-color: var(--karto-color-platform-windows);
   background: rgba(96, 165, 250, 0.11);
 }
 
 .pcard.selected.android {
-  border-color: var(--castnx-color-platform-android);
+  border-color: var(--karto-color-platform-android);
   background: rgba(61, 220, 132, 0.1);
 }
 
@@ -798,7 +798,7 @@ body.has-preview-bar .app-shell {
 
 .pcard-sub {
   font-size: 11.5px;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
   line-height: 1.45;
 }
 
@@ -815,16 +815,16 @@ body.has-preview-bar .app-shell {
 }
 
 .pcard.selected .pcard-check {
-  background: var(--castnx-color-primary);
-  color: var(--castnx-color-primary-ink);
+  background: var(--karto-color-primary);
+  color: var(--karto-color-primary-ink);
   border-color: transparent;
 }
 
 .device-strip {
   padding: 12px 16px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -836,7 +836,7 @@ body.has-preview-bar .app-shell {
   padding: 3px;
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
 }
 
 .seg button {
@@ -846,19 +846,19 @@ body.has-preview-bar .app-shell {
   border-radius: 7px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
 }
 
 .seg button.active {
-  background: var(--castnx-color-surface-selected);
+  background: var(--karto-color-surface-selected);
   color: #ffffff;
 }
 
 /* Engine Drawer */
 .drawer {
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   overflow: hidden;
 }
 
@@ -880,7 +880,7 @@ body.has-preview-bar .app-shell {
 
 .drawer-body {
   padding: 0 16px 16px;
-  border-top: 1px solid var(--castnx-color-border);
+  border-top: 1px solid var(--karto-color-border);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -890,7 +890,7 @@ body.has-preview-bar .app-shell {
   margin-top: 8px;
   padding: 11px 13px;
   border-radius: 12px;
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   background: rgba(255, 255, 255, 0.025);
   display: flex;
   align-items: flex-start;
@@ -930,7 +930,7 @@ body.has-preview-bar .app-shell {
 
 .footer-bar {
   flex-shrink: 0;
-  padding: 14px var(--castnx-space-page);
+  padding: 14px var(--karto-space-page);
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(11, 13, 18, 0.85);
   backdrop-filter: blur(16px);
@@ -951,8 +951,8 @@ body.has-preview-bar .app-shell {
 .queue-pill {
   padding: 7px 13px;
   border-radius: 999px;
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   font-size: 12.5px;
   font-weight: 700;
   display: inline-flex;
@@ -961,8 +961,8 @@ body.has-preview-bar .app-shell {
 }
 
 .queue-pill.active {
-  border-color: var(--castnx-color-focus-border);
-  background: var(--castnx-color-surface-selected);
+  border-color: var(--karto-color-focus-border);
+  background: var(--karto-color-surface-selected);
 }
 
 .progress-hero {
@@ -970,14 +970,14 @@ body.has-preview-bar .app-shell {
   grid-template-columns: 200px 1fr;
   gap: 20px;
   padding: 18px 20px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
-  border: 1px solid var(--castnx-color-border);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
+  border: 1px solid var(--karto-color-border);
   align-items: center;
 }
 
 .progress-big {
-  font-size: var(--castnx-text-progress-big);
+  font-size: var(--karto-text-progress-big);
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -993,7 +993,7 @@ body.has-preview-bar .app-shell {
 .bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--castnx-color-platform-windows), var(--castnx-color-platform-android));
+  background: linear-gradient(90deg, var(--karto-color-platform-windows), var(--karto-color-platform-android));
   transition: width 0.25s ease;
 }
 
@@ -1007,7 +1007,7 @@ body.has-preview-bar .app-shell {
   padding: 11px 14px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1032,7 +1032,7 @@ body.has-preview-bar .app-shell {
   padding: 12px 14px;
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.45);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   max-height: 165px;
   overflow-y: auto;
   font-size: 11.5px;
@@ -1049,8 +1049,8 @@ body.has-preview-bar .app-shell {
 
 .done-card {
   padding: 16px 18px;
-  border-radius: var(--castnx-radius-card);
-  background: var(--castnx-color-surface);
+  border-radius: var(--karto-radius-card);
+  background: var(--karto-color-surface);
   border: 1px solid rgba(52, 211, 153, 0.35);
   display: flex;
   flex-direction: column;
@@ -1059,7 +1059,7 @@ body.has-preview-bar .app-shell {
 
 .compliance-note {
   font-size: 11.5px;
-  color: var(--castnx-color-text-tertiary);
+  color: var(--karto-color-text-tertiary);
   line-height: 1.5;
 }
 
@@ -1077,12 +1077,12 @@ body.has-preview-bar .app-shell {
 }
 
 .modal-card {
-  width: var(--castnx-win-modal-width);
+  width: var(--karto-win-modal-width);
   max-width: 100%;
   max-height: 86vh;
   overflow-y: auto;
-  border-radius: var(--castnx-radius-modal);
-  background: var(--castnx-color-surface-modal);
+  border-radius: var(--karto-radius-modal);
+  background: var(--karto-color-surface-modal);
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow: 0 30px 72px rgba(0, 0, 0, 0.75);
   padding: 22px 24px;
@@ -1096,13 +1096,13 @@ body.has-preview-bar .app-shell {
 }
 
 .modal-card h3 {
-  font-size: var(--castnx-text-modal-title);
+  font-size: var(--karto-text-modal-title);
   font-weight: 800;
 }
 
 .modal-sub {
-  font-size: var(--castnx-text-caption);
-  color: var(--castnx-color-text-secondary);
+  font-size: var(--karto-text-caption);
+  color: var(--karto-color-text-secondary);
   line-height: 1.6;
 }
 
@@ -1118,7 +1118,7 @@ body.has-preview-bar .app-shell {
   padding: 10px 13px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.035);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1130,7 +1130,7 @@ body.has-preview-bar .app-shell {
   padding: 11px 13px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.035);
-  border: 1px solid var(--castnx-color-border);
+  border: 1px solid var(--karto-color-border);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1146,7 +1146,7 @@ body.has-preview-bar .app-shell {
   height: 24px;
   border-radius: 7px;
   background: rgba(52, 211, 153, 0.16);
-  color: var(--castnx-color-state-ok);
+  color: var(--karto-color-state-ok);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1161,7 +1161,7 @@ body.has-preview-bar .app-shell {
   inset: 14px;
   z-index: 70;
   border-radius: 22px;
-  border: 2px dashed var(--castnx-color-primary);
+  border: 2px dashed var(--karto-color-primary);
   background: rgba(11, 13, 18, 0.86);
   backdrop-filter: blur(12px);
   display: flex;
@@ -1181,7 +1181,7 @@ body.has-preview-bar .app-shell {
 }
 
 .drop-sub {
-  color: var(--castnx-color-text-secondary);
+  color: var(--karto-color-text-secondary);
   font-size: 13px;
 }
 

@@ -26,14 +26,14 @@
 
 ### 1.2 核心模块交付
 1. **纯 Rust 跨平台存档库与 ADB 同步（`windows/crates/castnx-core/`）**：
-   - [save_types.rs](../../windows/crates/castnx-core/src/save_types.rs) & [save_vault.rs](../../windows/crates/castnx-core/src/save_vault.rs)：`SaveSlotKind`（`DroidplayShared` / `Kirikae`）、`inspect_slot`、`preview_archive`（含 zip-slip 越界拦截与布局识别）、`pack_slot_to_archive`（原子 `.part` 落盘）、`restore_archive_to_slot`（覆盖前自动写 `win-snapshots/pre-restore-*.zip`、清除目标旧残留文件及 `save.work/` 事务临时目录）、`migrate_between_slots`（`droidplay-x64` ↔ `Kirikae` 一键双向迁移）。
-   - [save_adb.rs](../../windows/crates/castnx-core/src/save_adb.rs)：完整对齐 macOS `SaveVaultManager.swift`，支持 Windows 端经 ADB 探测 Android `Android/media/<pkg>/{export,import}`、拉取手机导出存档至 `phone-backups/`、清理旧 `import/*.zip` 并以机端 `sha256sum` 校验推送存档、以及唤醒手机游戏确认导入。
-   - [castnx-core-cli/src/main.rs](../../windows/crates/castnx-core-cli/src/main.rs)：开放 `save-inspect` / `save-export` / `save-preview` / `save-restore` / `save-migrate` / `save-pull-phone` / `save-push-phone` 全部 CLI 子命令。
+   - [save_types.rs](../../windows/crates/karto-core/src/save_types.rs) & [save_vault.rs](../../windows/crates/karto-core/src/save_vault.rs)：`SaveSlotKind`（`DroidplayShared` / `Kirikae`）、`inspect_slot`、`preview_archive`（含 zip-slip 越界拦截与布局识别）、`pack_slot_to_archive`（原子 `.part` 落盘）、`restore_archive_to_slot`（覆盖前自动写 `win-snapshots/pre-restore-*.zip`、清除目标旧残留文件及 `save.work/` 事务临时目录）、`migrate_between_slots`（`droidplay-x64` ↔ `Kirikae` 一键双向迁移）。
+   - [save_adb.rs](../../windows/crates/karto-core/src/save_adb.rs)：完整对齐 macOS `SaveVaultManager.swift`，支持 Windows 端经 ADB 探测 Android `Android/media/<pkg>/{export,import}`、拉取手机导出存档至 `phone-backups/`、清理旧 `import/*.zip` 并以机端 `sha256sum` 校验推送存档、以及唤醒手机游戏确认导入。
+   - [castnx-core-cli/src/main.rs](../../windows/crates/karto-core-cli/src/main.rs)：开放 `save-inspect` / `save-export` / `save-preview` / `save-restore` / `save-migrate` / `save-pull-phone` / `save-push-phone` 全部 CLI 子命令。
 2. **Windows 启动器跨端存档中心（`windows/src-tauri/` + `windows/ui/`）**：
    - [commands.rs](../../windows/src-tauri/src/commands.rs) & [main.rs](../../windows/src-tauri/src/main.rs)：新增 8 项强类型 Tauri 2 IPC 存档命令。
    - [save_center_view.js](../../windows/ui/save_center_view.js)、[views.js](../../windows/ui/views.js)、[app.js](../../windows/ui/app.js)、[bridge.js](../../windows/ui/bridge.js)：三卡片总览（`droidplay-x64` 四端同源 / `Kirikae AOT` / `Android 手机`）、一键 `droidplay ↔ Kirikae` 互转、`Windows ↔ 手机` SHA-256 互推、覆盖前包内容预览（支持选择目标引擎槽位）与锁保护历史快照列表。
 3. **macOS 端对 Windows 布局的无缝兼容**：
-   - [SaveVaultManager.swift](../../frontend/Sources/CastNXCore/SaveVaultManager.swift)：`resolveExtractedSaveRoots` 支持直接识别并导入 Windows `Kirikae` 布局（`<tid_lower>/account-*/` 与 `device-*/`），恢复时自动清理残留 `save.work/`，并新增 Swift 单元测试 `testSaveVaultRestoresWindowsKirikaeLayoutAndCleansSaveWork`。
+   - [SaveVaultManager.swift](../../frontend/Sources/KartoCore/SaveVaultManager.swift)：`resolveExtractedSaveRoots` 支持直接识别并导入 Windows `Kirikae` 布局（`<tid_lower>/account-*/` 与 `device-*/`），恢复时自动清理残留 `save.work/`，并新增 Swift 单元测试 `testSaveVaultRestoresWindowsKirikaeLayoutAndCleansSaveWork`。
 
 ---
 

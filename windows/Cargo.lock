@@ -291,39 +291,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "castnx-core"
-version = "0.2.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "castnx-core-cli"
-version = "0.2.0"
-dependencies = [
- "castnx-core",
- "serde_json",
-]
-
-[[package]]
-name = "castnx-win"
-version = "0.2.0"
-dependencies = [
- "castnx-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
-]
-
-[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1788,6 +1755,39 @@ checksum = "72c22d99362c7aac7d77efab6b49c2181674b165d7e6e7c755b3432ded64bf51"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "karto-core"
+version = "0.2.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "karto-core-cli"
+version = "0.2.0"
+dependencies = [
+ "karto-core",
+ "serde_json",
+]
+
+[[package]]
+name = "karto-win"
+version = "0.2.0"
+dependencies = [
+ "karto-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
 ]
 
 [[package]]

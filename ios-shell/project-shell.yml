@@ -1,12 +1,12 @@
-# CastNX iOS 26+ Shared Shell project template (MIT, adapted from LNPANDY/NX2Apple frontend-ios/Shell).
+# Karto iOS 26+ Shared Shell project template (MIT, adapted from LNPANDY/NX2Apple frontend-ios/Shell).
 # Rendered by ios-shell/build_shell.sh into a temporary project directory with embedded DmGame<TID>.framework entries.
-name: CastNXShell
+name: KartoShell
 options:
   bundleIdPrefix: ${DM_BUNDLE_ID}
   deploymentTarget:
     iOS: "26.0"
 targets:
-  CastNXShell:
+  KartoShell:
     type: application
     platform: iOS
     sources:
@@ -17,17 +17,17 @@ targets:
         buildPhase: resources
       - path: Gen/Assets.xcassets
     dependencies:
-__CASTNX_EMBEDDED_FRAMEWORKS__
+__KARTO_EMBEDDED_FRAMEWORKS__
     info:
       path: Gen/Info.plist
       properties:
-        CFBundleDisplayName: CastNX
+        CFBundleDisplayName: Karto
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleURLTypes:
           - CFBundleURLName: ${DM_BUNDLE_ID}
             CFBundleURLSchemes:
-              - castnx
+              - karto
         UILaunchScreen:
           UIColorName: ""
         UIFileSharingEnabled: true
@@ -64,12 +64,12 @@ __CASTNX_EMBEDDED_FRAMEWORKS__
                 UISceneDelegateClassName: DmTVSceneDelegate
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: ${DM_BUNDLE_ID}
-      PRODUCT_NAME: CastNX
+      PRODUCT_NAME: Karto
       MARKETING_VERSION: "0.2.0"
       CURRENT_PROJECT_VERSION: "1"
       DEVELOPMENT_TEAM: ${DM_TEAM_ID}
       CODE_SIGN_STYLE: Automatic
-__CASTNX_ENTITLEMENTS_SETTING__
+__KARTO_ENTITLEMENTS_SETTING__
       TARGETED_DEVICE_FAMILY: "1,2"
       ENABLE_BITCODE: NO
       STRIP_BITCODE_FROM_COPIED_FILES: NO
@@ -83,10 +83,10 @@ __CASTNX_ENTITLEMENTS_SETTING__
       DEBUG_INFORMATION_FORMAT: dwarf
       ENABLE_USER_SCRIPT_SANDBOXING: NO
 schemes:
-  CastNXShell:
+  KartoShell:
     build:
       targets:
-        CastNXShell: all
+        KartoShell: all
     run:
       config: Release
     profile:

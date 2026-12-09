@@ -1,57 +1,57 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// Four-layer architecture enforced by CastNXCoreTests and tools/ci_check.py:
-//   1. CastNXCore     — Foundation (+ CryptoKit) only; never imports SwiftUI or AppKit
-//   2. CastNXModel    — @MainActor stores (CastNXCore only); never imports SwiftUI or AppKit
-//   3. CastNXLauncher — Reusable SwiftUI components (CastNXModel, CastNXCore)
-//   4. CastNXApp      — macOS executable target (CastNXLauncher, CastNXModel, CastNXCore)
+// Four-layer architecture enforced by KartoCoreTests and tools/ci_check.py:
+//   1. KartoCore     — Foundation (+ CryptoKit) only; never imports SwiftUI or AppKit
+//   2. KartoModel    — @MainActor stores (KartoCore only); never imports SwiftUI or AppKit
+//   3. KartoLauncher — Reusable SwiftUI components (KartoModel, KartoCore)
+//   4. KartoApp      — macOS executable target (KartoLauncher, KartoModel, KartoCore)
 let package = Package(
-    name: "CastNX",
+    name: "Karto",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "CastNXCore", targets: ["CastNXCore"]),
-        .library(name: "CastNXModel", targets: ["CastNXModel"]),
-        .library(name: "CastNXLauncher", targets: ["CastNXLauncher"]),
-        .executable(name: "CastNXApp", targets: ["CastNXApp"]),
+        .library(name: "KartoCore", targets: ["KartoCore"]),
+        .library(name: "KartoModel", targets: ["KartoModel"]),
+        .library(name: "KartoLauncher", targets: ["KartoLauncher"]),
+        .executable(name: "KartoApp", targets: ["KartoApp"]),
     ],
     targets: [
         .target(
-            name: "CastNXCore",
-            path: "Sources/CastNXCore"
+            name: "KartoCore",
+            path: "Sources/KartoCore"
         ),
         .target(
-            name: "CastNXModel",
-            dependencies: ["CastNXCore"],
-            path: "Sources/CastNXModel"
+            name: "KartoModel",
+            dependencies: ["KartoCore"],
+            path: "Sources/KartoModel"
         ),
         .target(
-            name: "CastNXLauncher",
-            dependencies: ["CastNXModel", "CastNXCore"],
-            path: "Sources/CastNXLauncher",
+            name: "KartoLauncher",
+            dependencies: ["KartoModel", "KartoCore"],
+            path: "Sources/KartoLauncher",
             resources: [
                 .process("Resources"),
             ]
         ),
         .executableTarget(
-            name: "CastNXApp",
-            dependencies: ["CastNXLauncher", "CastNXModel", "CastNXCore"],
-            path: "Sources/CastNXApp"
+            name: "KartoApp",
+            dependencies: ["KartoLauncher", "KartoModel", "KartoCore"],
+            path: "Sources/KartoApp"
         ),
         .testTarget(
-            name: "CastNXCoreTests",
-            dependencies: ["CastNXCore"],
-            path: "Tests/CastNXCoreTests"
+            name: "KartoCoreTests",
+            dependencies: ["KartoCore"],
+            path: "Tests/KartoCoreTests"
         ),
         .testTarget(
-            name: "CastNXModelTests",
-            dependencies: ["CastNXModel", "CastNXCore"],
-            path: "Tests/CastNXModelTests"
+            name: "KartoModelTests",
+            dependencies: ["KartoModel", "KartoCore"],
+            path: "Tests/KartoModelTests"
         ),
         .testTarget(
-            name: "CastNXLauncherTests",
-            dependencies: ["CastNXLauncher", "CastNXModel", "CastNXCore"],
-            path: "Tests/CastNXLauncherTests"
+            name: "KartoLauncherTests",
+            dependencies: ["KartoLauncher", "KartoModel", "KartoCore"],
+            path: "Tests/KartoLauncherTests"
         ),
     ]
 )

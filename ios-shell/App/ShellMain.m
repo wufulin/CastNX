@@ -1,4 +1,4 @@
-// CastNX iOS 26+ Shared Shell runtime loader and RomFS/trailer validator.
+// Karto iOS 26+ Shared Shell runtime loader and RomFS/trailer validator.
 // MIT License — adapted from LNPANDY/NX2Apple frontend-ios/Shell/ShellMain.m.
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
@@ -12,9 +12,9 @@
 #include "ShellEngine.h"
 #include "ShellGlue.h"
 
-#define CASTNX_ROMFS_MAGIC "DMROMFS1"
-#define CASTNX_MSL_MAGIC   "DMMSLTR1"
-#define CASTNX_MSL_ALIGN   16384ull
+#define KARTO_ROMFS_MAGIC "DMROMFS1"
+#define KARTO_MSL_MAGIC   "DMMSLTR1"
+#define KARTO_MSL_ALIGN   16384ull
 
 typedef struct __attribute__((packed)) {
     char     magic[8];
@@ -26,8 +26,8 @@ typedef struct __attribute__((packed)) {
     uint64_t msl_offset;
     uint64_t msl_size;
     char     chain[24];
-} castnx_msl_footer_t;
-_Static_assert(sizeof(castnx_msl_footer_t) == 64, "DMMSLTR1 footer must be 64 bytes");
+} karto_msl_footer_t;
+_Static_assert(sizeof(karto_msl_footer_t) == 64, "DMMSLTR1 footer must be 64 bytes");
 
 static dm_glue_focus_fn g_focus_fn = NULL;
 static int g_game_running = 0;
@@ -68,7 +68,7 @@ static void apply_env_file(NSString *path) {
     }
 }
 
-uint64_t castnx_shell_free_disk_bytes(void) {
+uint64_t karto_shell_free_disk_bytes(void) {
     NSURL *u = [NSURL fileURLWithPath:documents_path()];
     NSDictionary *vals = [u resourceValuesForKeys:@[NSURLVolumeAvailableCapacityForImportantUsageKey, NSURLVolumeAvailableCapacityKey] error:nil];
     NSNumber *imp = vals[NSURLVolumeAvailableCapacityForImportantUsageKey];
@@ -77,7 +77,7 @@ uint64_t castnx_shell_free_disk_bytes(void) {
     return (avail && avail.longLongValue > 0) ? (uint64_t)avail.longLongValue : 0;
 }
 
-void castnx_shell_init(void) {
+void karto_shell_init(void) {
     static int once = 0;
     if (once++) return;
 
@@ -100,28 +100,28 @@ void castnx_shell_init(void) {
     if (!getenv("MTL_HUD_ENABLED")) setenv("MTL_HUD_ENABLED", "1", 0);
     setenv("DM_HUD_PER_LAYER", "1", 1);
 
-    // Advertise supported shell protocol features to CastNX Mac companion.
-    NSString *features = @"castnx-shell-v1\nmsl-trailer-v1\nparts-v1\n";
+    // Advertise supported shell protocol features to Karto Mac companion.
+    NSString *features = @"karto-shell-v1\nmsl-trailer-v1\nparts-v1\n";
     [features writeToFile:[doc stringByAppendingPathComponent:@"shell-features.txt"]
                atomically:YES
                  encoding:NSUTF8StringEncoding
                     error:nil];
 
-    uint64_t freeBytes = castnx_shell_free_disk_bytes();
+    uint64_t freeBytes = karto_shell_free_disk_bytes();
     UIDevice *dev = UIDevice.currentDevice;
-    fprintf(stderr, "shell: CastNX iOS Shell started (%s, %s %s)\n",
+    fprintf(stderr, "shell: Karto iOS Shell started (%s, %s %s)\n",
             dev.model.UTF8String ?: "iOS",
             dev.systemName.UTF8String ?: "iOS",
             dev.systemVersion.UTF8String ?: "?");
     fprintf(stderr, "shell: free space %llu bytes\n", (unsigned long long)freeBytes);
 }
 
-const char *castnx_shell_documents_dir(void) {
-    if (!g_docs_buf[0]) castnx_shell_init();
+const char *karto_shell_documents_dir(void) {
+    if (!g_docs_buf[0]) karto_shell_init();
     return g_docs_buf;
 }
 
-const char *castnx_shell_auto_play_title_id(void) {
+const char *karto_shell_auto_play_title_id(void) {
     const char *v = getenv("DM_SHELL_PLAY");
     return (v && strlen(v) == 16) ? v : NULL;
 }
@@ -137,7 +137,7 @@ static int pread_exact(int fd, void *buf, size_t n, off_t off) {
     return 1;
 }
 
-int castnx_shell_check_romfs_trailer(
+int karto_shell_check_romfs_trailer(
     const char *path,
     uint64_t *romfsBytesOut,
     uint64_t *mslBytesOut,
@@ -160,7 +160,7 @@ int castnx_shell_check_romfs_trailer(
     uint64_t fileSize = (uint64_t)st.st_size;
 
     uint8_t hdr[32];
-    if (!pread_exact(fd, hdr, sizeof hdr, 0) || memcmp(hdr, CASTNX_ROMFS_MAGIC, 8) != 0) {
+    if (!pread_exact(fd, hdr, sizeof hdr, 0) || memcmp(hdr, KARTO_ROMFS_MAGIC, 8) != 0) {
         close(fd);
         return 0;
     }
@@ -178,19 +178,19 @@ int castnx_shell_check_romfs_trailer(
         close(fd);
         return 1;
     }
-    if (fileSize - baseEnd < sizeof(castnx_msl_footer_t)) {
+    if (fileSize - baseEnd < sizeof(karto_msl_footer_t)) {
         close(fd);
         return 0;
     }
 
-    castnx_msl_footer_t f;
-    uint64_t footerOff = fileSize - sizeof(castnx_msl_footer_t);
+    karto_msl_footer_t f;
+    uint64_t footerOff = fileSize - sizeof(karto_msl_footer_t);
     if (!pread_exact(fd, &f, sizeof f, (off_t)footerOff)) {
         close(fd);
         return 0;
     }
-    uint64_t expectedOff = (baseEnd + (CASTNX_MSL_ALIGN - 1ull)) & ~(CASTNX_MSL_ALIGN - 1ull);
-    if (memcmp(f.magic, CASTNX_MSL_MAGIC, 8) != 0 ||
+    uint64_t expectedOff = (baseEnd + (KARTO_MSL_ALIGN - 1ull)) & ~(KARTO_MSL_ALIGN - 1ull);
+    if (memcmp(f.magic, KARTO_MSL_MAGIC, 8) != 0 ||
         f.version != 1u ||
         f.gfx_api < 1u || f.gfx_api > 3u ||
         f.base_romfs_size != baseEnd ||
@@ -204,7 +204,7 @@ int castnx_shell_check_romfs_trailer(
 
     // Verify embedded DMROMFS1 shader sub-image magic
     char mslMagic[8];
-    if (!pread_exact(fd, mslMagic, 8, (off_t)f.msl_offset) || memcmp(mslMagic, CASTNX_ROMFS_MAGIC, 8) != 0) {
+    if (!pread_exact(fd, mslMagic, 8, (off_t)f.msl_offset) || memcmp(mslMagic, KARTO_ROMFS_MAGIC, 8) != 0) {
         close(fd);
         return 0;
     }
@@ -220,7 +220,7 @@ int castnx_shell_check_romfs_trailer(
     return 2;
 }
 
-const char *castnx_shell_launch_game(
+const char *karto_shell_launch_game(
     const char *titleID,
     const char *frameworkDir,
     const char *frameworkExecutable,
@@ -268,9 +268,9 @@ const char *castnx_shell_launch_game(
         setvbuf(stderr, NULL, _IOLBF, 0);
     }
 
-    fprintf(stderr, "shell: CastNX launching %s (framework=%s)\n", tid.UTF8String, fwDir.UTF8String);
+    fprintf(stderr, "shell: Karto launching %s (framework=%s)\n", tid.UTF8String, fwDir.UTF8String);
 
-    // Apply user settings passed from CastNX Shell UI
+    // Apply user settings passed from Karto Shell UI
     if (language && *language) setenv("DM_LANG", language, 1);
     setenv("DM_SHOW_FPS", showFPS ? "1" : "0", 1);
     setenv("DM_METAL_HUD", metalHUD ? "1" : "0", 1);
@@ -371,12 +371,12 @@ const char *castnx_shell_launch_game(
     return NULL;
 }
 
-void castnx_shell_focus_event(int ev) {
+void karto_shell_focus_event(int ev) {
     if (g_game_running && g_focus_fn) {
         g_focus_fn(ev);
     }
 }
 
-int castnx_shell_game_running(void) {
+int karto_shell_game_running(void) {
     return g_game_running;
 }

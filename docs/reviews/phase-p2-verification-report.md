@@ -14,7 +14,7 @@
   - `dm/android/tools/apksign.py`：磁盘流式 ZIP32 写入器（`.so` 按 `ZIP_STORED` + `16 KiB` 页对齐、`resources.arsc` / `spv.zip` / `RomFS.img` 4 字节对齐、其余资产 `ZIP_DEFLATED`），1 MiB 分块流式 APK Signature Scheme v2 SHA-256 签名，以及基于 macOS 系统 `/usr/bin/openssl` 的免 JDK PKCS#12（`.p12`）生成/解析（兼容既有 OpenJDK `keytool` 生成的 `castnx-user.p12`）。
   - `dm/android/tools/mkapk.py`：面向 CastNX 独立游戏包的二进制 `AndroidManifest.xml` 与 `resources.arsc` 编码器（动态从 `AndroidManifest.game.xml` 读取 `GameStart`/`GameActivity` 类名，精确对齐 `aapt2` 框架属性 ID 与主题）。
   - `dm/android/tools/build_apk.py` & `scripts/build_android_from_nsp.py`：`--game-app` 默认走免 JDK `mkapk + apksign + classes.dex` 路径，无需 `OpenJDK`、`aapt2`、`d8`、`zipalign`、`apksigner` 与 `platforms/android-35`（保留 `--legacy-sdk-pack` 回退开关）。
-- **Swift 前端适配**：更新 [ToolchainProbe.swift](../../frontend/Sources/CastNXCore/ToolchainProbe.swift)（探测 DEX 模板与 `mkapk`，就绪时报告「免 JDK 精简打包」且不再要求 JDK 21 / `build-tools`）、[KeystoreManager.swift](../../frontend/Sources/CastNXCore/KeystoreManager.swift)（免 `keytool` 直接用系统 `/usr/bin/openssl` 生成 `castnx-user.p12`）与 [ExportPipelineRunner.swift](../../frontend/Sources/CastNXCore/ExportPipelineRunner.swift)（透传 `CASTNX_DEX_TEMPLATE`）。
+- **Swift 前端适配**：更新 [ToolchainProbe.swift](../../frontend/Sources/KartoCore/ToolchainProbe.swift)（探测 DEX 模板与 `mkapk`，就绪时报告「免 JDK 精简打包」且不再要求 JDK 21 / `build-tools`）、[KeystoreManager.swift](../../frontend/Sources/KartoCore/KeystoreManager.swift)（免 `keytool` 直接用系统 `/usr/bin/openssl` 生成 `castnx-user.p12`）与 [ExportPipelineRunner.swift](../../frontend/Sources/KartoCore/ExportPipelineRunner.swift)（透传 `CASTNX_DEX_TEMPLATE`）。
 
 ### 实测证据（[tools/tests/test_p2_jdk_free_apk.py](../../tools/tests/test_p2_jdk_free_apk.py)）
 - **零 JDK / 零 SDK 隔离环境**：在裁剪后 `PATH=/usr/bin:/bin` 且不传 `--sdk` 的环境中执行 `build_apk.py --game-app`，成功生成独立游戏 APK。
@@ -34,12 +34,12 @@
 
 ### 实现摘要
 - **跨端存档中心**：
-  - 核心与状态层：[SaveVaultManager.swift](../../frontend/Sources/CastNXCore/SaveVaultManager.swift)、[SaveCenterStore.swift](../../frontend/Sources/CastNXModel/SaveCenterStore.swift)。
-  - 界面层：[SaveCenterView.swift](../../frontend/Sources/CastNXLauncher/SaveCenterView.swift)，并从 Home 底部动作栏、顶栏设备弹窗与进度完成卡提供直达入口。
+  - 核心与状态层：[SaveVaultManager.swift](../../frontend/Sources/KartoCore/SaveVaultManager.swift)、[SaveCenterStore.swift](../../frontend/Sources/KartoModel/SaveCenterStore.swift)。
+  - 界面层：[SaveCenterView.swift](../../frontend/Sources/KartoLauncher/SaveCenterView.swift)，并从 Home 底部动作栏、顶栏设备弹窗与进度完成卡提供直达入口。
   - 能力：实测展示 Mac（`CastNX/saves/<TID>/`）与手机（`/sdcard/Android/media/<pkg>/{export,import}`）状态；打包与 `GameAppSaves.java` 字节兼容的 `saves/<TID>/...` ZIP 并做 SHA-256 校验推送（推送前先清旧 `import/*.zip`）；恢复到 Mac 前强制展示包内条目与 TitleID 预览，并先自动生成 `mac-snapshots/pre-restore-*.zip` 回滚快照，且绝不触碰 `phone-backups/` 与 `mac-snapshots/`。
 - **空间清理与存储总览（移植自 S2Arm，保留 `Apache-2.0` 文件头）**：
-  - 核心与状态层：[StorageManager.swift](../../frontend/Sources/CastNXCore/StorageManager.swift)、[StorageStore.swift](../../frontend/Sources/CastNXModel/StorageStore.swift)。
-  - 界面层：[FreeSpaceView.swift](../../frontend/Sources/CastNXLauncher/FreeSpaceView.swift)（文件头完整保留 `SPDX-License-Identifier: Apache-2.0` 与 `Modified for CastNX` 说明，并纳入 `CastNXLauncherTests` 自动化校验）。
+  - 核心与状态层：[StorageManager.swift](../../frontend/Sources/KartoCore/StorageManager.swift)、[StorageStore.swift](../../frontend/Sources/KartoModel/StorageStore.swift)。
+  - 界面层：[FreeSpaceView.swift](../../frontend/Sources/KartoLauncher/FreeSpaceView.swift)（文件头完整保留 `SPDX-License-Identifier: Apache-2.0` 与 `Modified for CastNX` 说明，并纳入 `CastNXLauncherTests` 自动化校验）。
   - 保护护栏：编译期 `StorageDeletablePartID` 仅包含 5 类可重建项（`buildWork`、`buildSeed`、`macApp`、`androidExport`、`coverCache`），运行期 `validateDeletableURL` 拒绝一切 `saves/`、`keystore/`、`keys/`、`config/` 及 CastNX 数据根外路径，构建进行中禁止清理；UI 中存档行仅展示绿色锁标与「已加锁」徽章、**无勾选框**，并提供一键跳转「存档中心」。
 
 ### 实测证据

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CastNX",
+  "productName": "Karto",
   "version": "0.2.0",
-  "identifier": "io.github.wufulin.castnx.win",
+  "identifier": "io.github.wufulin.karto.win",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "CastNX",
+        "title": "Karto",
         "width": 1200,
         "height": 750,
         "minWidth": 980,

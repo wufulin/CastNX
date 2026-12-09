@@ -1,5 +1,5 @@
 From 0bfcc3165bc157d85ce5f454e38b96c76592a037 Mon Sep 17 00:00:00 2001
-From: CastNX Developer <castnx@local>
+From: Karto Developer <karto@local>
 Date: Mon, 7 Dec 2026 09:43:47 +0800
 Subject: [PATCH] ios: add BC CPU decode and GPU BC-to-ASTC 4x4 transcoding for
  non-BC GPUs

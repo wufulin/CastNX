@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CastNX repository hygiene, isolation, documentation, and build invariant checks.
+"""Karto repository hygiene, isolation, documentation, and build invariant checks.
 
 Runs identically on developer machines (`python3 tools/ci_check.py`) and GitHub Actions CI.
 Zero third-party Python dependencies required, and leaves no __pycache__ side effects.
@@ -46,6 +46,10 @@ LEGACY_ISOLATION_PATTERNS = [
     "OmniNSX",
     "OminiNS",
     "org.omninx",
+    "CastNX",
+    "io.github.wufulin.castnx",
+    "castnx-user.p12",
+    "Application Support/CastNX",
     "NS Port Builder",
     "org.nxnative.NSPortBuilder",
     "org.nxnative.android",
@@ -155,9 +159,9 @@ def check_swift_file_sizes(errors: list[str]) -> None:
     if not sources.is_dir():
         return
     forbidden_imports = {
-        "CastNXCore": ("SwiftUI", "AppKit", "CastNXModel", "CastNXLauncher", "CastNXApp"),
-        "CastNXModel": ("SwiftUI", "AppKit", "CastNXLauncher", "CastNXApp"),
-        "CastNXLauncher": ("CastNXApp",),
+        "KartoCore": ("SwiftUI", "AppKit", "KartoModel", "KartoLauncher", "KartoApp"),
+        "KartoModel": ("SwiftUI", "AppKit", "KartoLauncher", "KartoApp"),
+        "KartoLauncher": ("KartoApp",),
     }
     for path in sorted(sources.rglob("*.swift")):
         text = path.read_text(encoding="utf-8")
@@ -264,7 +268,7 @@ def check_ui_prototype(errors: list[str]) -> None:
             errors.append(
                 f"[prototype] External network URL ({url_prefix}) is forbidden in offline prototype docs/ui-preview/index.html"
             )
-    for legacy in ("OmniNX", "OmniNSX", "OminiNS"):
+    for legacy in ("OmniNX", "OmniNSX", "OminiNS", "CastNX"):
         if legacy in text:
             errors.append(f"[prototype] Legacy brand '{legacy}' found in docs/ui-preview/index.html")
 
@@ -319,12 +323,12 @@ def main() -> int:
     check_ui_prototype(errors)
 
     if errors:
-        print(f"CastNX CI check FAILED ({len(errors)} issue(s)):", file=sys.stderr)
+        print(f"Karto CI check FAILED ({len(errors)} issue(s)):", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print("CastNX CI check PASSED (all gates green).")
+    print("Karto CI check PASSED (all gates green).")
     return 0
 
 

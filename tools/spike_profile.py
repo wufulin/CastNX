@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CastNX Phase S (Spike) helper: Android device profiler (S1) & APK 16 KB alignment checker.
+"""Karto Phase S (Spike) helper: Android device profiler (S1) & APK 16 KB alignment checker.
 
 Zero third-party dependencies. Never touches other launchers' data directories or package namespaces.
 """
@@ -380,7 +380,7 @@ def verify_apk_alignment(apk_path: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="CastNX Phase S helper: S1 device profiler & APK alignment checker")
+    parser = argparse.ArgumentParser(description="Karto Phase S helper: S1 device profiler & APK alignment checker")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_dev = sub.add_parser("profile", help="Collect S1 Android device profile over adb")

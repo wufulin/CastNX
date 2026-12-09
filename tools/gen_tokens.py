@@ -15,8 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS_JSON = ROOT / "design" / "tokens.json"
-SWIFT_OUT = ROOT / "frontend" / "Sources" / "CastNXCore" / "DesignTokens.swift"
-RUST_OUT = ROOT / "windows" / "crates" / "castnx-core" / "src" / "design_tokens.rs"
+SWIFT_OUT = ROOT / "frontend" / "Sources" / "KartoCore" / "DesignTokens.swift"
+RUST_OUT = ROOT / "windows" / "crates" / "karto-core" / "src" / "design_tokens.rs"
 CSS_OUT = ROOT / "windows" / "ui" / "tokens.css"
 
 
@@ -58,7 +58,7 @@ def render_swift(data: dict) -> str:
         "// Regenerate with: python3 tools/gen_tokens.py",
         "import Foundation",
         "",
-        "/// Platform-independent RGBA color descriptor (Foundation-only; bridged to SwiftUI/AppKit in CastNXLauncher).",
+        "/// Platform-independent RGBA color descriptor (Foundation-only; bridged to SwiftUI/AppKit in KartoLauncher).",
         "public struct TokenRGBA: Equatable, Hashable, Sendable {",
         "    public let red: Double",
         "    public let green: Double",
@@ -75,7 +75,7 @@ def render_swift(data: dict) -> str:
         "    }",
         "}",
         "",
-        "/// Shared CastNX design tokens generated from `design/tokens.json`.",
+        "/// Shared Karto design tokens generated from `design/tokens.json`.",
         "public enum DesignTokens {",
         f"    public static let version: Int = {int(data['version'])}",
         "",
@@ -182,7 +182,7 @@ def render_css(data: dict) -> str:
         "/* Regenerate with: python3 tools/gen_tokens.py */",
         "",
         ":root {",
-        f"  --castnx-token-version: {int(data['version'])};",
+        f"  --karto-token-version: {int(data['version'])};",
         "",
         "  /* Colors */",
     ]
@@ -195,40 +195,40 @@ def render_css(data: dict) -> str:
         else:
             alpha_str = f"{a:.4f}".rstrip("0").rstrip(".")
             css_val = f"rgba({r}, {g}, {b}, {alpha_str})"
-        lines.append(f"  --castnx-color-{css_name}: {css_val};")
+        lines.append(f"  --karto-color-{css_name}: {css_val};")
 
     typo = data["typography"]
     lines.append("")
     lines.append("  /* Typography */")
     lines.append(
-        f'  --castnx-font-family: "{typo["fontFamily"]}", "Segoe UI Variable", "Segoe UI", '
+        f'  --karto-font-family: "{typo["fontFamily"]}", "Segoe UI Variable", "Segoe UI", '
         f'"Microsoft YaHei UI", "{typo["cjkFallback"]}", sans-serif;'
     )
     for key, val in typo.items():
         if isinstance(val, (int, float)):
-            lines.append(f"  --castnx-text-{camel_to_kebab(key)}: {val:g}px;")
+            lines.append(f"  --karto-text-{camel_to_kebab(key)}: {val:g}px;")
 
     lines.append("")
     lines.append("  /* Spacing */")
     for key, val in data["spacing"].items():
-        lines.append(f"  --castnx-space-{camel_to_kebab(key)}: {val:g}px;")
+        lines.append(f"  --karto-space-{camel_to_kebab(key)}: {val:g}px;")
 
     lines.append("")
     lines.append("  /* Radii */")
     for key, val in data["radii"].items():
-        lines.append(f"  --castnx-radius-{camel_to_kebab(key)}: {val:g}px;")
+        lines.append(f"  --karto-radius-{camel_to_kebab(key)}: {val:g}px;")
 
     lines.append("")
     lines.append("  /* Window & Layout */")
     for key, val in data["window"].items():
         unit = "" if key == "tileSelectedScale" else "px"
-        lines.append(f"  --castnx-win-{camel_to_kebab(key)}: {val:g}{unit};")
+        lines.append(f"  --karto-win-{camel_to_kebab(key)}: {val:g}{unit};")
 
     lines.append("")
     lines.append("  /* Motion */")
     for key, val in data["motion"].items():
         unit = "s" if "Seconds" in key or "Response" in key else ""
-        lines.append(f"  --castnx-motion-{camel_to_kebab(key)}: {val:g}{unit};")
+        lines.append(f"  --karto-motion-{camel_to_kebab(key)}: {val:g}{unit};")
 
     lines.append("}")
     lines.append("")

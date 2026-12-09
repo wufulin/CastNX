@@ -7,7 +7,7 @@
 
 ## 1. 目标与边界
 
-- **目标**：在 `droidplay-core` 引擎树内落地 `dm/windows_x64/`（通过 `patches/windows_x64/` 补丁队列管理并优先回馈上游），使 Windows 11 x64 复用与 macOS / iOS / Android 完全同源的 `dm/host` HLE、167+ 游戏 Profile、`build-seeds` / `RomFS.img`、`gfx_vk.c` Vulkan 回放及 `DM_SAVE` 存档格式，并在 CastNX Windows 启动器中作为默认通用引擎（`droidplay-x64`，D-011）供用户使用。
+- **目标**：在 `droidplay-core` 引擎树内落地 `dm/windows_x64/`（通过 `patches/windows_x64/` 补丁队列管理并优先回馈上游），使 Windows 11 x64 复用与 macOS / iOS / Android 完全同源的 `dm/host` HLE、167+ 游戏 Profile、`build-seeds` / `RomFS.img`、`gfx_vk.c` Vulkan 回放及 `DM_SAVE` 存档格式，并在 Karto Windows 启动器中作为默认通用引擎（`droidplay-x64`，D-011）供用户使用。
 - **硬边界**：
   - 仅支持 **Windows 11 x64**（D-008，不涉及 Windows on Arm）。
   - 严禁拷贝 GPL / AGPL / 无许可证代码；全部新增依赖严格限定宽松协议：`lioncash/dynarmic`（0BSD）、`Boost` 头文件（BSL-1.0）、`mstorsjo/llvm-mingw`（ISC / Apache-2.0 WITH LLVM-exception）。
@@ -69,7 +69,7 @@ flowchart TB
    - 因 `dynarmic::A64::Jit::Run()` 不可递归，线程首次进入 guest 使用主 `Jit`；若在 HLE 回调内部需要再次调用 guest（如 `nn::os::CreateSystemEvent`、`nn::fs::IsMounted`、音频/字体/模块初始化），从线程/全局嵌套池借用小型 `Jit`（继承当前 `SP`/`TPIDR`/`TPIDRRO`/`X18`，设 `LR = SENTINEL_ADDR`）执行至返回哨兵后归还。
 5. **与 ARM64 端差异**：
    - 着色器复用 `spv_build.py` 产出的 SPIR-V，但面向桌面 RTX 4060 跳过 Adreno 专用改写；
-   - `DM_SAVE` 严格指向 `%LOCALAPPDATA%\CastNX\saves\<TID>\save\`（与 macOS / Android / iOS 的 `dm/host` 存档完全同源互通）。
+   - `DM_SAVE` 严格指向 `%LOCALAPPDATA%\Karto\saves\<TID>\save\`（与 macOS / Android / iOS 的 `dm/host` 存档完全同源互通）。
 
 ---
 
@@ -80,4 +80,4 @@ flowchart TB
 | **W2.0 · Spike** | 安装便携 `llvm-mingw` + 编译 `libdynarmic.a` + 运行 `t_x64_spike.exe` | 5 项全绿：① 纯 ARM64 与真 NSO 函数执行；② `svc` 回调；③ 8 字节桥接（GP / >8 栈参 / float / 重入回调）；④ 多线程 `ExclusiveMonitor` + `tpidr`/`cntpct`；⑤ VEH 捕获 fastmem `PAGE_READONLY` 写故障并继续执行 |
 | **W2.1 · Core + Bridge** | `DM_TARGET=x64`、`dm/windows_x64/` CMake + `compat/` + `plat_windows.c` + `x64_jit.cpp` + `x64_bridge.c` + `gen_x64_adapters.py` + `gfx_null.c` | 《宝可梦 剑》（`0100ABF008968000`）在 Win11 无头跑通 `_init_libc0 → nnosInitialize → nninitStartup → DT_INIT → nnMain` 并进入 NVN 帧循环 |
 | **W2.2 · Vulkan + Win32** | `gfx_vk.c` Win32 适配、`vk_driver_win.c`、`front_windows.c`、`audio_wasapi.c`、`media_windows.c` | 《宝可梦 剑》在 RTX 4060 `1920×1080` Vulkan 实机出画进局，采集真实截图、稳态帧率、GPU/CPU 耗时与 `DM_SAVE` 存档落盘 |
-| **W2.3 · 打包与启动器集成（已完成）** | `build_windows_x64_from_nsp.py`、`patches/windows_x64/` 补丁队列、CastNX Windows 启动器集成 `droidplay-x64`（并在 D-011 后收敛为默认通用引擎） | `tools/ci_check.py`、`tools/engine.py check`、Python/Rust/Swift 全量测试通过，`castnx-win.exe` 可直接使用 `droidplay-x64` 出包并启动运行 |
+| **W2.3 · 打包与启动器集成（已完成）** | `build_windows_x64_from_nsp.py`、`patches/windows_x64/` 补丁队列、Karto Windows 启动器集成 `droidplay-x64`（并在 D-011 后收敛为默认通用引擎） | `tools/ci_check.py`、`tools/engine.py check`、Python/Rust/Swift 全量测试通过，`karto-win.exe` 可直接使用 `droidplay-x64` 出包并启动运行 |

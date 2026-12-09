@@ -1,8 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/castnx-core",
-    "crates/castnx-core-cli",
+    "crates/karto-core",
+    "crates/karto-core-cli",
     "src-tauri",
 ]
 
@@ -10,8 +10,8 @@ members = [
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
-authors = ["CastNX Contributors"]
-repository = "https://github.com/wufulin/CastNX"
+authors = ["Karto Contributors"]
+repository = "https://github.com/wufulin/Karto"
 
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
