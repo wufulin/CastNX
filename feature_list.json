@@ -178,8 +178,8 @@
         {
           "id": "W0",
           "title": "4060 游戏本实测 kirikae / totk-pc-recomp / mkw-recomp",
-          "status": "todo",
-          "verify": "帧率、构建耗时、兼容性记录"
+          "status": "done",
+          "verify": "RTX 4060 实测完成：kirikae v0.1.2（首帧呈出 + 100% Native PGO）与 totk-pc-recomp v0.5.3-rc1（《王国之泪》1.4.3 双 NSZ 原生解包、1841.54s 构建、峰值 49.52 GiB、52.1 fps 均帧 / 41.2 fps 1% low、DLSS 310.9.1 与 profile/save 布局核验）；mkw-recomp 已核验 VK_EXT_mesh_shader=true，因无自有 Switch 2 MKW 测试包收敛为后续补测，详录见 docs/reviews/phase-w0-benchmark-report.md"
         },
         {
           "id": "W1",
