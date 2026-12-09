@@ -92,7 +92,7 @@ impl WindowsEngineOption {
                 save_badge: "独立存档 · 存档中心支持双向迁移".into(),
                 shares_save_with_android: false,
                 peak_disk_gib: 36,
-                notes: "支持 60–144 fps、超宽屏、HDR 与按需下载 DLSS/FSR 4（构建峰值约 36 GiB，完成后约 20 GiB）".into(),
+                notes: "支持 60–144 fps、超宽屏、HDR 与按需下载 DLSS/FSR 4（NSP 构建峰值约 36 GiB，NSZ 实测峰值约 49.5 GiB，完成后约 19–20 GiB）".into(),
             },
             Self::MkwRecomp => WindowsEngineDescriptor {
                 id: self,

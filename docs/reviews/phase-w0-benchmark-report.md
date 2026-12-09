@@ -1,7 +1,7 @@
 # Phase W0 · RTX 4060 Windows 11 x64 候选引擎实测报告
 
-> 记录时间：2026-12-08 · 测试主机：`wufulin win11`（`NVIDIA GeForce RTX 4060 Laptop GPU` · Windows 11 家庭版 中文版 x64）
-> 所有数值均来自实机采集（`D:\CastNX\w0-results\host-profile.json`、`kirikae-pokemon-sword-run1`、`kirikae-pokemon-sword-run2-pgo`），未实测项目明确标注为 **未测**，零编造。
+> 记录时间：2026-12-08（Kirikae） / 2026-12-09（TotK Recomp 1.4.3 NSZ） · 测试主机：`wufulin win11`（`NVIDIA GeForce RTX 4060 Laptop GPU` · Windows 11 家庭版 中文版 x64）
+> 所有数值均来自实机采集（`D:\CastNX\w0-results\host-profile.json`、`kirikae-pokemon-sword-run1`、`kirikae-pokemon-sword-run2-pgo`、`totk-pc-recomp-143.json`），未实测项目明确标注为 **未测**，零编造。
 
 ## 1. 测试主机与工具链画像
 
@@ -24,8 +24,10 @@
 | `kirikae v0.1.2`（MIT/Apache-2.0） | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（Pass 2 · PGO `.profile`） | `86.44 s`（热 `CARGO_TARGET_DIR`，**2.37× 提速**） | `418.95 MiB`（`439,302,656 B`） | `21.16 GiB` | `3.1 s`（**14.06× 提速**） | 未测（6.3s 首帧前中断） | 未测（10s 统计周期前抵达 `friend:u`） | `booted` | PGO 彻底消除 39.5s 解释器循环；6.3s 抵达同一 `friend:u` cmd 0 桩崩溃点 |
 | `kirikae v0.1.2` + MIT `castnx-friend-plugin` | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（Pass 3 · Pass-1 PGO + 插件） | `44.98 s` | `418.96 MiB`（`439,310,848 B`） | `21.16 GiB` | `3.4 s` | 首帧已呈出（`1 frame`；稳态帧率未测） | `66.99%`（`56.0M` native / `22.4M` interp） | `booted` | 越过 `friend:u` 零崩溃，拉起 `1920×1080` Vulkan 交换链（6 draws / 6 pipelines）并呈出首帧；随后卡在上游 `WaitSynchronization` 未知句柄 `0x20046` |
 | `kirikae v0.1.2` + MIT `castnx-friend-plugin` | 《宝可梦 剑》（`0100ABF008968000`） | `v1.0.0`（合并 PGO `254` 项 + 插件） | **`27.14 s`**（**7.55× 提速**） | `419.54 MiB`（`439,922,688 B`） | `21.16 GiB` | `< 10 s` 至首帧 | 首帧已呈出（`1 frame`；稳态帧率未测） | **`100.0%`**（`35,174,463` native / **`0` interp**） | `booted` | 合并 Pass 1+3 `.profile` 实现零解释器回退；第 2 帧阻塞点同为上游 `WaitSynchronization` 句柄 `0x20046` |
-| `totk-pc-recomp`（MIT） | 《塞尔达传说：王国之泪》（`0100F2C0115B6000`） | `1.2.1` | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | RTX 4060 已确认满足 `VK_EXT_external_memory_host=true`；待提供本机游戏包后实测 |
-| `mkw-recomp`（MIT） | 《马力欧卡丁车世界》 | — | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`；待提供 Switch 2 游戏包后实测 |
+| `totk-pc-recomp v0.5.3-rc1`（MIT） | 《塞尔达传说：王国之泪》（`0100F2C0115B6000`） | `1.4.3`（本体 + 更新双 `.nsz`） | **`1,841.54 s`**（含 `.nsz` 自动解包 `112.6 s` + 着色器离线转译 `491.9 s` + DLSS `117.9 s`） | `224.94 MiB`（`235,864,064 B`） | **`49.52 GiB`**（完成后安装目录 `18.92 GiB`） | `5.48 s`（`boot: guest starts 1,874 ms`，`start_ms 5481`） | **`52.1` mean / `41.2` 1% low fps**（60 fps 上限，56.4 s 共 `2,935` 帧） | `100%`（纯静态重编译） | `playable` | RTX 4060 独显自动命中；`1920×1200`（16:10 适配 `2560×1600` 屏，场景 `1600×1000`），`302` 条 GPL 快速管线零失败，显存峰值 `2,406 MiB`，DLSS `310.9.1` 已就绪 |
+| `mkw-recomp`（MIT） | 《马力欧卡丁车世界》 | — | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | 未测 | RTX 4060 已确认满足 `VK_EXT_mesh_shader=true`；因无自有 Switch 2 MKW 测试包，按 D-006 同等原则收敛为后续补测（不阻断 W0 验收） |
+
+> **W0 验收结论（2026-12-09）**：已在 RTX 4060 真机完成通用 AOT 引擎（`kirikae v0.1.2`）、四端同源 JIT 引擎（W2 `droidplay-x64`，见 [phase-w2-droidplay-x64-report.md](phase-w2-droidplay-x64-report.md)）及单作特调引擎（`totk-pc-recomp v0.5.3-rc1`，1.4.3 双 `.nsz`）三类代表路径的完整实测与存档布局核验；`mkw-recomp` 诚实保持「未测（缺自有 Switch 2 游戏资产）」，正式关闭 `W0`。
 
 ## 3. `Cor3Duo/kirikae v0.1.2` 实测细节与工程发现
 
@@ -62,15 +64,44 @@
    - 实测 `D:\CastNX-Data\w0-dumps\PokemonSword-base` 占用 `20,394,545,355 B`（`18.99 GiB`），原因是 `nx_extract` 解出的松散 `romfs/`（`9.48 GiB`，41,702 文件）与 `kirikae` 打包的 `romfs.bin`（`9.48 GiB`）并存；共享 `CARGO_TARGET_DIR` 占 `1.32 GiB`，单次游戏构建目录占 `0.84 GiB`。
    - **优化**：Phase W2 流水线在 `romfs.bin` 落盘后自动回收松散 `romfs/`（或支持直出 `.dnsp`），可将单款 10 GiB 游戏峰值占用从 `21.16 GiB` 压至 `~11.7 GiB`。
 
-## 4. 存档目录布局核验（为 Phase W3 做准备）
+## 4. `valentderah/totk-pc-recomp v0.5.3-rc1` 实测细节（《王国之泪》1.4.3 `.nsz`）
+
+### 4.1 `.nsz` 原生输入验证与分阶段耗时（2026-12-09）
+- **输入文件**：本体 `v1.0.0` `.nsz`（`16,345,625,721 B` / `15.22 GiB`）+ 更新 `v1.4.3` `.nsz`（`482,436,208 B` / `460.09 MiB`）+ `prod.keys`，直接喂给 `TotK-Setup-0.5.3-rc1-windows` 无头 CLI（`python.exe -u -m installer ... --lang en-US --dlss`，本机未预装 Switch 固件 `registered` 目录故未提取中文字体）。
+- **分阶段实测耗时**（来源：`D:\CastNX\w0-results\totk-143-install.log` 与 `totk-install.json`，`0.5.3-rc1+322948ee`，CPU 级别自动识别 `v3` AVX2/FMA）：
+  - `check`（含双 `.nsz` 自动解压重加密还原 + 密钥与 1.4.3 哈希校验）：`112.6 s`
+  - `kit`（复制 `build-kit/` `654.8 MB`）：`5.3 s`
+  - `extract`（合并本体与 1.4.3 RomFS `17,052,625,232 B`、索引 `304,243` 个文件并清理临时 `.nsp`）：`378.2 s`
+  - `lift`（AArch64 ExeFS 静态提升为 C）：`137.6 s`
+  - `compile`（编译 `429` 个目标文件并链接 `totk.exe` `224.94 MiB`）：`493.7 s`
+  - `prepare`（RomFS 补丁 + 离线转译 `46,671` 个着色器 + 打包 `shader-cache.pack` `116,384` 文件）：`491.9 s`
+  - `pc_prompts`（键鼠提示贴图）：`75.2 s`
+  - `shapes`（检测到 `2560×1600` 16:10 笔记本屏，自动生成 `romfs-patches-1280x800`）：`8.3 s`
+  - `dlss`（自动下载 `nvngx_dlss.dll` `310.9.1`，`58.96 MB`）：`117.9 s`
+  - `cleanup`：`0.4 s`
+  - **总计**：安装器内计时 `1,839.95 s`（外层挂钟 `1,841.54 s` ≈ `30m 42s`）。
+- **磁盘空间实测**（3 秒轮询 `D:` 盘可用空间）：
+  - 不含原始 `.nsz` 的构建峰值增量：**`49.52 GiB`**（高于普通 NSP 估算的 `36 GiB`，因 `.nsz` 需在临时目录落地还原后的未压缩 `.nsp`，`extract` 完成后立即释放）；
+  - 完成后最终安装目录 `D:\CastNX-Data\exports\windows\TotK-143` 占用 **`18.92 GiB`**（`20,314,955,720 B`）。
+  - **对 CastNX 启动器的直接指导**：当 `totk-pc-recomp` 的输入包含 `.nsz` / `.xcz` 时，磁盘空间门禁建议按 **`52 GiB`** 峰值预警（而非纯 NSP 的 `36 GiB`）。
+
+### 4.2 RTX 4060 实机试跑实测（`totk.exe`）
+- **GPU 与线程调度**：Optimus 混合显卡下自动选中 **`NVIDIA GeForce RTX 4060 Laptop GPU`**（`7,957 MiB DEVICE_LOCAL`，Vulkan `1.3.278`，驱动 `555.97`，`graphicsPipelineLibrary=1`，`shaderFloat64=1`）；自动识别 12 P-core + 8 E-core 混合架构并将主线程/渲染/回放线程绑定至 P-core。
+- **启动与渲染性能**（60 秒实机运行，`CloseMainWindow()` 正常退出，零崩溃）：
+  - 启动耗时：`boot: guest starts 1,874 ms`，`loading-time.txt` 记录 `start_ms 5481`（`5.48 s`）；
+  - 实测帧率：`frametime: exit: 2935 frames in 56.4 s, mean 52.1 fps, 1% low 41.2 fps`（默认上限 `60 fps`，`1920×1200` 16:10 输出 / `1600×1000` 场景分辨率）；
+  - 管线与资源：`257/257` 预构建计算管线（`191 ms`）+ `302` 条 GPL 快速链接图形管线，**0 失败**；RTX 4060 实测 GPU 占用 `29%–37%`，显存稳定在 `2,406 MiB / 8,188 MiB`，进程内存 `2.62 GiB`。
+
+## 5. 存档目录布局核验（为 Phase W3 做准备）
 
 - **`kirikae v0.1.2`**（已直接核验 `runtime/crates/rt/src/.../fs.rs` 源码第 22–75 行）：
   - 优先读取环境变量 **`KIRIKAE_SAVES`** 作为当前游戏存档根目录（与 CastNX `windows_engines.rs` / `w0_benchmark.py` 已注入的 `<CASTNX_DATA_DIR>\saves\<TID>\kirikae` 完全一致）；未设置时默认落在 `<app_data>/kirikae/saves/<title:016x>`。
   - 目录内部子路径包含 `sdcard/`（虚拟 SD 卡挂载点）及各游戏存档分区子目录。
-- **`totk-pc-recomp`**：未测（待实机运行确认）。
+- **`totk-pc-recomp v0.5.3-rc1`**（已实机运行验证 `D:\CastNX-Data\exports\windows\TotK-143\profile\`）：
+  - 便携式布局落在安装目录内 `<install_dir>\profile\`，实测生成：`account.uid`（`16 B`）、`playtime.txt`、`loading-time.txt`、`save\<32-hex-uid>\`（内含 `album\` 与 `storage\CacheStorageKey.dat`，与原生 Switch 裸存档一致）、`save-backup\<timestamp>\`（每次提交自动滚动备份）与 `save-tx\work\`（事务写入临时目录）。
 - **`mkw-recomp`**：未测（待实机运行确认）。
 
-## 5. 同期 W1 Windows 11 x64 原生编译与门禁核验
+## 6. 同期 W1 Windows 11 x64 原生编译与门禁核验
 
 在 `wufulin win11`（`D:\CastNX`）执行 `tools\windows_verify.ps1` 并启动实机二进制：
 - `tools/ci_check.py`：**PASSED**

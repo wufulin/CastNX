@@ -283,5 +283,22 @@
 4. **关闭 `W3`**：已在 [feature_list.json](feature_list.json) 将 `W3` 状态更新为 `done`（全项目 28 项任务已完成 27 项，仅余 `W0` 待补充单作特调实测）。
 
 ### 下一步
-1. 推送 `phase-w3-save-migration` 分支并创建 PR 合入 `main`。
-2. 按需收尾 `W0`（补充 `totk-pc-recomp` / `mkw-recomp` 实测或收敛 `W0` 范围）并打标发布新版本。
+1. 推送 `phase-w3-save-migration` 分支并创建 PR 合入 `main`（✅ 已合入 PR #10 `17feba7`，并同步合入 Windows 中文字体修复 PR #11 `709b1f4`）。
+2. 收尾 `W0`（补充 `totk-pc-recomp` 实测并收敛 `mkw-recomp` 范围）并打标发布 **`v0.5.0`**（✅ 已完成，见下方记录）。
+
+---
+
+## 2026-12-09 · Phase W0 收尾验收（`totk-pc-recomp` 1.4.3 NSZ RTX 4060 实测与 `mkw-recomp` 范围收敛）与 `v0.5.0` 发布准备
+
+### 已完成（详录见 [docs/reviews/phase-w0-benchmark-report.md](docs/reviews/phase-w0-benchmark-report.md)）
+1. **`valentderah/totk-pc-recomp v0.5.3-rc1`（MIT）RTX 4060 全链路实测通过（《王国之泪》1.4.3 双 `.nsz`）**：
+   - 经局域网将自有《王国之泪》v1.0.0 本体 `.nsz`（`15.22 GiB`）、v1.4.3 更新 `.nsz`（`460.09 MiB`）与 `prod.keys` 传至 `wufulin win11`（`D:` 盘），直接以 `TotK-Setup-0.5.3-rc1-windows` 无头 CLI（`python -m installer ... --dlss`）完成构建：
+   - **原生 `.nsz` 解包与哈希校验**：`check` 阶段 `112.6 s` 自动还原字节级一致 `.nsp` 并通过全部校验；全流程总耗时 **`1,841.54 s`**（其中 `extract` `378.2 s`、`lift` `137.6 s`、`compile` `493.7 s` 产出 `224.94 MiB` `totk.exe`、`prepare` `491.9 s` 离线转译 `46,671` 着色器并打包 `shader-cache.pack`、`dlss` `117.9 s` 拉取 `nvngx_dlss.dll` `310.9.1`）。
+   - **实测磁盘与运行性能**：不含原 `.nsz` 峰值 **`49.52 GiB`**（完成后安装目录 `18.92 GiB`）；RTX 4060 独显自动命中（Vulkan `1.3.278` / `555.97` / `graphicsPipelineLibrary=1`），`start_ms 5481`（`5.48 s` 启动），60 秒试跑稳定呈现 **`2,935` 帧 / `56.4 s`（均帧 `52.1 fps`，1% low `41.2 fps`）**，`1920×1200` 16:10 适配输出、`302` 条 GPL 快速管线 `0` 失败、显存峰值 `2,406 MiB`、`CloseMainWindow()` 优雅退出零崩溃；并实机核验便携式存档布局 `profile\save\<32位UID>\` 与自动滚动备份 `profile\save-backup\`。
+   - 同步修正 `windows_engines.rs` / `windows/ui/bridge.js` 中 `TotK Recomp` 的 `.nsz` 实测空间提示（NSP 约 36 GiB / NSZ 实测峰值约 49.5 GiB）。
+2. **收尾关闭 `W0`（全项目 28 / 28 项任务全部 `done`）**：
+   - `mkw-recomp` 已确认 RTX 4060 满足 `VK_EXT_mesh_shader=true`，按 D-006 同等原则诚实标注为「缺自有 Switch 2 MKW 测试包、留待后续补测」并收敛 W0 范围；在 [feature_list.json](feature_list.json) 正式将 `W0` 标记为 `done`。
+
+### 下一步
+1. 合入 W0 收尾 PR 至 `main`，打标发布 **`v0.5.0`**（汇总 W2 四端同源宿主、W3 跨端存档迁移双向验收、Windows 中文字体修复及 W0 全线实测收尾）。
+2. 后续持续跟进：按需向上游 `enjoyerofslop/droidplay-core` 回馈 `patches/windows_x64/` 核心补丁；获得 Switch 2《马力欧卡丁车：世界》测试资产后补测 `mkw-recomp`。
