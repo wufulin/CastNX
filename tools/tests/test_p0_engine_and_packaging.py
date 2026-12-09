@@ -35,22 +35,22 @@ def _load_module(name: str, path: Path):
 
 class TestBrandConfig(unittest.TestCase):
     def test_identifiers_and_normalization(self) -> None:
-        self.assertEqual(BC.REVERSE_DOMAIN, "io.github.wufulin.castnx")
-        self.assertEqual(BC.android_game_package("0100A3501946E000"), "io.github.wufulin.castnx.game.t0100a3501946e000")
-        self.assertEqual(BC.mac_game_bundle_id("0100a3501946e000"), "io.github.wufulin.castnx.macgame.0100a3501946e000")
-        self.assertEqual(BC.ios_game_bundle_id("0100A3501946E000"), "io.github.wufulin.castnx.iosgame.0100a3501946e000")
+        self.assertEqual(BC.REVERSE_DOMAIN, "io.github.wufulin.karto")
+        self.assertEqual(BC.android_game_package("0100A3501946E000"), "io.github.wufulin.karto.game.t0100a3501946e000")
+        self.assertEqual(BC.mac_game_bundle_id("0100a3501946e000"), "io.github.wufulin.karto.macgame.0100a3501946e000")
+        self.assertEqual(BC.ios_game_bundle_id("0100A3501946E000"), "io.github.wufulin.karto.iosgame.0100a3501946e000")
         with self.assertRaises(ValueError):
             BC.normalize_title_id("not-a-tid")
 
     def test_data_root_isolation_across_platforms(self) -> None:
         mac = BC.data_root(env={}, platform="darwin")
-        self.assertTrue(mac.as_posix().endswith("Library/Application Support/CastNX"))
+        self.assertTrue(mac.as_posix().endswith("Library/Application Support/Karto"))
         win = BC.data_root(env={"LOCALAPPDATA": r"C:\Users\dev\AppData\Local"}, platform="win32")
-        self.assertEqual(str(win), r"C:\Users\dev\AppData\Local/CastNX".replace("/", os.sep) if os.name == "nt" else r"C:\Users\dev\AppData\Local/CastNX")
-        override = BC.data_root(env={"CASTNX_DATA_DIR": "/tmp/custom-castnx"}, platform="darwin")
-        self.assertEqual(override, Path("/tmp/custom-castnx"))
-        ks = BC.default_keystore_path(env={"CASTNX_DATA_DIR": "/tmp/custom-castnx"}, platform="darwin")
-        self.assertEqual(ks, Path("/tmp/custom-castnx/config/keystore/castnx-user.p12"))
+        self.assertEqual(str(win), r"C:\Users\dev\AppData\Local/Karto".replace("/", os.sep) if os.name == "nt" else r"C:\Users\dev\AppData\Local/Karto")
+        override = BC.data_root(env={"KARTO_DATA_DIR": "/tmp/custom-karto"}, platform="darwin")
+        self.assertEqual(override, Path("/tmp/custom-karto"))
+        ks = BC.default_keystore_path(env={"KARTO_DATA_DIR": "/tmp/custom-karto"}, platform="darwin")
+        self.assertEqual(ks, Path("/tmp/custom-karto/config/keystore/karto-user.p12"))
 
 
 class TestPatchedEngine(unittest.TestCase):
@@ -58,14 +58,14 @@ class TestPatchedEngine(unittest.TestCase):
     def setUpClass(cls) -> None:
         if not (ENGINE / "dm/android/tools/build_apk.py").is_file():
             raise unittest.SkipTest("engine/ is not synced; run `python3 tools/engine.py sync`")
-        cls.build_apk = _load_module("castnx_build_apk", ENGINE / "dm/android/tools/build_apk.py")
-        cls.data_home = _load_module("castnx_data_home", ENGINE / "dm/android/tools/data_home.py")
-        cls.build_seed = _load_module("castnx_build_seed", ENGINE / "dm/tools/build_seed.py")
+        cls.build_apk = _load_module("karto_build_apk", ENGINE / "dm/android/tools/build_apk.py")
+        cls.data_home = _load_module("karto_data_home", ENGINE / "dm/android/tools/data_home.py")
+        cls.build_seed = _load_module("karto_build_seed", ENGINE / "dm/tools/build_seed.py")
 
     def test_data_home_matches_brand_config(self) -> None:
-        env = {"CASTNX_DATA_DIR": "/tmp/castnx-iso-test"}
-        self.assertEqual(self.data_home.data_dir(env), Path("/tmp/castnx-iso-test/android"))
-        self.assertEqual(self.data_home.default_keystore(env), Path("/tmp/castnx-iso-test/config/keystore/castnx-user.p12"))
+        env = {"KARTO_DATA_DIR": "/tmp/karto-iso-test"}
+        self.assertEqual(self.data_home.data_dir(env), Path("/tmp/karto-iso-test/android"))
+        self.assertEqual(self.data_home.default_keystore(env), Path("/tmp/karto-iso-test/config/keystore/karto-user.p12"))
 
     def test_manifest_package_derived_fields_golden(self) -> None:
         """Two standalone game manifests must rewrite package, permissions, authorities, and taskAffinity with zero collision."""
@@ -75,7 +75,7 @@ class TestPatchedEngine(unittest.TestCase):
     <permission android:name="com.upstream.placeholder.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
     <uses-permission android:name="com.upstream.placeholder.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <application android:label="CastNX">
+    <application android:label="Karto">
         <activity android:name="com.upstream.placeholder.Main" android:taskAffinity="com.upstream.placeholder.game"/>
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="com.upstream.placeholder.fileprovider;com.upstream.placeholder.init"/>
@@ -121,7 +121,7 @@ class TestPatchedEngine(unittest.TestCase):
         self.assertTrue(perms_a.isdisjoint(perms_b))
         self.assertTrue(auths_a.isdisjoint(auths_b))
         self.assertTrue(affs_a.isdisjoint(affs_b))
-        # Java activity class name stays intact while all package-derived attributes belong strictly to CastNX
+        # Java activity class name stays intact while all package-derived attributes belong strictly to Karto
         self.assertIn('android:name="com.upstream.placeholder.Main"', xml_a)
         for derived in perms_a | auths_a | affs_a:
             self.assertTrue(derived.startswith(pkg_a + "."), f"leaked derived attr: {derived}")
@@ -130,7 +130,7 @@ class TestPatchedEngine(unittest.TestCase):
 
     def test_build_seed_roundtrip_and_corruption_guard(self) -> None:
         tid = "0100A3501946E000"
-        with tempfile.TemporaryDirectory(prefix="castnx-seed-test-") as td:
+        with tempfile.TemporaryDirectory(prefix="karto-seed-test-") as td:
             base = Path(td)
             extracted = base / "extract_src"
             (extracted / "ExeFS").mkdir(parents=True)
@@ -180,7 +180,7 @@ class TestPatchedEngine(unittest.TestCase):
             self.skipTest("Android SDK build-tools 36.0.0 or OpenJDK 21 not installed")
 
         tid = "0100A3501946E000"
-        with tempfile.TemporaryDirectory(prefix="castnx-apk-golden-") as td:
+        with tempfile.TemporaryDirectory(prefix="karto-apk-golden-") as td:
             base = Path(td)
             so_path = base / f"libdmhost_{tid}.so"
             so_path.write_bytes(b"\x7fELF" + os.urandom(4096))
@@ -195,7 +195,7 @@ class TestPatchedEngine(unittest.TestCase):
             with zipfile.ZipFile(spv_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
                 zf.writestr("0000.spv", b"\x03\x02\x23\x07" * 256)
 
-            ks = base / "castnx-user.p12"
+            ks = base / "karto-user.p12"
             out_apk = base / "golden.apk"
             env = os.environ.copy()
             env["JAVA_HOME"] = "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
@@ -230,7 +230,7 @@ class TestPatchedEngine(unittest.TestCase):
                 spv_info = zf.getinfo("assets/game/spv.zip")
                 self.assertEqual(spv_info.compress_type, zipfile.ZIP_STORED)
 
-            # 3) apksigner verifies PKCS12 CastNX User signature cleanly
+            # 3) apksigner verifies PKCS12 Karto User signature cleanly
             apksigner = sdk / "build-tools/36.0.0/apksigner"
             ver = subprocess.run(
                 [str(apksigner), "verify", "--print-certs", str(out_apk)],
@@ -240,9 +240,9 @@ class TestPatchedEngine(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(ver.returncode, 0, ver.stderr)
-            self.assertIn("CN=CastNX User", ver.stdout)
+            self.assertIn("CN=Karto User", ver.stdout)
 
-            # 4) CastNX package name in compiled APK manifest
+            # 4) Karto package name in compiled APK manifest
             aapt2 = sdk / "build-tools/36.0.0/aapt2"
             badging = subprocess.run(
                 [str(aapt2), "dump", "badging", str(out_apk)],

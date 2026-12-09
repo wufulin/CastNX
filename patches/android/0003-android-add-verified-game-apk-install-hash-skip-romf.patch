@@ -1,10 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: CastNX Developer <dev@castnx.local>
+From: Karto Developer <dev@karto.local>
 Date: Sat, 5 Dec 2026 22:56:59 +0800
 Subject: [PATCH] android: add verified game-apk install, hash-skip romfs push,
  and media auto-discovery
 
-Upstream-Status: Pending [CastNX P0.3 standalone APK push & media auto-discovery]
+Upstream-Status: Pending [Karto P0.3 standalone APK push & media auto-discovery]
 Reason: Adds --install-game-apk with SHA-256 chunked transfer, hash-receipt .romfs skip, and Android/media/<pkg>/ auto-discovery in GameStart
 ---
  .../java/org/nxnative/android/GameStart.java  |  29 ++++-
@@ -101,10 +101,10 @@ index acdc3c3..c403342 100644
 +    parent = os.path.dirname(remote_path)
 +    adb(serial, 'shell', f'mkdir -p {sh_quote(parent)}', log=logs / 'adb_push_game_apk.log')
 +    part_remote = remote_path + '.part'
-+    chunk_remote = f'/data/local/tmp/castnx_chunk_{os.getpid()}.bin'
++    chunk_remote = f'/data/local/tmp/karto_chunk_{os.getpid()}.bin'
 +    adb(serial, 'shell', f': > {sh_quote(part_remote)}', log=logs / 'adb_push_game_apk.log')
 +    started = time.monotonic()
-+    with tempfile.TemporaryDirectory(prefix='castnx-chunk-') as td:
++    with tempfile.TemporaryDirectory(prefix='karto-chunk-') as td:
 +        chunk_local = Path(td) / 'chunk.bin'
 +        sent = 0
 +        with open(local_path, 'rb') as src:

@@ -7,7 +7,7 @@ Ported from MIT-licensed LNPANDY/NX2Apple (patch 0052) while preserving
 droidplay-core Android fd: RomFS mounting and identity invariance.
 
 Upstream-Status: Backport [MIT LNPANDY/NX2Apple 0052]
-Reason: Allow the CastNX iOS 26+ shared shell to carry per-game Metal shader libraries appended as a DMMSLTR1 trailer inside romfs.img instead of inflating signed app bundles
+Reason: Allow the Karto iOS 26+ shared shell to carry per-game Metal shader libraries appended as a DMMSLTR1 trailer inside romfs.img instead of inflating signed app bundles
 ---
  dm/gfx/gl/hle_gl.m                 |  30 +-
  dm/gfx/msl_mount.h                 |  85 +++++

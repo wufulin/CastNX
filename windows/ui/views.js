@@ -1,4 +1,4 @@
-// Pure HTML view renderers for CastNX Windows 11 x64 Launcher (tokens.css + design spec §4).
+// Pure HTML view renderers for Karto Windows 11 x64 Launcher (tokens.css + design spec §4).
 import { renderSaveCenterModal } from "./save_center_view.js";
 
 export function esc(str) {
@@ -19,7 +19,7 @@ export function formatBytes(bytes) {
 
 export function coverGradient(game) {
   if (game.accent) return game.accent;
-  const hash = [...(game.titleId || "CASTNX")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffffff, 7);
+  const hash = [...(game.titleId || "KARTO")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffffff, 7);
   const h1 = hash % 360;
   const h2 = (h1 + 42) % 360;
   return `linear-gradient(135deg, hsl(${h1} 45% 22%) 0%, hsl(${h2} 38% 12%) 100%)`;
@@ -44,8 +44,8 @@ export function renderTopBar(state) {
 
   return `
     <button class="brand-btn" data-action="go-home" title="返回 Home">
-      <img class="brand-logo" src="./assets/CastNXLogo.png" alt="CastNX">
-      <span class="brand-name">CastNX</span>
+      <img class="brand-logo" src="./assets/KartoLogo.png" alt="Karto">
+      <span class="brand-name">Karto</span>
       <span class="host-tag ${hostWarn ? "warn" : ""}">${esc(hostLabel)}</span>
     </button>
     <div class="spacer"></div>
@@ -81,7 +81,7 @@ function renderDevicePopover(state) {
           ${guides.map((g) => `
             <div style="padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04)">
               <div style="font-weight:800;margin-bottom:4px">${esc(g.brand)}</div>
-              <ol style="padding-left:16px;color:var(--castnx-color-text-secondary);line-height:1.5">
+              <ol style="padding-left:16px;color:var(--karto-color-text-secondary);line-height:1.5">
                 ${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}
               </ol>
             </div>
@@ -125,7 +125,7 @@ export function renderHomeView(state) {
     </div>
 
     <div class="shelf" role="listbox" aria-label="游戏库">
-      ${filtered.length === 0 ? `<div style="color:var(--castnx-color-text-tertiary)">未匹配到游戏，请清空搜索词或拖入新游戏</div>` : filtered.map((g) => {
+      ${filtered.length === 0 ? `<div style="color:var(--karto-color-text-tertiary)">未匹配到游戏，请清空搜索词或拖入新游戏</div>` : filtered.map((g) => {
         const isSel = sel && g.titleId === sel.titleId;
         const gWin = (g.exportedPlatforms || []).includes("windowsX64");
         const gApk = (g.exportedPlatforms || []).includes("android");
@@ -181,8 +181,8 @@ function renderEmptyState(state) {
   return `
     <div class="empty-wrap">
       <div class="empty-card">
-        <h2>欢迎使用 CastNX（Windows 11 x64）</h2>
-        <p class="empty-sub">一套游戏库直接在本机构建 <b>Windows 11 x64 原生 .exe</b> 与 <b>Android 独立 APK</b>，无需 Mac。所有数据严格隔离在 <span class="mono">%LOCALAPPDATA%\\CastNX</span>。</p>
+        <h2>欢迎使用 Karto（Windows 11 x64）</h2>
+        <p class="empty-sub">一套游戏库直接在本机构建 <b>Windows 11 x64 原生 .exe</b> 与 <b>Android 独立 APK</b>，无需 Mac。所有数据严格隔离在 <span class="mono">%LOCALAPPDATA%\\Karto</span>。</p>
         <div class="empty-grid">
           <div class="step-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -262,7 +262,7 @@ export function renderExportView(state) {
 
         <button class="pcard" disabled>
           <div class="pcard-top"><span>💻 macOS</span><span class="chip">Mac 启动器</span></div>
-          <div class="pcard-sub">由 macOS 版 CastNX 启动器提供（Apple Silicon Metal）</div>
+          <div class="pcard-sub">由 macOS 版 Karto 启动器提供（Apple Silicon Metal）</div>
         </button>
 
         <button class="pcard" disabled>
@@ -275,7 +275,7 @@ export function renderExportView(state) {
         <div class="device-strip">
           <span style="font-weight:800">🤖 Android 目标：</span>
           <span class="dot ${adb.kind === "ready" ? "ok" : "warn"}"></span>
-          <span style="flex:1;min-width:220px;font-size:12.5px;color:var(--castnx-color-text-secondary)">${esc(adb.message)}</span>
+          <span style="flex:1;min-width:220px;font-size:12.5px;color:var(--karto-color-text-secondary)">${esc(adb.message)}</span>
           <div class="seg">
             <button class="${!cfg.androidExportOnly ? "active" : ""}" data-action="set-android-mode" data-mode="install">安装到手机</button>
             <button class="${cfg.androidExportOnly ? "active" : ""}" data-action="set-android-mode" data-mode="export">只导出文件</button>
@@ -286,7 +286,7 @@ export function renderExportView(state) {
       <div class="drawer">
         <button class="drawer-toggle" data-action="toggle-drawer">
           <span style="font-weight:800">${cfg.drawerOpen ? "▾" : "▸"} 引擎与高级调优</span>
-          <span style="font-size:12px;color:var(--castnx-color-text-secondary)">
+          <span style="font-size:12px;color:var(--karto-color-text-secondary)">
             当前：${cfg.windowsSelected ? `Windows ${esc(selectedWinEngine?.shortName || "未选")}` : "未选 Windows"}${cfg.androidSelected ? " · Android 通用引擎（droidplay-core 免 JDK）" : ""}
           </span>
         </button>
@@ -307,7 +307,7 @@ export function renderExportView(state) {
                           <span class="chip">${esc(eng.spdxLicense)}</span>
                           <span class="chip ${eng.sharesSaveWithAndroid ? "ok" : "warn"}">${esc(eng.saveBadge)}</span>
                         </div>
-                        <div style="font-size:11.5px;color:var(--castnx-color-text-secondary);margin-top:4px;line-height:1.45">
+                        <div style="font-size:11.5px;color:var(--karto-color-text-secondary);margin-top:4px;line-height:1.45">
                           输入：${esc(eng.acceptedInputs)} · ${esc(eng.notes)}
                         </div>
                       </div>
@@ -324,17 +324,17 @@ export function renderExportView(state) {
             ` : ""}
 
             ${cfg.androidSelected ? `
-              <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--castnx-color-border)">
+              <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--karto-color-border)">
                 <div class="section-label">Android 选项（droidplay-core · 免 JDK mkapk）</div>
-                <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${isMali ? "var(--castnx-color-text-tertiary)" : "var(--castnx-color-text-primary)"}">
+                <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${isMali ? "var(--karto-color-text-tertiary)" : "var(--karto-color-text-primary)"}">
                   <input type="checkbox" ${isMali ? "disabled" : ""} ${!isMali && cfg.bundleTurnip ? "checked" : ""} data-action="toggle-turnip">
                   <span>随包附带 Turnip 驱动</span>
-                  <span style="font-size:11.5px;color:var(--castnx-color-text-tertiary)">${isMali ? "当前设备为 Mali GPU，不适用（已自动置灰）" : "仅适用于 Adreno GPU"}</span>
+                  <span style="font-size:11.5px;color:var(--karto-color-text-tertiary)">${isMali ? "当前设备为 Mali GPU，不适用（已自动置灰）" : "仅适用于 Adreno GPU"}</span>
                 </label>
                 <label style="display:flex;align-items:center;gap:8px;font-size:12.5px">
                   <input type="checkbox" ${cfg.externalRomfs ? "checked" : ""} data-action="toggle-romfs">
                   <span>大游戏数据外置（.romfs 放在 APK 旁边）</span>
-                  <span style="font-size:11.5px;color:var(--castnx-color-text-tertiary)">${isLarge ? "本作超过 2 GiB，已自动启用" : "小于 2 GiB 可直接内嵌 APK"}</span>
+                  <span style="font-size:11.5px;color:var(--karto-color-text-tertiary)">${isLarge ? "本作超过 2 GiB，已自动启用" : "小于 2 GiB 可直接内嵌 APK"}</span>
                 </label>
               </div>
             ` : ""}
@@ -344,8 +344,8 @@ export function renderExportView(state) {
     </div>
 
     <div class="footer-bar">
-      <div style="font-size:12px;color:var(--castnx-color-text-secondary)">
-        导出目录：<span class="mono">${esc(state.snapshot?.exportsRoot || "%LOCALAPPDATA%\\CastNX\\exports")}</span>
+      <div style="font-size:12px;color:var(--karto-color-text-secondary)">
+        导出目录：<span class="mono">${esc(state.snapshot?.exportsRoot || "%LOCALAPPDATA%\\Karto\\exports")}</span>
       </div>
       <div style="display:flex;gap:10px">
         <button class="btn md" data-action="go-home">取消</button>
@@ -374,11 +374,11 @@ export function renderProgressView(state) {
       <div class="progress-hero">
         <div>
           <div class="progress-big">${Math.round(s.percent)}%</div>
-          <div style="font-size:12px;color:var(--castnx-color-text-secondary)">${esc(s.elapsedText)}</div>
+          <div style="font-size:12px;color:var(--karto-color-text-secondary)">${esc(s.elapsedText)}</div>
         </div>
         <div>
           <div style="font-weight:800;font-size:15px">${esc(s.headline)}</div>
-          <div style="font-size:12px;color:var(--castnx-color-text-secondary);margin-top:4px">${esc(s.subline)}</div>
+          <div style="font-size:12px;color:var(--karto-color-text-secondary);margin-top:4px">${esc(s.subline)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, s.percent))}%"></div></div>
         </div>
       </div>
@@ -401,7 +401,7 @@ export function renderProgressView(state) {
               <span class="chip ${m.state === "done" ? "ok" : m.state === "failed" ? "err" : m.state === "running" ? "win" : ""}">${esc(m.badge)}</span>
               <span style="font-weight:700">${esc(m.title)}</span>
             </div>
-            <span style="font-size:12px;color:var(--castnx-color-text-secondary)">${esc(m.detail || (m.state === "done" ? "已完成" : m.state === "running" ? "进行中…" : "等待"))}</span>
+            <span style="font-size:12px;color:var(--karto-color-text-secondary)">${esc(m.detail || (m.state === "done" ? "已完成" : m.state === "running" ? "进行中…" : "等待"))}</span>
           </div>
         `).join("")}
       </div>
@@ -411,7 +411,7 @@ export function renderProgressView(state) {
           ${s.platforms.includes("windowsX64") ? `
             <div class="done-card">
               <div style="font-weight:800;font-size:15px">✓ Windows 11 x64 原生程序已就绪</div>
-              <div class="mono" style="font-size:11.5px;color:var(--castnx-color-text-secondary)">${esc(s.outputs.windowsX64 || "exports\\windows\\Game")}</div>
+              <div class="mono" style="font-size:11.5px;color:var(--karto-color-text-secondary)">${esc(s.outputs.windowsX64 || "exports\\windows\\Game")}</div>
               <div style="display:flex;gap:8px">
                 <button class="btn sm primary" data-action="launch-win">▶ 开始游戏</button>
                 <button class="btn sm" data-action="reveal-path" data-path="${esc(s.outputs.windowsX64 || "")}">在资源管理器中显示</button>
@@ -422,7 +422,7 @@ export function renderProgressView(state) {
           ${s.platforms.includes("android") ? `
             <div class="done-card">
               <div style="font-weight:800;font-size:15px">✓ Android 独立 APK 已封装（免 JDK）</div>
-              <div class="mono" style="font-size:11.5px;color:var(--castnx-color-text-secondary)">${esc(s.outputs.android || "exports\\android")}</div>
+              <div class="mono" style="font-size:11.5px;color:var(--karto-color-text-secondary)">${esc(s.outputs.android || "exports\\android")}</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button class="btn sm primary" data-action="open-save-center">管理跨端存档</button>
                 <button class="btn sm" data-action="reveal-path" data-path="${esc(s.outputs.android || "")}">在资源管理器中显示</button>
@@ -443,7 +443,7 @@ export function renderProgressView(state) {
     </div>
 
     <div class="footer-bar">
-      <div style="font-size:12px;color:var(--castnx-color-text-secondary)">数据隔离目录：<span class="mono">${esc(state.snapshot?.dataRoot || "")}</span></div>
+      <div style="font-size:12px;color:var(--karto-color-text-secondary)">数据隔离目录：<span class="mono">${esc(state.snapshot?.dataRoot || "")}</span></div>
       <div style="display:flex;gap:10px">
         ${s.finished || s.failure
           ? `<button class="btn md primary" data-action="go-home">完成并返回 Home</button>`
@@ -470,7 +470,7 @@ export function renderModal(state) {
             <div class="preflight-row">
               <div style="min-width:0">
                 <div style="font-weight:800;font-size:13px">${it.isReady ? "✓" : "✕"} ${esc(it.name)}</div>
-                <div style="font-size:12px;color:var(--castnx-color-text-secondary);margin-top:2px">${esc(it.detail)}</div>
+                <div style="font-size:12px;color:var(--karto-color-text-secondary);margin-top:2px">${esc(it.detail)}</div>
               </div>
               <span class="chip ${it.isReady ? "ok" : "err"}">${it.isReady ? "通过" : "需处理"}</span>
             </div>
@@ -495,7 +495,7 @@ export function renderModal(state) {
           首次出 Android 包前必须完成生成或导入并确认备份（决策 D-004）。
         </p>
         <div class="step-box">
-          <h3>方式一：生成新的 castnx-user.p12 并写入备份</h3>
+          <h3>方式一：生成新的 karto-user.p12 并写入备份</h3>
           <p>默认使用 OpenSSL 免 JDK 生成标准 RSA-2048 PKCS#12 密钥，并与 macOS 端格式完全兼容。</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${backups.map(([label, dir]) => `
@@ -504,7 +504,7 @@ export function renderModal(state) {
           </div>
         </div>
         <div class="step-box">
-          <h3>方式二：我已有密钥（可复用 Mac 端 castnx-user.p12）</h3>
+          <h3>方式二：我已有密钥（可复用 Mac 端 karto-user.p12）</h3>
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px">
             <input type="checkbox" ${modal.importAck ? "checked" : ""} data-action="toggle-import-ack">
             <span>我确认该密钥在安全位置留有备份</span>
@@ -535,13 +535,13 @@ export function renderModal(state) {
         <div class="section-label">可安全清理项</div>
         <div style="display:flex;flex-direction:column;gap:8px">
           ${(survey.deletableParts || []).length === 0
-            ? `<div class="space-row"><span style="color:var(--castnx-color-text-secondary)">当前没有可清理的缓存或导出副本</span></div>`
+            ? `<div class="space-row"><span style="color:var(--karto-color-text-secondary)">当前没有可清理的缓存或导出副本</span></div>`
             : survey.deletableParts.map((p) => `
               <label class="space-row" style="cursor:pointer">
                 <input type="checkbox" ${selected.has(p.id) ? "checked" : ""} data-action="toggle-storage-part" data-part="${esc(p.id)}">
                 <div style="flex:1;min-width:0">
                   <div style="font-weight:800;font-size:13px">${esc(p.title)}</div>
-                  <div style="font-size:11.5px;color:var(--castnx-color-text-secondary);margin-top:2px">${esc(p.rebuildNote)}</div>
+                  <div style="font-size:11.5px;color:var(--karto-color-text-secondary);margin-top:2px">${esc(p.rebuildNote)}</div>
                 </div>
                 <b class="mono">${formatBytes(p.bytes)}</b>
               </label>
@@ -554,7 +554,7 @@ export function renderModal(state) {
               <span class="lock-badge" aria-label="已锁定">🔒</span>
               <div style="flex:1;min-width:0">
                 <div style="font-weight:800;font-size:13px">${esc(item.title)}</div>
-                <div style="font-size:11.5px;color:var(--castnx-color-text-secondary);margin-top:2px">${esc(item.detail)}</div>
+                <div style="font-size:11.5px;color:var(--karto-color-text-secondary);margin-top:2px">${esc(item.detail)}</div>
               </div>
               <b class="mono">${formatBytes(item.bytes)}</b>
             </div>

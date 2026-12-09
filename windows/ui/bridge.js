@@ -1,4 +1,4 @@
-// Dual-mode bridge: uses live Tauri 2 IPC (castnx-core) inside the desktop shell,
+// Dual-mode bridge: uses live Tauri 2 IPC (karto-core) inside the desktop shell,
 // and falls back to offline interactive preview mode when opened directly in a browser.
 
 const hasTauri = typeof window !== "undefined" && Boolean(window.__TAURI__?.core?.invoke);
@@ -29,10 +29,10 @@ const PREVIEW_CATALOG = [
     containsCompressedContainer: false,
     warnings: [],
     exportedPlatforms: ["windowsX64", "android"],
-    windowsExePath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\windows\\TotK\\totk.exe",
+    windowsExePath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\windows\\TotK\\totk.exe",
     windowsEngine: "totkPcRecomp",
-    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100F2C0115B6000\\TotK.apk",
-    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100F2C0115B6000\\TotK.romfs",
+    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100F2C0115B6000\\TotK.apk",
+    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100F2C0115B6000\\TotK.romfs",
     androidCompat: { tier: "playable", label: "droidplay 可玩", detail: "示例状态" },
     windowsCompat: { tier: "unverified", label: "待 RTX 4060 W0 实测", detail: "支持 TotK Recomp 单作特调" },
     accent: "linear-gradient(135deg, #1b4332 0%, #0d1f2d 55%, #2b3a4a 100%)",
@@ -55,8 +55,8 @@ const PREVIEW_CATALOG = [
     exportedPlatforms: ["android"],
     windowsExePath: null,
     windowsEngine: "droidplayX64",
-    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100A3501946E000\\OT2.apk",
-    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100A3501946E000\\OT2.romfs",
+    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100A3501946E000\\OT2.apk",
+    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100A3501946E000\\OT2.romfs",
     androidCompat: { tier: "verifiedOnDevice", label: "已在 Find X10 进局", detail: "Phase S 实测 · 26–29 fps" },
     windowsCompat: { tier: "playable", label: "droidplay-x64 四端同源", detail: "支持本体 + 更新 + 四端同源存档" },
     accent: "linear-gradient(135deg, #3c2a1e 0%, #16202e 58%, #473222 100%)",
@@ -103,8 +103,8 @@ const PREVIEW_CATALOG = [
     exportedPlatforms: ["android"],
     windowsExePath: null,
     windowsEngine: "droidplayX64",
-    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100ABF008968000\\Sword.apk",
-    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports\\android\\0100ABF008968000\\Sword.romfs",
+    androidApkPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100ABF008968000\\Sword.apk",
+    androidRomfsPath: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports\\android\\0100ABF008968000\\Sword.romfs",
     androidCompat: { tier: "verifiedOnDevice", label: "已在 Find X10 进局", detail: "Phase S 实测 · 稳跑 30 fps" },
     windowsCompat: { tier: "verifiedOnDevice", label: "RTX 4060 实测 30 fps", detail: "Phase W2 实测 · 四端同源存档" },
     accent: "linear-gradient(135deg, #17375e 0%, #261b47 60%, #102a43 100%)",
@@ -198,15 +198,15 @@ export async function getAppSnapshot() {
   }
   return {
     brand: {
-      appName: "CastNX",
-      reverseDomain: "io.github.wufulin.castnx",
-      windowsLauncherAppId: "io.github.wufulin.castnx.win",
-      androidGamePackagePrefix: "io.github.wufulin.castnx.game.t",
-      keystoreFilename: "castnx-user.p12",
+      appName: "Karto",
+      reverseDomain: "io.github.wufulin.karto",
+      windowsLauncherAppId: "io.github.wufulin.karto.win",
+      androidGamePackagePrefix: "io.github.wufulin.karto.game.t",
+      keystoreFilename: "karto-user.p12",
     },
-    dataRoot: "C:\\Users\\Demo\\AppData\\Local\\CastNX",
-    exportsRoot: "C:\\Users\\Demo\\AppData\\Local\\CastNX\\exports",
-    repoRoot: "D:\\Code\\CastNX",
+    dataRoot: "C:\\Users\\Demo\\AppData\\Local\\Karto",
+    exportsRoot: "C:\\Users\\Demo\\AppData\\Local\\Karto\\exports",
+    repoRoot: "D:\\Code\\Karto",
     host: {
       os: "windows",
       arch: "x86_64",
@@ -218,7 +218,7 @@ export async function getAppSnapshot() {
       keystoreExists: previewState.keystoreConfirmed,
       fingerprintSha256: previewState.keystoreConfirmed ? "1aa1373ab9bdfeac90814c51" : null,
       backupConfirmedAt: previewState.keystoreConfirmed ? "2026-12-07T08:30:00Z" : null,
-      backupLocationHint: previewState.keystoreConfirmed ? "OneDrive\\CastNX-KeyBackup" : null,
+      backupLocationHint: previewState.keystoreConfirmed ? "OneDrive\\Karto-KeyBackup" : null,
       canProceedWithAndroidExport: previewState.keystoreConfirmed,
     },
     prodKeysExists: previewState.prodKeysValid,
@@ -242,8 +242,8 @@ export async function getAppSnapshot() {
       },
     ],
     suggestedBackups: [
-      ["OneDrive 云盘", "C:\\Users\\Demo\\OneDrive\\CastNX-KeyBackup"],
-      ["文稿目录 (Documents)", "C:\\Users\\Demo\\Documents\\CastNX-KeyBackup"],
+      ["OneDrive 云盘", "C:\\Users\\Demo\\OneDrive\\Karto-KeyBackup"],
+      ["文稿目录 (Documents)", "C:\\Users\\Demo\\Documents\\Karto-KeyBackup"],
     ],
   };
 }
@@ -364,7 +364,7 @@ export async function surveyGameStorage(game) {
     ],
     protectedItems: [
       { kind: "saves", title: "游戏存档与备份快照（始终保留）", detail: "清理空间绝不会触碰 Windows / Android 存档与回滚快照", bytes: 24_500_000, isLocked: true },
-      { kind: "sources", title: "外部原始游戏文件（不在清理范围内）", detail: "位于 CastNX 外部的原始 NSP / XCI / 解密目录始终保持只读", bytes: game.totalSizeBytes || 0, isLocked: true },
+      { kind: "sources", title: "外部原始游戏文件（不在清理范围内）", detail: "位于 Karto 外部的原始 NSP / XCI / 解密目录始终保持只读", bytes: game.totalSizeBytes || 0, isLocked: true },
     ],
     totalDeletableBytes: 11_940_000_000,
   };
@@ -393,8 +393,8 @@ export async function inspectGameSaves(titleId) {
     titleId,
     droidplaySlot: {
       slot: "droidplayShared",
-      accountDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\save`,
-      deviceDir: `C:\\Users\\Demo\\AppData\\Local\\CastNX\\saves\\${titleId}\\save_device`,
+      accountDir: `C:\\Users\\Demo\\AppData\\Local\\Karto\\saves\\${titleId}\\save`,
+      deviceDir: `C:\\Users\\Demo\\AppData\\Local\\Karto\\saves\\${titleId}\\save_device`,
       fileCount: 2,
       totalBytes: 1_572_864,
       hasDeviceSave: false,
@@ -403,7 +403,7 @@ export async function inspectGameSaves(titleId) {
     phoneConnected: connected,
     phoneDeviceName: connected ? adb.device.displayName : null,
     phoneSerial: connected ? adb.device.serial : null,
-    phonePackageName: `io.github.wufulin.castnx.game.t${titleId.toLowerCase()}`,
+    phonePackageName: `io.github.wufulin.karto.game.t${titleId.toLowerCase()}`,
     phonePackageInstalled: connected,
     phoneExportedArchives: connected
       ? [{ fileName: `${titleId}-20261208.zip`, remotePath: `/sdcard/Android/media/pkg/export/${titleId}-20261208.zip`, sizeBytes: 420_000 }]
@@ -448,7 +448,7 @@ export async function previewSaveArchive(archivePath, titleId) {
     archiveBytes: 420_000,
     detectedTitleId: titleId,
     titleIdMatchesTarget: true,
-    detectedLayout: "CastNX / Android / Mac 标准存档包",
+    detectedLayout: "Karto / Android / Mac 标准存档包",
     saveFileCount: 2,
     uncompressedBytes: 1_572_864,
     hasDeviceSave: false,
@@ -474,7 +474,7 @@ export async function pushSaveToPhone(titleId, gameTitle, serial, slot = null, a
   if (IS_LIVE_TAURI) {
     return tauriInvoke("push_save_to_phone", { titleId, gameTitle, serial, slot, archivePath });
   }
-  return { localArchivePath: archivePath || "win.zip", remotePath: "/sdcard/Android/media/pkg/import/castnx-import.zip", sizeBytes: 420_000, sha256Hex: "a".repeat(64), message: "示例模式：已校验推送存档至手机", phoneStepsHint: "请在手机游戏内点「≡ → Export or import the save… → Import」" };
+  return { localArchivePath: archivePath || "win.zip", remotePath: "/sdcard/Android/media/pkg/import/karto-import.zip", sizeBytes: 420_000, sha256Hex: "a".repeat(64), message: "示例模式：已校验推送存档至手机", phoneStepsHint: "请在手机游戏内点「≡ → Export or import the save… → Import」" };
 }
 
 export async function launchGameOnPhone(titleId, serial) {
@@ -486,7 +486,7 @@ export async function launchGameOnPhone(titleId, serial) {
 
 export async function openSaveDialog(defaultPath) {
   if (IS_LIVE_TAURI && window.__TAURI__?.dialog?.save) {
-    return window.__TAURI__.dialog.save({ defaultPath, filters: [{ name: "CastNX Save ZIP", extensions: ["zip"] }] });
+    return window.__TAURI__.dialog.save({ defaultPath, filters: [{ name: "Karto Save ZIP", extensions: ["zip"] }] });
   }
   return null;
 }
@@ -521,7 +521,7 @@ export async function openPathPicker(directory = false) {
 
 export function listenBuildEvents(handler) {
   if (IS_LIVE_TAURI && window.__TAURI__?.event?.listen) {
-    window.__TAURI__.event.listen("castnx://build-event", (ev) => handler(ev.payload));
+    window.__TAURI__.event.listen("karto://build-event", (ev) => handler(ev.payload));
   }
 }
 

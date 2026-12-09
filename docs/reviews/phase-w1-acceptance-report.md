@@ -64,8 +64,8 @@
 
 ## 5. 现场捕获并闭环修复的 Windows 真机缺陷
 
-1. **中文 Windows 11 GBK 编码崩溃**：`build_ipa_from_nsp.py` 在收集 `.NET 10` 中文输出写日志时触发 `UnicodeEncodeError: 'gbk'` → 在 [windows_engines.rs](../../windows/crates/castnx-core/src/windows_engines.rs) 为双端出包环境永久注入 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`。
+1. **中文 Windows 11 GBK 编码崩溃**：`build_ipa_from_nsp.py` 在收集 `.NET 10` 中文输出写日志时触发 `UnicodeEncodeError: 'gbk'` → 在 [windows_engines.rs](../../windows/crates/karto-core/src/windows_engines.rs) 为双端出包环境永久注入 `PYTHONUTF8=1` 与 `PYTHONIOENCODING=utf-8`。
 2. **Windows 管道并发死锁风险**：[runner.rs](../../windows/src-tauri/src/runner.rs) 改为双线程并发读取 `stdout` 与 `stderr` 经 `mpsc::channel` 汇聚，避免 4 KiB Windows 管道缓冲区阻塞。
-3. **Python 3.11 `shutil.rmtree(onexc=...)` 兼容拦截**：在 [toolchain.rs](../../windows/crates/castnx-core/src/toolchain.rs) 补充 `Python >= 3.12` 版本硬校验，并将 Win11 隔离环境升级至 `Python 3.12.16`。
+3. **Python 3.11 `shutil.rmtree(onexc=...)` 兼容拦截**：在 [toolchain.rs](../../windows/crates/karto-core/src/toolchain.rs) 补充 `Python >= 3.12` 版本硬校验，并将 Win11 隔离环境升级至 `Python 3.12.16`。
 4. **`nx_extract` 同目录 `obj/` 污染**：`tools/windows_kirikae_build.py`（后按 D-011 随 Kirikae 移除）改为传入临时 `-p:BaseIntermediateOutputPath`，避免与 `build_android_from_nsp.py` 并发/顺序构建产生重复 `AssemblyInfo.cs` 编译冲突。
-5. **嵌套引擎与用户空间工具链自动发现**：[toolchain.rs](../../windows/crates/castnx-core/src/toolchain.rs) 支持一层子目录发现 `kirikae-0.1.2-windows-x64\kirikae.exe`、`<data>\toolchains\dotnet\dotnet.exe` 与 `<data>\toolchains\android-sdk`。
+5. **嵌套引擎与用户空间工具链自动发现**：[toolchain.rs](../../windows/crates/karto-core/src/toolchain.rs) 支持一层子目录发现 `kirikae-0.1.2-windows-x64\kirikae.exe`、`<data>\toolchains\dotnet\dotnet.exe` 与 `<data>\toolchains\android-sdk`。

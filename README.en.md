@@ -1,6 +1,6 @@
 <div align="center">
 
-# CastNX
+# Karto
 
 **Turn the Switch 1 / Switch 2 games you own into native programs for Mac, iPhone/iPad, Android and Windows 11**
 
@@ -9,8 +9,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/wufulin/CastNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/CastNX/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/wufulin/CastNX/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-3ddc84?style=flat-square" alt="Release v0.5.0" /></a>
+  <a href="https://github.com/wufulin/Karto/actions/workflows/ci.yml"><img src="https://github.com/wufulin/Karto/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/wufulin/Karto/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-3ddc84?style=flat-square" alt="Release v0.5.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Targets-macOS_·_iOS_·_Android_·_Windows_11_x64-60a5fa?style=flat-square" alt="Targets" />
 </p>
@@ -18,7 +18,7 @@
 </div>
 
 > [!IMPORTANT]
-> **Bring your own game (BYOG).** This project ships, downloads and decrypts no games, firmware or keys. Use games and `prod.keys` dumped from your own console. **Built APKs / EXEs / apps contain the game: they are for your own use only, never share them.** Not affiliated with Nintendo, and not related to **OmniNX**, the NiklasCFW Switch custom firmware pack (see [decision D-007](docs/05-decision-log.md)).
+> **Bring your own game (BYOG).** This project (formerly **CastNX** / OmniNX, see [decision D-013](docs/05-decision-log.md)) ships, downloads and decrypts no games, firmware or keys. Use games and `prod.keys` dumped from your own console. **Built APKs / EXEs / apps contain the game: they are for your own use only, never share them.** Not affiliated with Nintendo, and not related to **OmniNX**, the NiklasCFW Switch custom firmware pack (see [decision D-007](docs/05-decision-log.md)).
 
 ---
 
@@ -30,12 +30,12 @@ Instead of rewriting engines, it integrates existing open-source projects via a 
 
 | Engine family | Platforms | Base |
 |---|---|---|
-| **ARM64**: the game's own code runs natively; only a few instructions are rewritten at build time | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT, nxnative + Android port) + CastNX 18-patch queue |
+| **ARM64**: the game's own code runs natively; only a few instructions are rewritten at build time | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT, nxnative + Android port) + Karto 18-patch queue |
 | **x86-64**: x86 CPUs cannot execute ARM64, so the code is recompiled | Windows 11 x64 (no WoA) | **droidplay-core x64 host** (`dynarmic` JIT, 0BSD + MIT, **four-platform unified**); per-game [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp), [mkw-recomp](https://github.com/adriadam10/mkw-recomp) (MIT) |
 
 **Key highlights:**
-- **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM `frontend/`) and Windows 11 x64 (Tauri 2 + pure-Rust `castnx-core` + zero-bundle `windows/ui/`) generate Swift / Rust / CSS tokens from [design/tokens.json](design/tokens.json) with full keyboard & gamepad navigation.
-- **Strict brand & data isolation:** Dedicated `io.github.wufulin.castnx.*` identifiers, isolated data roots, mandatory signing-key backup gate (D-004), and save-locked `FreeSpaceView` storage cleanup — never touching NX2Apple, S2Arm, or DroidPlay data.
+- **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM `frontend/`) and Windows 11 x64 (Tauri 2 + pure-Rust `karto-core` + zero-bundle `windows/ui/`) generate Swift / Rust / CSS tokens from [design/tokens.json](design/tokens.json) with full keyboard & gamepad navigation.
+- **Strict brand & data isolation:** Dedicated `io.github.wufulin.karto.*` identifiers, isolated data roots, mandatory signing-key backup gate (D-004), and save-locked `FreeSpaceView` storage cleanup — never touching NX2Apple, S2Arm, or DroidPlay data.
 - **Cross-platform save interoperability:** Portable ZIP roundtrip across macOS, Android, and Windows 11 (`droidplay-x64` shared `DM_SAVE`) with pre-restore preview and automatic rollback snapshots.
 
 ---
@@ -69,13 +69,13 @@ See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese).
 ## Quick Start
 
 ```bash
-# 1. Sync pinned droidplay-core + 18 CastNX patches
+# 1. Sync pinned droidplay-core + 18 Karto patches
 python3 tools/engine.py sync
 python3 tools/engine.py check
 
 # 2. macOS launcher (macOS / Android / iOS)
 swift test --package-path frontend
-swift run --package-path frontend CastNXApp
+swift run --package-path frontend KartoApp
 
 # 3. Repo CI checks & offline interactive UI prototype
 python3 tools/ci_check.py
@@ -87,7 +87,7 @@ On Windows 11 x64:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1
-cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
+cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 ```
 
 ---
@@ -102,4 +102,4 @@ cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
 
 ## License
 
-[MIT](LICENSE) (all first-party CastNX source files are pure MIT; see [Decision D-012](docs/05-decision-log.md)).
+[MIT](LICENSE) (all first-party Karto source files are pure MIT; see [Decision D-012](docs/05-decision-log.md)).

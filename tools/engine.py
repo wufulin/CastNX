@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Manage the pinned `enjoyerofslop/droidplay-core` engine checkout and CastNX patch queue in `engine/`.
+"""Manage the pinned `enjoyerofslop/droidplay-core` engine checkout and Karto patch queue in `engine/`.
 
 Design adapted from LNPANDY/NX2Apple `tools/engine.py` (MIT License; see THIRD_PARTY_LICENSES.md),
 retargeted to `enjoyerofslop/droidplay-core` with subdirectories under `patches/` (`brand/`,
-`android/`, `apple/`) and CastNX brand isolation gates.
+`android/`, `apple/`) and Karto brand isolation gates.
 
 Subcommands (Python 3.9+, stdlib + git only):
   sync [--force] [--quiet]     Sync `engine/` to `.upstream-ref` + `patches/series`
@@ -39,15 +39,15 @@ REPO = Path(__file__).resolve().parent.parent
 UPSTREAM_URL = BC.UPSTREAM_REPO_URL
 STAMP = BC.ENGINE_STAMP_NAME
 BRANCH = BC.ENGINE_BRANCH
-FORK_PATCHES = "dm/castnx_patches.txt"
-GENERATED_SUBJECT = "CastNX: generated patch manifest (dm/castnx_patches.txt)"
+FORK_PATCHES = "dm/karto_patches.txt"
+GENERATED_SUBJECT = "Karto: generated patch manifest (dm/karto_patches.txt)"
 IDENT = (
-    "-c", "user.name=CastNX Engine Bot",
-    "-c", "user.email=engine@castnx.local",
+    "-c", "user.name=Karto Engine Bot",
+    "-c", "user.email=engine@karto.local",
     "-c", "commit.gpgsign=false",
     "-c", "core.autocrlf=false",
 )
-SYNC_COMMITTERS = ("engine@castnx.local", "patches@castnx.local")
+SYNC_COMMITTERS = ("engine@karto.local", "patches@karto.local")
 VALID_UPSTREAM_STATUS = ("Submitted", "Pending", "Inappropriate", "Backport", "Accepted")
 TREE_PATHS = ("dm", "scripts", "docs", "ref", "AGENTS.md", "LICENSE")
 ENGINE_ID_FILE = ".engine-id"
@@ -101,7 +101,7 @@ def engine_dir(root: Path) -> Path:
 def pin(root: Path) -> str:
     ref_file = root / BC.UPSTREAM_PIN_FILE
     if not ref_file.is_file():
-        raise Fail(f"{ref_file} is missing: this is not a CastNX checkout")
+        raise Fail(f"{ref_file} is missing: this is not a Karto checkout")
     sha = ref_file.read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise Fail(f"{BC.UPSTREAM_PIN_FILE} must contain a 40-char commit SHA (got: {sha!r})")
@@ -123,7 +123,7 @@ def read_series(root: Path) -> list[str]:
 def stamp_key(root: Path) -> str:
     """Compute SHA-256 over pin + ordered patch names & normalized contents.
 
-    Mirrored verbatim in `frontend/Sources/CastNXCore/EngineLayout.swift`.
+    Mirrored verbatim in `frontend/Sources/KartoCore/EngineLayout.swift`.
     """
     h = hashlib.sha256()
     h.update(b"pin " + pin(root).encode("utf-8") + b"\n")
@@ -215,7 +215,7 @@ def read_stamp(eng: Path) -> dict[str, str]:
 
 def write_stamp(eng: Path, root: Path, commit_head: str, key: str | None = None) -> None:
     payload = (
-        f"castnx-engine 1\n"
+        f"karto-engine 1\n"
         f"pin {pin(root)}\n"
         f"key {key or stamp_key(root)}\n"
         f"head {commit_head}\n"
@@ -268,7 +268,7 @@ def why_stale(root: Path) -> str:
         return "engine/ is missing"
     st = read_stamp(eng)
     if not st:
-        return "engine/ has no CastNX stamp (not created by tools/engine.py sync)"
+        return "engine/ has no Karto stamp (not created by tools/engine.py sync)"
     if st.get("key") != stamp_key(root):
         return "the upstream pin moved" if st.get("pin") != pin(root) else "patches/ changed"
     if st.get("head") != head(eng):
@@ -279,7 +279,7 @@ def why_stale(root: Path) -> str:
 def resolve_fetch_source(root: Path, sha: str, explicit_url: str | None = None) -> str:
     if explicit_url:
         return explicit_url
-    env_url = os.environ.get("CASTNX_ENGINE_URL", "").strip()
+    env_url = os.environ.get("KARTO_ENGINE_URL", "").strip()
     if env_url:
         return env_url
     local_seed = root / "engines" / "droidplay-core"
@@ -297,7 +297,7 @@ def fetch(root: Path, eng: Path, sha: str, url: str | None = None) -> str:
         detail = (r.stderr or "").strip().splitlines()
         raise Fail(
             f"Cannot fetch {sha[:12]} from {source}: {detail[-1] if detail else 'unknown error'}\n"
-            f"  Set CASTNX_ENGINE_URL to a local clone or mirror holding {sha[:12]}."
+            f"  Set KARTO_ENGINE_URL to a local clone or mirror holding {sha[:12]}."
         )
     return f"from {source}"
 
@@ -349,7 +349,7 @@ def build_tree(root: Path, eng: Path, patches: list[PatchInfo], sha: str) -> tup
             f"  Reason: {p.reason}\n  Upstream-Status: {p.upstream_status}\n{msg}"
         )
     manifest_lines = [
-        f"# CastNX engine patch manifest (upstream {sha})",
+        f"# Karto engine patch manifest (upstream {sha})",
         *(f"{p.rel}\t{p.upstream_status}\t{p.subject}" for p in applied),
     ]
     manifest_path = eng / FORK_PATCHES
@@ -378,7 +378,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
             "  Export commits first with `python3 tools/engine.py export`, or pass `--force` to back them up on a branch."
         )
     if head(eng) and (work or not st):
-        backup = f"castnx-backup-{time.strftime('%Y%m%d-%H%M%S')}"
+        backup = f"karto-backup-{time.strftime('%Y%m%d-%H%M%S')}"
         git(*IDENT, "stash", "--include-untracked", "--quiet", cwd=eng, check=False)
         git("branch", "--force", backup, "HEAD", cwd=eng, check=False)
         say(f"engine: saved previous HEAD on backup branch {backup}")
@@ -425,7 +425,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     root = args.root
     sha = pin(root)
     patches = load_patches(root)
-    say(f"CastNX engine pin: {sha} ({UPSTREAM_URL})")
+    say(f"Karto engine pin: {sha} ({UPSTREAM_URL})")
     say(f"Series digest:     {stamp_key(root)[:12]} ({len(patches)} patch(es))")
     for idx, p in enumerate(patches, 1):
         say(f"  {idx:02d}. {p.rel}")
@@ -467,7 +467,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     ensure_repo(eng)
     fetch(root, eng, sha, url=args.url)
     tmp_parent = args.tmp or os.environ.get("PATCHES_TMP") or None
-    with tempfile.TemporaryDirectory(prefix="castnx-engine-check-", dir=tmp_parent) as td:
+    with tempfile.TemporaryDirectory(prefix="karto-engine-check-", dir=tmp_parent) as td:
         wt = Path(td) / "wt"
         git("worktree", "add", "--detach", "--quiet", str(wt), sha, cwd=eng)
         try:
@@ -648,8 +648,8 @@ def cmd_tree(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="CastNX pinned droidplay-core engine and patch queue manager")
-    ap.add_argument("--root", type=Path, default=REPO, help="CastNX repository root")
+    ap = argparse.ArgumentParser(description="Karto pinned droidplay-core engine and patch queue manager")
+    ap.add_argument("--root", type=Path, default=REPO, help="Karto repository root")
     ap.add_argument("--url", help="Override upstream git URL or local clone path")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -675,8 +675,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp = sub.add_parser("export", help="Export engine/ commits into patches/<scope>/")
     p_exp.add_argument("rev", nargs="?", help="Commit or range (default: commits since last sync)")
     p_exp.add_argument("--scope", choices=("brand", "android", "apple"), default="android")
-    p_exp.add_argument("--status", default="Pending [CastNX]")
-    p_exp.add_argument("--reason", default="TODO: explain why this patch is carried in CastNX")
+    p_exp.add_argument("--status", default="Pending [Karto]")
+    p_exp.add_argument("--reason", default="TODO: explain why this patch is carried in Karto")
     p_exp.set_defaults(func=cmd_export)
 
     p_tree = sub.add_parser("tree", help="Export git-free engine tree")

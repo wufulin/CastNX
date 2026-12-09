@@ -1,4 +1,4 @@
-// CastNX Phase W3 Cross-Platform Save Center Modal (Windows droidplay-x64 ↔ Mac / iOS / Android)
+// Karto Phase W3 Cross-Platform Save Center Modal (Windows droidplay-x64 ↔ Mac / iOS / Android)
 
 export function renderSaveCenterModal(state, esc, formatBytes) {
   const game = state.selectedGame;
@@ -34,7 +34,7 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
             <h3 style="font-size:13px">🪟 droidplay-x64</h3>
             <span class="chip ${dmSlot.fileCount > 0 ? "ok" : ""}">${dmSlot.fileCount > 0 ? "四端同源" : "暂无存档"}</span>
           </div>
-          <div style="font-size:12px;color:var(--castnx-color-text-secondary)">
+          <div style="font-size:12px;color:var(--karto-color-text-secondary)">
             ${dmSlot.fileCount > 0
               ? `<b>${dmSlot.fileCount}</b> 个文件 · <span class="mono">${formatBytes(dmSlot.totalBytes)}</span>${dmSlot.hasDeviceSave ? "（含设备存档）" : ""}`
               : "DM_SAVE 目录为空（saves/&lt;TID&gt;/save/）"}
@@ -51,14 +51,14 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
             <h3 style="font-size:13px">🤖 ${esc(ov?.phoneDeviceName || "Android 手机")}</h3>
             <span class="chip ${phoneConnected ? "ok" : ""}">${phoneConnected ? (ov?.phonePackageInstalled ? "已装独立包" : "已连接") : "未连接"}</span>
           </div>
-          <div style="font-size:12px;color:var(--castnx-color-text-secondary)">
+          <div style="font-size:12px;color:var(--karto-color-text-secondary)">
             ${phoneConnected
               ? (phoneExports.length > 0
                 ? `export/ 发现 <b>${phoneExports.length}</b> 份存档（最新 ${esc(phoneExports[0].fileName)}）`
                 : "export/ 暂无导出存档（请在手机游戏 ≡ 导出）")
               : "通过 USB 或无线调试连接手机即可双向互推"}
           </div>
-          ${phoneStaged.length > 0 ? `<div style="font-size:11px;color:var(--castnx-color-state-ok)">待导入：${esc(phoneStaged.join(", "))}</div>` : ""}
+          ${phoneStaged.length > 0 ? `<div style="font-size:11px;color:var(--karto-color-state-ok)">待导入：${esc(phoneStaged.join(", "))}</div>` : ""}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
             <button class="btn sm" data-action="save-pull-phone" ${!phoneConnected || phoneExports.length === 0 ? "disabled" : ""}>拉取并预览</button>
             ${ov?.phonePackageInstalled ? `<button class="btn sm" data-action="save-launch-phone">在手机打开</button>` : ""}
@@ -78,18 +78,18 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
             <div style="font-weight:800;font-size:13.5px">📦 待恢复存档预览：${esc(preview.fileName)}</div>
             <button class="btn sm" data-action="save-clear-preview">取消预览</button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--castnx-color-text-secondary)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--karto-color-text-secondary)">
             <span><b>${preview.saveFileCount}</b> 个文件（解压 ${formatBytes(preview.uncompressedBytes)}）</span>
             <span class="chip">${esc(preview.detectedLayout || "标准格式")}</span>
             ${preview.detectedTitleId
               ? `<span class="chip ${preview.titleIdMatchesTarget ? "ok" : "warn"}">${preview.titleIdMatchesTarget ? `TitleID 匹配 ${esc(preview.detectedTitleId)}` : `注意：包内为 ${esc(preview.detectedTitleId)}`}</span>`
               : ""}
           </div>
-          <div class="mono" style="font-size:11px;color:var(--castnx-color-text-tertiary);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:8px;max-height:92px;overflow:auto">
+          <div class="mono" style="font-size:11px;color:var(--karto-color-text-tertiary);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:8px;max-height:92px;overflow:auto">
             ${(preview.sampleEntries || []).slice(0, 8).map((e) => `• ${esc(e)}`).join("<br>")}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-            <span style="font-size:12px;color:var(--castnx-color-text-secondary)">恢复目标：droidplay-x64（四端同源 DM_SAVE）</span>
+            <span style="font-size:12px;color:var(--karto-color-text-secondary)">恢复目标：droidplay-x64（四端同源 DM_SAVE）</span>
             <button class="btn sm primary" data-action="save-confirm-restore">确认覆盖并恢复（自动写 pre-restore 备份）</button>
           </div>
         </div>
@@ -98,7 +98,7 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
       <div class="section-label">历史快照（${snaps.length} · 空间清理永久加锁保护）</div>
       <div style="display:flex;flex-direction:column;gap:7px;max-height:190px;overflow:auto">
         ${snaps.length === 0
-          ? `<div class="space-row"><span style="color:var(--castnx-color-text-secondary)">暂无备份快照。每次从手机拉取、跨引擎迁移或恢复前自动备份的 .zip 都会保留在此。</span></div>`
+          ? `<div class="space-row"><span style="color:var(--karto-color-text-secondary)">暂无备份快照。每次从手机拉取、跨引擎迁移或恢复前自动备份的 .zip 都会保留在此。</span></div>`
           : snaps.map((sn) => `
             <div class="space-row">
               <span class="chip ${sn.origin === "preRestore" ? "warn" : sn.origin === "phone" ? "ok" : "win"}">${originLabel(sn.origin)}</span>
@@ -114,7 +114,7 @@ export function renderSaveCenterModal(state, esc, formatBytes) {
       </div>
 
       <div class="modal-footer">
-        <span style="font-size:11.5px;color:var(--castnx-color-text-tertiary);margin-right:auto">🔒 存档与快照在「释放空间」中永久加锁不可删除；卸载手机 APK 前请先在游戏暂停菜单导出存档</span>
+        <span style="font-size:11.5px;color:var(--karto-color-text-tertiary);margin-right:auto">🔒 存档与快照在「释放空间」中永久加锁不可删除；卸载手机 APK 前请先在游戏暂停菜单导出存档</span>
         <button class="btn md primary" data-action="close-modal">完成</button>
       </div>
     </div>

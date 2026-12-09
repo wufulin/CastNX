@@ -28,7 +28,7 @@ ARM64 三端执行的是游戏**自己的指令**：构建期只改写操作系�
 | 引擎 | 类型 | 许可证 | 现状 | 和 ARM64 三端的关系 |
 |---|---|---|---|---|
 | **[Cor3Duo/kirikae](https://github.com/Cor3Duo/kirikae)**（**已按 D-011 退役移除**） | 通用 AOT（历史评估候选） | MIT 或 Apache-2.0 | W0 实测仅支持 Switch 1 纯本体、依赖 Rust + MSVC 与多轮 PGO，且卡在上游事件句柄未进局；已在代码层面彻底移除（历史记录留存于 `docs/reviews/phase-w0-benchmark-report.md`） | 独立 Rust HLE 与存档布局，已被 `droidplay-x64` 四端同源取代 |
-| **droidplay-core x64 宿主**（[plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md) · CastNX [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md)） | 运行时 JIT：dynarmic（A64 前端 + x64 后端），通过生成的 AAPCS64 适配器桥接到宿主函数 | dynarmic 为 0BSD，主仓库 MIT | **Phase W2 已落地实机验证**（RTX 4060《宝可梦 剑》v1.3.2+DLC 1080p 锁定 30 fps、WASAPI 0 underrun、143 条 Vulkan 管线 0 失败，补丁队列见 `patches/windows_x64/`） | **四端同源**：同一套 nxnative HLE、Profile、`gfx_vk.c` Vulkan 回放和 `DM_SAVE` 存档格式 |
+| **droidplay-core x64 宿主**（[plan_windows_x64.md](https://github.com/enjoyerofslop/droidplay-core/blob/main/docs/plan_windows_x64.md) · Karto [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md)） | 运行时 JIT：dynarmic（A64 前端 + x64 后端），通过生成的 AAPCS64 适配器桥接到宿主函数 | dynarmic 为 0BSD，主仓库 MIT | **Phase W2 已落地实机验证**（RTX 4060《宝可梦 剑》v1.3.2+DLC 1080p 锁定 30 fps、WASAPI 0 underrun、143 条 Vulkan 管线 0 失败，补丁队列见 `patches/windows_x64/`） | **四端同源**：同一套 nxnative HLE、Profile、`gfx_vk.c` Vulkan 回放和 `DM_SAVE` 存档格式 |
 | **[valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)** | 单作 AOT（王国之泪 1.1.0 / 1.2.1 / 1.4.3） | MIT | 「playable」，支持 DLSS、FSR、HDR、超宽屏、Mod | 单作特调 |
 | **[adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp)** | 单作 AOT（马力欧卡丁车：世界，Switch 2 的 1.0.0 / 1.8.0 / 1.9.0），AArch64 → C，NVN2 → Vulkan | MIT | 能完成比赛；构建时会下载 NVIDIA 的 `nvdisasm` 和 `ptxas`（NVIDIA 许可） | 单作特调 |
 | dkb-pc-recomp、ssbu-recomp、smo-recomp、switch2-recomp | 单作或通用 | **GPL-3.0** | — | 只能作为**外部程序**，由用户自行获取和运行，**不拷贝代码、不随包分发** |
@@ -61,9 +61,9 @@ flowchart LR
 |---|---|
 | 目标 | 出 Windows `.exe`（本机运行）和 Android APK（免 JDK `mkapk`/`apksign` + adb 安装），**不需要 Mac** |
 | 体验 | 和 macOS 启动器共用设计 Token（`design/tokens.json` → 自动生成 `windows/ui/tokens.css` 与 `design_tokens.rs`）与交互规范 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md) |
-| 技术选型（已定案 · [D-009](05-decision-log.md)） | **Tauri 2（Rust 跨平台核心层 `windows/crates/castnx-core` + 系统 WebView2 + 零打包 ES Module 前端 `windows/ui/`）**。详案见 [06-windows-w1-design.md](06-windows-w1-design.md) 与 [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md) |
+| 技术选型（已定案 · [D-009](05-decision-log.md)） | **Tauri 2（Rust 跨平台核心层 `windows/crates/karto-core` + 系统 WebView2 + 零打包 ES Module 前端 `windows/ui/`）**。详案见 [06-windows-w1-design.md](06-windows-w1-design.md) 与 [07-windows-w2-x64-host-design.md](07-windows-w2-x64-host-design.md) |
 | 工具链自动准备 | Windows x64 架构校验（拒绝 WoA）、Vulkan 1.3 运行时检查、`droidplay-x64` 所需的便携式 `llvm-mingw` + `dynarmic`（0BSD）+ `glslc`，以及 Android 侧的 Python 3.12+、.NET SDK 10、NDK、CMake、adb 与 `openssl`（免 JDK 与 `build-tools`；退役 `kirikae` 后用户运行出包不再需要安装 Rust / MSVC Build Tools） |
-| 产物 | `%LOCALAPPDATA%\CastNX\exports\windows\<Game>\`（`dmhost_x64_<TID>.exe` + `Launch.bat`，或单作特调 `totk.exe` / `mkw-recomp.exe`）以及 `exports\android\<TID>\<Game>.apk`（及超 2 GiB 时的 `.romfs`）；启动器里点「开始游戏」直接运行 |
+| 产物 | `%LOCALAPPDATA%\Karto\exports\windows\<Game>\`（`dmhost_x64_<TID>.exe` + `Launch.bat`，或单作特调 `totk.exe` / `mkw-recomp.exe`）以及 `exports\android\<TID>\<Game>.apk`（及超 2 GiB 时的 `.romfs`）；启动器里点「开始游戏」直接运行 |
 | 合规 | 产物包含游戏代码，仅供自用；DLSS、FSR、nvdisasm 等 SDK 由单作引擎自己按其许可在用户机器上下载 |
 
 ---

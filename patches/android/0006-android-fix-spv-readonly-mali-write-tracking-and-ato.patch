@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: CastNX Developer <dev@castnx.local>
+From: Karto Developer <dev@karto.local>
 Date: Mon, 7 Dec 2026 02:04:05 +0800
 Subject: [PATCH] Android: fix spv_readonly write tracking for non-pointer
  loads, select/phi, and extended atomics

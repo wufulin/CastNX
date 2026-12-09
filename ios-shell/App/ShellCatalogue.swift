@@ -1,4 +1,4 @@
-// CastNX iOS 26+ Shared Shell game discovery, .nxpart stitching, and per-game preferences.
+// Karto iOS 26+ Shared Shell game discovery, .nxpart stitching, and per-game preferences.
 import Foundation
 import UIKit
 
@@ -97,7 +97,7 @@ struct ShellGamePreferences: Codable, Equatable {
     var opMode: String = "0" // 0 = Handheld (recommended for iPhone), 1 = Docked
 
     static func load(titleID: String, defaultLanguage: String) -> ShellGamePreferences {
-        let key = "castnx.shell.prefs.\(titleID)"
+        let key = "karto.shell.prefs.\(titleID)"
         if let data = UserDefaults.standard.data(forKey: key),
            let decoded = try? JSONDecoder().decode(ShellGamePreferences.self, from: data) {
             return decoded
@@ -106,7 +106,7 @@ struct ShellGamePreferences: Codable, Equatable {
     }
 
     func save(titleID: String) {
-        let key = "castnx.shell.prefs.\(titleID)"
+        let key = "karto.shell.prefs.\(titleID)"
         if let data = try? JSONEncoder().encode(self) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -123,7 +123,7 @@ final class ShellCatalogue: ObservableObject {
     private let fm = FileManager.default
 
     var documentsURL: URL {
-        URL(fileURLWithPath: String(cString: castnx_shell_documents_dir()), isDirectory: true)
+        URL(fileURLWithPath: String(cString: karto_shell_documents_dir()), isDirectory: true)
     }
 
     var gamesRootURL: URL {
@@ -131,7 +131,7 @@ final class ShellCatalogue: ObservableObject {
     }
 
     func refresh() {
-        freeDiskBytes = castnx_shell_free_disk_bytes()
+        freeDiskBytes = karto_shell_free_disk_bytes()
         guard let frameworksURL = Bundle.main.privateFrameworksURL else {
             games = []
             return
@@ -230,7 +230,7 @@ final class ShellCatalogue: ObservableObject {
         let extraJSON = (try? String(data: JSONSerialization.data(withJSONObject: extraEnv), encoding: .utf8)) ?? "{}"
         let aocPath = item.aocURL?.path ?? ""
 
-        let errPtr = castnx_shell_launch_game(
+        let errPtr = karto_shell_launch_game(
             item.manifest.titleID,
             item.frameworkURL.path,
             item.manifest.frameworkExecutable,
@@ -267,7 +267,7 @@ final class ShellCatalogue: ObservableObject {
             var romfsBytes: UInt64 = 0
             var mslBytes: UInt64 = 0
             var chainBuf = [CChar](repeating: 0, count: 64)
-            let rc = castnx_shell_check_romfs_trailer(romfsURL.path, &romfsBytes, &mslBytes, &chainBuf, Int32(chainBuf.count))
+            let rc = karto_shell_check_romfs_trailer(romfsURL.path, &romfsBytes, &mslBytes, &chainBuf, Int32(chainBuf.count))
             let hasLegacyMSL = fm.fileExists(atPath: frameworkURL.appendingPathComponent("msl").path)
             if rc == 2 {
                 let trailerChain = String(cString: chainBuf)

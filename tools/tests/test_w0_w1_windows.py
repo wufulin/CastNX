@@ -1,4 +1,4 @@
-"""Cross-platform tests for CastNX Phase W0/W1: token codegen parity, Rust stamp-key parity,
+"""Cross-platform tests for Karto Phase W0/W1: token codegen parity, Rust stamp-key parity,
 offline Windows UI integrity, and W0 RTX 4060 benchmark harness."""
 from __future__ import annotations
 
@@ -28,14 +28,14 @@ class PhaseW0W1Tests(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, msg=res.stderr or res.stdout)
         self.assertTrue((ROOT / "windows" / "ui" / "tokens.css").is_file())
-        self.assertTrue((ROOT / "windows" / "crates" / "castnx-core" / "src" / "design_tokens.rs").is_file())
+        self.assertTrue((ROOT / "windows" / "crates" / "karto-core" / "src" / "design_tokens.rs").is_file())
 
     def test_windows_ui_assets_and_offline_integrity(self) -> None:
         ui_dir = ROOT / "windows" / "ui"
         self.assertTrue((ui_dir / "index.html").is_file())
         self.assertTrue((ui_dir / "tokens.css").is_file())
         self.assertTrue((ui_dir / "assets" / "Manrope-Variable.ttf").is_file())
-        self.assertTrue((ui_dir / "assets" / "CastNXLogo.png").is_file())
+        self.assertTrue((ui_dir / "assets" / "KartoLogo.png").is_file())
         for path in ui_dir.rglob("*"):
             if path.is_file() and path.suffix in {".html", ".css", ".js"}:
                 text = path.read_text(encoding="utf-8")
@@ -53,7 +53,7 @@ class PhaseW0W1Tests(unittest.TestCase):
                 "--manifest-path",
                 str(ROOT / "windows" / "Cargo.toml"),
                 "-p",
-                "castnx-core-cli",
+                "karto-core-cli",
                 "--",
                 "stamp-key",
                 str(ROOT),
@@ -184,7 +184,7 @@ GPU1:
             )
             bat = (out_dir / "Launch.bat").read_text(encoding="utf-8")
             self.assertIn('if not defined DM_LANG set "DM_LANG=zh-Hans"', bat)
-            manifest = json.loads((out_dir / "castnx-win.json").read_text(encoding="utf-8"))
+            manifest = json.loads((out_dir / "karto-win.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["defaultLang"], "zh-Hans")
 
 

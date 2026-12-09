@@ -32,7 +32,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
         self.assertEqual(rc, 0)
 
     def test_jdk_free_and_build_tools_free_standalone_apk_pack(self) -> None:
-        """Pack a CastNX standalone game APK with PATH stripped of JDK/SDK and no --sdk argument."""
+        """Pack a Karto standalone game APK with PATH stripped of JDK/SDK and no --sdk argument."""
         tid = "0100A3501946E000"
         no_jdk_env = {
             "PATH": (os.environ.get("SYSTEMROOT", r"C:\Windows") + r"\System32") if os.name == "nt" else "/usr/bin:/bin",
@@ -43,7 +43,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
             for k in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA"):
                 if k in os.environ:
                     no_jdk_env[k] = os.environ[k]
-        with tempfile.TemporaryDirectory(prefix="castnx-p2-nojdk-") as td:
+        with tempfile.TemporaryDirectory(prefix="karto-p2-nojdk-") as td:
             d = Path(td)
             so_path = d / f"libdmhost_{tid}.so"
             so_path.write_bytes(b"\x7fELF" + os.urandom(8192))
@@ -61,7 +61,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
             romfs.write_bytes(b"DMROMFS1" + os.urandom(16384))
             icon = ROOT / "tools/dex_template/default_icon.png"
 
-            for ks_name in ("castnx-user.p12", "castnx-user.json"):
+            for ks_name in ("karto-user.p12", "karto-user.json"):
                 ks = d / ks_name
                 out_apk = d / f"out-{ks_name}.apk"
                 res = subprocess.run(
@@ -116,7 +116,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
                     )
                     self.assertEqual(ver.returncode, 0, ver.stdout + ver.stderr)
                     self.assertIn("Verified using v2 scheme (APK Signature Scheme v2): true", ver.stdout)
-                    self.assertIn("CN=CastNX User", ver.stdout)
+                    self.assertIn("CN=Karto User", ver.stdout)
                 if (bt / "aapt2").is_file():
                     badging = subprocess.run(
                         [str(bt / "aapt2"), "dump", "badging", str(out_apk)],
@@ -137,7 +137,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
                     )
                     self.assertEqual(za.returncode, 0, za.stdout + za.stderr)
 
-    def test_two_games_packaged_without_jdk_have_distinct_castnx_packages(self) -> None:
+    def test_two_games_packaged_without_jdk_have_distinct_karto_packages(self) -> None:
         no_jdk_env = {
             "PATH": (os.environ.get("SYSTEMROOT", r"C:\Windows") + r"\System32") if os.name == "nt" else "/usr/bin:/bin",
             "HOME": os.environ.get("HOME", ""),
@@ -147,7 +147,7 @@ class TestJdkFreeApkPackaging(unittest.TestCase):
                 if k in os.environ:
                     no_jdk_env[k] = os.environ[k]
         tids = ("0100A3501946E000", "0100ABF008968000")
-        with tempfile.TemporaryDirectory(prefix="castnx-p2-dual-") as td:
+        with tempfile.TemporaryDirectory(prefix="karto-p2-dual-") as td:
             d = Path(td)
             ks = d / "shared.p12"
             apks = []

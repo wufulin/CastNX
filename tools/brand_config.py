@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Single source of truth for CastNX brand identifiers, bundle/package IDs, and isolated data paths.
+"""Single source of truth for Karto brand identifiers, bundle/package IDs, and isolated data paths.
 
-Mirrors `frontend/Sources/CastNXCore/BrandConfig.swift`. Every Python tool and patch test reads
-CastNX identifiers from here so legacy/upstream namespaces are never hard-coded or touched.
+Mirrors `frontend/Sources/KartoCore/BrandConfig.swift`. Every Python tool and patch test reads
+Karto identifiers from here so legacy/upstream namespaces are never hard-coded or touched.
 """
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import re
 import sys
 from pathlib import Path
 
-APP_NAME = "CastNX"
-REVERSE_DOMAIN = "io.github.wufulin.castnx"
+APP_NAME = "Karto"
+REVERSE_DOMAIN = "io.github.wufulin.karto"
 
 MAC_LAUNCHER_BUNDLE_ID = f"{REVERSE_DOMAIN}.mac"
 MAC_GAME_BUNDLE_PREFIX = f"{REVERSE_DOMAIN}.macgame."
@@ -23,16 +23,16 @@ ANDROID_GAME_PACKAGE_PREFIX = f"{REVERSE_DOMAIN}.game.t"
 
 DATA_DIR_NAME = APP_NAME
 ICLOUD_SAVES_DIR_NAME = f"{APP_NAME} Saves"
-KEYSTORE_FILENAME = "castnx-user.p12"
-KEYSTORE_ALIAS = "castnx"
-KEYSTORE_DNAME = "CN=CastNX User"
+KEYSTORE_FILENAME = "karto-user.p12"
+KEYSTORE_ALIAS = "karto"
+KEYSTORE_DNAME = "CN=Karto User"
 KEYSTORE_REL_PATH = Path("config") / "keystore" / KEYSTORE_FILENAME
 
 UPSTREAM_REPO_URL = "https://github.com/enjoyerofslop/droidplay-core.git"
 UPSTREAM_PIN_FILE = ".upstream-ref"
 ENGINE_DIR_NAME = "engine"
-ENGINE_STAMP_NAME = "castnx-stamp"
-ENGINE_BRANCH = "castnx"
+ENGINE_STAMP_NAME = "karto-stamp"
+ENGINE_BRANCH = "karto"
 
 _TID_RE = re.compile(r"^[0-9A-Fa-f]{16}$")
 
@@ -46,24 +46,24 @@ def normalize_title_id(title_id: str) -> str:
 
 
 def android_game_package(title_id: str) -> str:
-    """Return `io.github.wufulin.castnx.game.t<tid16_lower>`."""
+    """Return `io.github.wufulin.karto.game.t<tid16_lower>`."""
     return f"{ANDROID_GAME_PACKAGE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 
 def mac_game_bundle_id(title_id: str) -> str:
-    """Return `io.github.wufulin.castnx.macgame.<tid16_lower>`."""
+    """Return `io.github.wufulin.karto.macgame.<tid16_lower>`."""
     return f"{MAC_GAME_BUNDLE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 
 def ios_game_bundle_id(title_id: str) -> str:
-    """Return `io.github.wufulin.castnx.iosgame.<tid16_lower>`."""
+    """Return `io.github.wufulin.karto.iosgame.<tid16_lower>`."""
     return f"{IOS_GAME_BUNDLE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 
 def data_root(env: dict[str, str] | None = None, platform: str | None = None) -> Path:
-    """Return CastNX's isolated user data directory on macOS, Windows, or Linux."""
+    """Return Karto's isolated user data directory on macOS, Windows, or Linux."""
     env_map = os.environ if env is None else env
-    override = env_map.get("CASTNX_DATA_DIR", "").strip()
+    override = env_map.get("KARTO_DATA_DIR", "").strip()
     if override:
         return Path(override).expanduser()
     plat = platform or sys.platform
@@ -80,7 +80,7 @@ def data_root(env: dict[str, str] | None = None, platform: str | None = None) ->
 
 def default_keystore_path(env: dict[str, str] | None = None, platform: str | None = None) -> Path:
     env_map = os.environ if env is None else env
-    override = env_map.get("CASTNX_KEYSTORE", "").strip()
+    override = env_map.get("KARTO_KEYSTORE", "").strip()
     if override:
         return Path(override).expanduser()
     return data_root(env_map, platform=platform) / KEYSTORE_REL_PATH
@@ -88,7 +88,7 @@ def default_keystore_path(env: dict[str, str] | None = None, platform: str | Non
 
 def build_seeds_dir(env: dict[str, str] | None = None, platform: str | None = None) -> Path:
     env_map = os.environ if env is None else env
-    override = env_map.get("CASTNX_BUILD_SEEDS_DIR", "").strip()
+    override = env_map.get("KARTO_BUILD_SEEDS_DIR", "").strip()
     if override:
         return Path(override).expanduser()
     return data_root(env_map, platform=platform) / "build-seeds"

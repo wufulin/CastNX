@@ -1,4 +1,4 @@
-// CastNX Windows 11 x64 Launcher Controller — state, IPC, keyboard/gamepad, drag-drop & preview bar.
+// Karto Windows 11 x64 Launcher Controller — state, IPC, keyboard/gamepad, drag-drop & preview bar.
 
 import {
   IS_LIVE_TAURI,
@@ -532,7 +532,7 @@ document.addEventListener("click", async (ev) => {
         break;
       case "import-keystore-btn": {
         const picked = await openPathPicker(false);
-        const path = Array.isArray(picked) ? picked[0] : picked || "castnx-user.p12";
+        const path = Array.isArray(picked) ? picked[0] : picked || "karto-user.p12";
         const st = await importKeystore(path, Boolean(state.modal.importAck));
         state.snapshot.keystoreStatus = st;
         state.modal.backupDone = st.canProceedWithAndroidExport;
@@ -559,7 +559,7 @@ document.addEventListener("click", async (ev) => {
         render();
         break;
       case "copy-diag":
-        await navigator.clipboard?.writeText((state.session?.logs || ["CastNX diagnostic summary"]).join("\n")).catch(() => {});
+        await navigator.clipboard?.writeText((state.session?.logs || ["Karto diagnostic summary"]).join("\n")).catch(() => {});
         showToast("已复制脱敏诊断摘要");
         break;
       case "open-storage-current":

@@ -1,4 +1,4 @@
-name: CastNX CI
+name: Karto CI
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run unified CastNX repository gate
+      - name: Run unified Karto repository gate
         run: python3 -B tools/ci_check.py
 
   macos-swift:
@@ -96,8 +96,8 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Run castnx-core and CLI tests
+      - name: Run karto-core and CLI tests
         if: steps.rust_check.outputs.present == 'true'
         shell: bash
         run: |
-          cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
+          cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli

@@ -121,3 +121,27 @@
   - 保留对本机 `org.s2arm.*`、`~/Library/Application Support/S2Arm/`、`~/.s2arm/` 与 `.s2arm` 资产的**数据隔离防误读写门禁**（[tools/ci_check.py](../tools/ci_check.py)）；
   - 在 `tools/ci_check.py` 与 `CastNXLauncherTests` 中加入自动回归检查，防止 `Apache-2.0` 或 `S2Arm contributors` 声明再次混入 `frontend/Sources/`；
   - 同步更新 `NOTICE`、`THIRD_PARTY_LICENSES.md`、`AGENTS.md`、`README.md`、`README.en.md` 与架构/设计文档。
+
+## D-013 · 品牌升级为 Karto（2026-12-09）
+
+- **背景**：`CastNX` 容易被误解为「投屏/串流」（类似 Chromecast / AirCast），无法准确传达「四端原生移植运行」的定位；同时「英文动词 + NX」结构较长、辨识度一般，且与印度电力电子公司 CastNX / 人才应用 CastNXT 字形相近。用户希望换用一个更简单、易读易记的品牌名。
+- **评估过的候选**（均经过 GitHub 及 Switch / `nxnative` / Mac 启动器圈查重，提前排除了已被占用的 `PortNX`、`NXPort`、`NXPlay`、`NXDock`、`RunNX`、`LumaNX`、`Hermit`、`Kanso`、`Sumi`、`Hako`、`Mochi`、`Playport`、`OneDeck`）：
+  - 带 `NX` 方向：`AnyNX`、`SnapNX`、`MyNX`、`PureNX`；
+  - 独立极简词方向：**`Karto`**、`Fero`、`Mirin`、`Plum`。
+- **结论**：用户最终选定 **`Karto`**（`Kar-to`，5 字母、2 音节，源自 **Cartridge 卡带** 的极简变体，脱离主机代号绑定、更具独立消费级产品质感）。
+- **查重结果**：
+  - 游戏、模拟器、Switch 自制与桌面启动器圈完全干净；
+  - 仅存在不相关的 Kubernetes 集群可视化工具 `Zenika/karto` 及机器人 SLAM 算法库 `slam_karto`，无混淆风险。
+- **全仓统一标识**：
+  - 反向域名：`io.github.wufulin.karto`；
+  - Bundle ID / 包名：`io.github.wufulin.karto.{mac,macgame.<tid16>,shell,iosgame.<tid16>,android,game.t<tid16>,win,wingame.<tid16>}`；
+  - 数据根目录：`~/Library/Application Support/Karto/`、`%LOCALAPPDATA%\Karto\`；iCloud 存档目录 `Karto Saves`；
+  - Android 签名密钥：`karto-user.p12`（alias `karto`，`CN=Karto User`）；
+  - 环境变量：`KARTO_DATA_DIR`、`KARTO_KEYSTORE`、`KARTO_BUILD_SEEDS_DIR` 等；
+  - 引擎分支与 Stamp：`karto`、`karto-stamp`；
+  - 代码模块 / Crate / CSS 前缀：`Karto{Core,Model,Launcher,App}`、`karto-core`、`karto-core-cli`、`karto-win`、`--karto-*`；
+  - GitHub 仓库：`wufulin/Karto`（由 `wufulin/CastNX` 改名，旧地址自动跳转）。
+- **兼容与留档边界**：
+  - 本机既有 `~/Library/Application Support/CastNX/` 及手机已装的 `io.github.wufulin.castnx.game.*` 与 `Karto` 完全隔离并存，用户可通过「导入已有密钥」继续使用原 `castnx-user.p12`；
+  - `tools/ci_check.py` 将 `CastNX`、`io.github.wufulin.castnx`、`castnx-user.p12`、`Application Support/CastNX` 加入遗留标识拦截列表防止回流；
+  - `docs/reviews/` 历史验收报告与旧决策条目（D-001～D-012）保持原样留档。

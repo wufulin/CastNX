@@ -1,6 +1,6 @@
 # 工程协作指南（AGENTS.md）
 
-这个项目叫 **CastNX**（曾用名 OmniNX），要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，已完成四端首轮闭环并发布 **`v0.5.0`**（28/28 里程碑达成，按 [D-011](docs/05-decision-log.md) 收敛 Windows 通用引擎为四端同源 `droidplay-x64`）。注意：它和 NiklasCFW 的 Switch 整合包 OmniNX 是两回事，新增的文档和代码一律使用 **CastNX**。
+这个项目叫 **Karto**（曾用名 CastNX / OmniNX），要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，已完成四端首轮闭环并发布 **`v0.5.0`**（28/28 里程碑达成，按 [D-011](docs/05-decision-log.md) 收敛 Windows 通用引擎为四端同源 `droidplay-x64`）。注意：它和 NiklasCFW 的 Switch 整合包 OmniNX 是两回事，新增的文档和代码一律使用 **Karto**（见 [D-013](docs/05-decision-log.md)）。
 
 ## 1. 动手前必读
 
@@ -25,14 +25,14 @@
 
 ### 品牌与数据隔离
 
-- 包名、Bundle ID、数据目录统一从 `BrandConfig.swift` 和 `tools/brand_config.py` 读取，反向域名用 `io.github.wufulin.castnx`。
+- 包名、Bundle ID、数据目录统一从 `BrandConfig.swift`、`windows/crates/karto-core/src/brand.rs` 和 `tools/brand_config.py` 读取，反向域名用 `io.github.wufulin.karto`。
 - 禁止读写 NX2Apple、S2Arm、DroidPlay、nxnative 的数据目录和包名空间（具体路径见 00 文档第 4 节）。
 - 引擎的存档路径（`DM_SAVE`）必须改到本项目的数据根目录下。
 
 ### 前端
 
 - macOS 前端采用 SwiftPM 四层结构：Core（只依赖 Foundation）→ Model（`@MainActor`，不 import SwiftUI 或 AppKit）→ Launcher（通用组件）→ App。上层可以依赖下面任意一层，反向依赖禁止。
-- Windows 11 x64 启动器采用 Tauri 2 + 纯 Rust `windows/crates/castnx-core` + 零打包离线前端 `windows/ui/`（D-009），与 macOS 共用 [design/tokens.json](design/tokens.json)（由 `tools/gen_tokens.py` 零漂移生成）。
+- Windows 11 x64 启动器采用 Tauri 2 + 纯 Rust `windows/crates/karto-core` + 零打包离线前端 `windows/ui/`（D-009），与 macOS 共用 [design/tokens.json](design/tokens.json)（由 `tools/gen_tokens.py` 零漂移生成）。
 - `frontend/Sources` 下单个 `.swift` 文件与 `windows/` 下单个 `.rs` 文件均不得超过 800 行（CI 会拦截）。
 
 ### 交互
@@ -52,4 +52,4 @@
 - `python3 -B tools/engine.py check`：检查锁定提交与补丁队列（18 项补丁）干净应用
 - `python3 -B -m unittest discover -s tools/tests -v`：含 16 KB 对齐、包名派生字段、免 JDK APK、iOS 共享壳与跨端存档金样测试
 - `swift test --package-path frontend`：macOS SwiftPM 四层单元测试
-- `cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli`：Windows 跨平台 Rust 核心层单元测试
+- `cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli`：Windows 跨平台 Rust 核心层单元测试

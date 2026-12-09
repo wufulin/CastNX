@@ -1,4 +1,4 @@
-// CastNX iOS 26+ Shared Shell UIKit/SceneDelegate entry point.
+// Karto iOS 26+ Shared Shell UIKit/SceneDelegate entry point.
 // Owns the primary UIWindow so dm_glue_present_game() can swap rootViewController to DmRootVC cleanly.
 import SwiftUI
 import UIKit
@@ -9,7 +9,7 @@ final class ShellAppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        castnx_shell_init()
+        karto_shell_init()
         return true
     }
 
@@ -53,30 +53,30 @@ final class ShellSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
-        castnx_shell_focus_event(0)
+        karto_shell_focus_event(0)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        castnx_shell_focus_event(1)
+        karto_shell_focus_event(1)
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
-        castnx_shell_focus_event(2)
-        if castnx_shell_game_running() == 0 {
+        karto_shell_focus_event(2)
+        if karto_shell_game_running() == 0 {
             Task { @MainActor in catalogue.refresh() }
         }
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        castnx_shell_focus_event(3)
+        karto_shell_focus_event(3)
     }
 
     private func handleDeepLink(_ url: URL) {
-        // castnx://play/<16-hex-title-id>
-        guard url.scheme?.lowercased() == "castnx",
+        // karto://play/<16-hex-title-id>
+        guard url.scheme?.lowercased() == "karto",
               url.host?.lowercased() == "play" else { return }
         let tid = url.pathComponents.last?.uppercased() ?? ""
-        guard tid.count == 16, castnx_shell_game_running() == 0 else { return }
+        guard tid.count == 16, karto_shell_game_running() == 0 else { return }
         Task { @MainActor in
             catalogue.refresh()
             if let item = catalogue.games.first(where: { $0.id == tid && $0.isPlayable }) {

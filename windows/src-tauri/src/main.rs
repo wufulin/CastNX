@@ -38,5 +38,5 @@ fn main() {
             commands::reveal_in_explorer,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running CastNX Windows launcher");
+        .expect("error while running Karto Windows launcher");
 }

@@ -1,0 +1,10 @@
+[package]
+name = "karto-core-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform CLI harness for karto-core verification (stamp-key, probe, classify, plan-export)."
+
+[dependencies]
+karto-core = { path = "../karto-core" }
+serde_json.workspace = true

@@ -1,11 +1,11 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: CastNX Developer <dev@castnx.local>
+From: Karto Developer <dev@karto.local>
 Date: Mon, 7 Dec 2026 01:39:34 +0800
 Subject: [PATCH] android: add JDK-free mkapk and apksign standalone APK packer
 
-Upstream-Status: Inappropriate [CastNX JDK-free standalone APK packer using precompiled DEX template and MIT mkapk/apksign from nx2android/nxnative]
+Upstream-Status: Inappropriate [Karto JDK-free standalone APK packer using precompiled DEX template and MIT mkapk/apksign from nx2android/nxnative]
 
-Reason: TODO: explain why this patch is carried in CastNX
+Reason: TODO: explain why this patch is carried in Karto
 
 ---
  dm/android/tools/apksign.py       | 502 ++++++++++++++++++++++++++++++
@@ -25,7 +25,7 @@ index 0000000..bd42aef
 +# MIT License
 +# Copyright (c) 2026 seedds (from shirai91/nx2android nxnative/dm/android/apk/apksign.py)
 +#
-+# Extended for CastNX (2026):
++# Extended for Karto (2026):
 +#   - Streaming disk-backed ZIP writer (ZIP_STORED with 16 KiB / 4-byte alignment via 0xd935 extra field,
 +#     plus ZIP_DEFLATED for compressible entries) with ZIP32 overflow guard.
 +#   - Streaming 1 MiB chunked SHA-256 APK Signature Scheme v2 signer (low peak RAM for >1 GiB game APKs).
@@ -139,7 +139,7 @@ index 0000000..bd42aef
 +    return pow(int.from_bytes(em, "big"), k["d"], k["n"]).to_bytes(kl, "big")
 +
 +
-+def cert(k: dict[str, int], cn: str = "CastNX User") -> bytes:
++def cert(k: dict[str, int], cn: str = "Karto User") -> bytes:
 +    name = der_seq(der(0x31, der_seq(der_oid("2.5.4.3"), der(0x0C, cn.encode("utf-8")))))
 +    validity = der_seq(der(0x17, b"260101000000Z"), der(0x18, b"20560101000000Z"))
 +    tbs = der_seq(der(0xA0, der_int(2)), der_int(secrets.randbits(62) | 1), ALG_SHA256_RSA, name, validity, name, spki(k))
@@ -211,13 +211,13 @@ index 0000000..bd42aef
 +def create_pkcs12_keystore(
 +    keystore_path: Union[str, Path],
 +    password: str = "android",
-+    alias: str = "castnx",
-+    cn: str = "CastNX User",
++    alias: str = "karto",
++    cn: str = "Karto User",
 +) -> None:
 +    """Create a standard RSA-2048 PKCS#12 keystore without requiring JDK keytool."""
 +    ks = Path(keystore_path)
 +    ks.parent.mkdir(parents=True, exist_ok=True)
-+    with tempfile.TemporaryDirectory(prefix="castnx-p12-") as td:
++    with tempfile.TemporaryDirectory(prefix="karto-p12-") as td:
 +        d = Path(td)
 +        key_pem = d / "key.pem"
 +        crt_pem = d / "crt.pem"
@@ -266,8 +266,8 @@ index 0000000..bd42aef
 +def load_or_create_signing_key(
 +    keystore_path: Union[str, Path],
 +    password: str = "android",
-+    alias: str = "castnx",
-+    cn: str = "CastNX User",
++    alias: str = "karto",
++    cn: str = "Karto User",
 +) -> tuple[dict[str, int], bytes]:
 +    """Load or create signing key from `.p12`, `.json`, or (when keytool is available) `.jks`."""
 +    ks = Path(keystore_path)
@@ -320,7 +320,7 @@ index 0000000..bd42aef
 +        kt = shutil.which("keytool")
 +        if not kt:
 +            raise RuntimeError(f"Legacy JKS keystore {ks} requires keytool or conversion to PKCS#12 (.p12)")
-+        with tempfile.TemporaryDirectory(prefix="castnx-jks-conv-") as td:
++        with tempfile.TemporaryDirectory(prefix="karto-jks-conv-") as td:
 +            tmp_p12 = Path(td) / "converted.p12"
 +            subprocess.run(
 +                [
@@ -554,10 +554,10 @@ index a64b61d..eca2759 100644
      ap.add_argument('--demo', help='folder for assets/demo: the synthetic shaders and their SPIR-V (tests/synth_shaders.py, tools/spv_android.py)')
      ap.add_argument('--keystore', required=True); ap.add_argument('-o', '--out', required=True)
 -    ap.add_argument('--label', help="the app's name in the launcher (default DroidPlay)"); ap.add_argument('--icon', help="the app's launcher icon: a JPEG or PNG (the game's icon.jpg)")
-+    ap.add_argument('--label', help="the app's name in the launcher (default CastNX)"); ap.add_argument('--icon', help="the app's launcher icon: a JPEG or PNG (the game's icon.jpg)")
++    ap.add_argument('--label', help="the app's name in the launcher (default Karto)"); ap.add_argument('--icon', help="the app's launcher icon: a JPEG or PNG (the game's icon.jpg)")
      ap.add_argument('--build-tools', default='36.0.0'); ap.add_argument('--platform', default='android-35')
 -    ap.add_argument('--version-name', help="the app's version, as Android's settings and DroidPlay's Phones page show it (the manifest's 0.1 otherwise)")
-+    ap.add_argument('--version-name', help="the app's version, as Android's settings and CastNX show it (the manifest's 0.1 otherwise)")
++    ap.add_argument('--version-name', help="the app's version, as Android's settings and Karto show it (the manifest's 0.1 otherwise)")
 +    ap.add_argument('--dex-template', help='precompiled classes.dex template for JDK-free / build-tools-free game APK packaging')
 +    ap.add_argument('--legacy-sdk-pack', action='store_true', help='force legacy aapt2 + javac + d8 + zipalign + apksigner path')
      a = ap.parse_args()
@@ -567,8 +567,8 @@ index a64b61d..eca2759 100644
      for lib in a.lib:
          n = os.path.basename(lib)
          if not (n.startswith('lib') and n.endswith('.so')) or n.startswith('libdmhost_') or n == 'libnxloader.so': sys.exit(f'--lib takes another lib<name>.so than a host or the loader: {lib}')
-+    ks_pass = os.environ.get('CASTNX_KEYSTORE_PASS', 'android')
-+    ks_alias = os.environ.get('CASTNX_KEY_ALIAS', 'castnx')
++    ks_pass = os.environ.get('KARTO_KEYSTORE_PASS', 'android')
++    ks_alias = os.environ.get('KARTO_KEY_ALIAS', 'karto')
      if a.game_app:
          if len(set(a.so)) != 1 or os.path.basename(a.so[0]) != f'libdmhost_{a.game_app.upper()}.so': sys.exit(f'--game-app {a.game_app} takes one --so, libdmhost_{a.game_app.upper()}.so')
          if not a.game_dir or not os.path.isfile(os.path.join(a.game_dir, 'game.json')): sys.exit('--game-app needs --game-dir with the game\'s files (game.json among them)')
@@ -606,8 +606,8 @@ index a64b61d..eca2759 100644
 +        sys.exit('--sdk is required when precompiled classes.dex template is unavailable or --legacy-sdk-pack is set')
      bt = os.path.join(a.sdk, 'build-tools', a.build_tools); exe = '.exe' if os.name == 'nt' else ''; bat = '.bat' if os.name == 'nt' else ''
      jar = os.path.join(a.sdk, 'platforms', a.platform, 'android.jar')
--    ks_pass = os.environ.get('CASTNX_KEYSTORE_PASS', 'android')
--    ks_alias = os.environ.get('CASTNX_KEY_ALIAS', 'castnx')
+-    ks_pass = os.environ.get('KARTO_KEYSTORE_PASS', 'android')
+-    ks_alias = os.environ.get('KARTO_KEY_ALIAS', 'karto')
      if not os.path.exists(a.keystore):
          os.makedirs(os.path.dirname(os.path.abspath(a.keystore)), exist_ok=True)
          is_p12 = a.keystore.lower().endswith('.p12')
@@ -621,9 +621,9 @@ index 0000000..a8b66ae
 +# MIT License
 +# Copyright (c) 2026 seedds (from shirai91/nx2android nxnative/dm/android/apk/mkapk.py)
 +#
-+# Adapted for CastNX standalone game APKs (2026):
++# Adapted for Karto standalone game APKs (2026):
 +#   - Encodes AndroidManifest.xml (binary AXML) matching AndroidManifest.game.xml with zero aapt2/JDK.
-+#   - Encodes resources.arsc for the game's JPEG/PNG launcher icon (or bundled CastNX fallback PNG).
++#   - Encodes resources.arsc for the game's JPEG/PNG launcher icon (or bundled Karto fallback PNG).
 +#   - Packs precompiled classes.dex + 16 KiB-aligned ZIP_STORED arm64-v8a .so libs + assets/game/ + APK v2 signature.
 +from __future__ import annotations
 +
@@ -952,7 +952,7 @@ index 0000000..a8b66ae
 +    candidates: list[Path] = []
 +    if explicit:
 +        candidates.append(Path(explicit).expanduser())
-+    env_dex = os.environ.get("CASTNX_DEX_TEMPLATE", "").strip()
++    env_dex = os.environ.get("KARTO_DEX_TEMPLATE", "").strip()
 +    if env_dex:
 +        candidates.append(Path(env_dex).expanduser())
 +    candidates.extend([
@@ -999,9 +999,9 @@ index 0000000..a8b66ae
 +    romfs_path: Union[str, Path, None] = None,
 +    version_name: str = "0.1",
 +    keystore_password: str = "android",
-+    keystore_alias: str = "castnx",
++    keystore_alias: str = "karto",
 +) -> tuple[int, str]:
-+    """Assemble, 16 KiB-align, and APK v2-sign a CastNX standalone game APK without JDK or Android build-tools."""
++    """Assemble, 16 KiB-align, and APK v2-sign a Karto standalone game APK without JDK or Android build-tools."""
 +    tid_upper = title_id.upper()
 +    lib_name = f"dmhost_{tid_upper}"
 +
@@ -1063,7 +1063,7 @@ index 0000000..a8b66ae
 +        keystore_path,
 +        password=keystore_password,
 +        alias=keystore_alias,
-+        cn="CastNX User",
++        cn="Karto User",
 +    )
 +    return apksign.write_signed_apk(out_apk, entries, k, crt, allow_zip64=False)
 diff --git a/scripts/build_android_from_nsp.py b/scripts/build_android_from_nsp.py

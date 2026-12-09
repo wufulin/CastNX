@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CastNX Phase W0 Windows 11 x64 RTX 4060 benchmark & host profiling kit.
+"""Karto Phase W0 Windows 11 x64 RTX 4060 benchmark & host profiling kit.
 
 Pure Python 3.9+ stdlib — runs identically on Windows 11 x64 (PowerShell), macOS, and Linux.
 Never fabricates numbers: every unmeasured metric is recorded as `null` / `未测`.
@@ -219,7 +219,7 @@ def collect_host_profile() -> dict[str, Any]:
     msvc_path = _find_msvc_vswhere()
 
     return {
-        "schema": "castnx-w0-host-profile-v1",
+        "schema": "karto-w0-host-profile-v1",
         "captured_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "os": sys_name,
         "os_version": platform.version(),
@@ -256,7 +256,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
     print(json.dumps(profile, indent=2, ensure_ascii=False))
     if profile["is_windows_on_arm"]:
         print(
-            "ERROR: Windows on Arm detected — unsupported per CastNX Decision D-008 (Windows 11 x64 only).",
+            "ERROR: Windows on Arm detected — unsupported per Karto Decision D-008 (Windows 11 x64 only).",
             file=sys.stderr,
         )
         return 2
@@ -266,7 +266,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
 def cmd_record(args: argparse.Namespace) -> int:
     tid = BC.normalize_title_id(args.title_id)
     record = {
-        "schema": "castnx-w0-benchmark-record-v1",
+        "schema": "karto-w0-benchmark-record-v1",
         "recorded_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "engine": args.engine,
         "title_id": tid,
@@ -376,9 +376,9 @@ def cmd_render_report(args: argparse.Namespace) -> int:
         except Exception:
             continue
         schema = obj.get("schema")
-        if schema == "castnx-w0-host-profile-v1":
+        if schema == "karto-w0-host-profile-v1":
             host_profile = obj
-        elif schema == "castnx-w0-benchmark-record-v1":
+        elif schema == "karto-w0-benchmark-record-v1":
             records.append(obj)
 
     md = render_markdown_report(host_profile, records)
@@ -390,7 +390,7 @@ def cmd_render_report(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="CastNX Phase W0 Windows 11 x64 benchmark kit")
+    p = argparse.ArgumentParser(description="Karto Phase W0 Windows 11 x64 benchmark kit")
     sub = p.add_subparsers(dest="subcommand", required=True)
 
     sp = sub.add_parser("profile", help="Probe host OS/arch, Vulkan 1.3 GPU, and Windows toolchains")

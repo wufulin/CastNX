@@ -4,12 +4,12 @@ Date: Tue, 8 Dec 2026 21:30:38 +0800
 Subject: [PATCH] scripts: add build_windows_x64_from_nsp.py packer for Windows
  11 x64
 
-Add CastNX Windows 11 x64 game packer reusing build-seeds, DM_TARGET=x64
+Add Karto Windows 11 x64 game packer reusing build-seeds, DM_TARGET=x64
 NSO rewriting, Vulkan SPIR-V shaders, dm/windows_x64 CMake build, isolated
-DM_SAVE paths, Launch.bat, castnx-win.json manifest, and self-use notice.
+DM_SAVE paths, Launch.bat, karto-win.json manifest, and self-use notice.
 
 Upstream-Status: Pending
-Reason: End-to-end packaging script invoked by CastNX Windows launcher for droidplay-x64 (Phase W2.3)
+Reason: End-to-end packaging script invoked by Karto Windows launcher for droidplay-x64 (Phase W2.3)
 ---
  scripts/build_windows_x64_from_nsp.py | 585 ++++++++++++++++++++++++++
  1 file changed, 585 insertions(+)
@@ -24,7 +24,7 @@ index 0000000..bdf16fa
 +#!/usr/bin/env python3
 +"""Pack a Switch 1 / Switch 2 game you own for Windows 11 x64 using droidplay-core + dynarmic.
 +
-+Reuses CastNX's cross-platform build-seeds, dm/tools/patch_nso.py (DM_TARGET=x64),
++Reuses Karto's cross-platform build-seeds, dm/tools/patch_nso.py (DM_TARGET=x64),
 +dm/android/tools/spv_build.py (Vulkan SPIR-V shaders), and dm/windows_x64/CMakeLists.txt
 +(llvm-mingw + dynarmic + Vulkan + WASAPI + XInput).
 +
@@ -68,21 +68,21 @@ index 0000000..bdf16fa
 +
 +
 +def default_data_dir() -> Path:
-+    override = os.environ.get("CASTNX_DATA_DIR", "").strip()
++    override = os.environ.get("KARTO_DATA_DIR", "").strip()
 +    if override:
 +        return Path(override).expanduser()
 +    if os.name == "nt":
 +        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-+        return Path(base) / "CastNX"
++        return Path(base) / "Karto"
 +    if sys.platform == "darwin":
-+        return Path.home() / "Library" / "Application Support" / "CastNX"
++        return Path.home() / "Library" / "Application Support" / "Karto"
 +    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
-+    return (Path(xdg) if xdg else Path.home() / ".local" / "share") / "CastNX"
++    return (Path(xdg) if xdg else Path.home() / ".local" / "share") / "Karto"
 +
 +
 +def sanitize_filename(name: str) -> str:
 +    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name).strip(" .")
-+    return cleaned or "CastNXGame"
++    return cleaned or "KartoGame"
 +
 +
 +def find_first(candidates: list[Path]) -> Path | None:
@@ -100,8 +100,8 @@ index 0000000..bdf16fa
 +    mingw_cands: list[Path] = []
 +    if args.llvm_mingw:
 +        mingw_cands.append(Path(args.llvm_mingw))
-+    if os.environ.get("CASTNX_LLVM_MINGW"):
-+        mingw_cands.append(Path(os.environ["CASTNX_LLVM_MINGW"]))
++    if os.environ.get("KARTO_LLVM_MINGW"):
++        mingw_cands.append(Path(os.environ["KARTO_LLVM_MINGW"]))
 +    if tc.is_dir():
 +        for d in sorted(tc.glob("llvm-mingw*"), reverse=True):
 +            mingw_cands.append(d)
@@ -118,8 +118,8 @@ index 0000000..bdf16fa
 +    dyn_cands: list[Path] = []
 +    if args.dynarmic:
 +        dyn_cands.append(Path(args.dynarmic))
-+    if os.environ.get("CASTNX_DYNARMIC_DIR"):
-+        dyn_cands.append(Path(os.environ["CASTNX_DYNARMIC_DIR"]))
++    if os.environ.get("KARTO_DYNARMIC_DIR"):
++        dyn_cands.append(Path(os.environ["KARTO_DYNARMIC_DIR"]))
 +    dyn_cands.append(tc / "dynarmic-install")
 +    for d in dyn_cands:
 +        if (d / "lib" / "libdynarmic.a").is_file() and (d / "include" / "dynarmic").is_dir():
@@ -129,8 +129,8 @@ index 0000000..bdf16fa
 +    dyn_build_cands: list[Path] = []
 +    if args.dynarmic_build:
 +        dyn_build_cands.append(Path(args.dynarmic_build))
-+    if os.environ.get("CASTNX_DYNARMIC_BUILD_DIR"):
-+        dyn_build_cands.append(Path(os.environ["CASTNX_DYNARMIC_BUILD_DIR"]))
++    if os.environ.get("KARTO_DYNARMIC_BUILD_DIR"):
++        dyn_build_cands.append(Path(os.environ["KARTO_DYNARMIC_BUILD_DIR"]))
 +    dyn_build_cands.append(tc / "dynarmic-build")
 +    for d in dyn_build_cands:
 +        if d.is_dir():
@@ -156,8 +156,8 @@ index 0000000..bdf16fa
 +
 +    # 4. glslc (from NDK shader-tools or Vulkan SDK or PATH)
 +    glslc_cands = [Path(args.glslc)] if args.glslc else []
-+    if os.environ.get("CASTNX_GLSLC"):
-+        glslc_cands.append(Path(os.environ["CASTNX_GLSLC"]))
++    if os.environ.get("KARTO_GLSLC"):
++        glslc_cands.append(Path(os.environ["KARTO_GLSLC"]))
 +    if sdk_dir.is_dir():
 +        tag = "windows-x86_64" if os.name == "nt" else "darwin-x86_64"
 +        exe_name = "glslc.exe" if os.name == "nt" else "glslc"
@@ -178,7 +178,7 @@ index 0000000..bdf16fa
 +
 +
 +def resolve_existing_build(input_path: Path, title_id_arg: str | None) -> dict | None:
-+    """Detect if input_path is an existing <TID>_build directory or a CastNX build-seed directory."""
++    """Detect if input_path is an existing <TID>_build directory or a Karto build-seed directory."""
 +    if input_path.is_dir() and (input_path / "seed.json").is_file():
 +        meta = json.loads((input_path / "seed.json").read_text(encoding="utf-8"))
 +        tid = (meta.get("titleId") or meta.get("title_id") or title_id_arg or input_path.name).upper()
@@ -443,7 +443,7 @@ index 0000000..bdf16fa
 +
 +    manifest = {
 +        "schemaVersion": 1,
-+        "brand": "CastNX",
++        "brand": "Karto",
 +        "engine": "droidplay-x64",
 +        "titleId": tid,
 +        "gameName": game_name,
@@ -458,7 +458,7 @@ index 0000000..bdf16fa
 +        "saveCompat": "四端同源 · 与 Mac / iOS / Android (DM_SAVE) 存档互通",
 +        "disclaimer": "仅限自用 — 由您合法拥有的游戏备份在本地生成，禁止分享或二次分发。",
 +    }
-+    (out_dir / "castnx-win.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++    (out_dir / "karto-win.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 +
 +    bat = f"""@echo off
 +chcp 65001 >nul
@@ -476,7 +476,7 @@ index 0000000..bdf16fa
 +"""
 +    (out_dir / "Launch.bat").write_text(bat, encoding="utf-8", newline="\r\n")
 +    (out_dir / "README-SELF-USE-ONLY.txt").write_text(
-+        "CastNX Windows 11 x64 原生导出产物（droidplay-x64 引擎）\n"
++        "Karto Windows 11 x64 原生导出产物（droidplay-x64 引擎）\n"
 +        "======================================================\n"
 +        f"游戏：{game_name} ({tid})\n"
 +        f"存档目录（四端同源 DM_SAVE）：{save_dir}\n"
@@ -492,9 +492,9 @@ index 0000000..bdf16fa
 +    ap.add_argument("input", nargs="?", help="Game NSP/XCI/NUP folder, build-seed folder, or <TID>_build folder")
 +    ap.add_argument("-k", "--keys", help="Path to prod.keys (not needed for .nup or existing build-seed)")
 +    ap.add_argument("--title-id", help="Override 16-hex Title ID")
-+    ap.add_argument("--out", help="Output bundle folder (default: <CASTNX_DATA_DIR>/exports/windows/<Game>)")
-+    ap.add_argument("--save-seed", help="Optional CastNX build-seeds root directory")
-+    ap.add_argument("--save-dir", help="Isolated DM_SAVE directory (default: <CASTNX_DATA_DIR>/saves/<TID>/save)")
++    ap.add_argument("--out", help="Output bundle folder (default: <KARTO_DATA_DIR>/exports/windows/<Game>)")
++    ap.add_argument("--save-seed", help="Optional Karto build-seeds root directory")
++    ap.add_argument("--save-dir", help="Isolated DM_SAVE directory (default: <KARTO_DATA_DIR>/saves/<TID>/save)")
 +    ap.add_argument("--work-dir", help="Working build directory")
 +    ap.add_argument("--llvm-mingw", help="Path to llvm-mingw root (containing bin/x86_64-w64-mingw32-clang.exe)")
 +    ap.add_argument("--dynarmic", help="Path to dynarmic install prefix (include/ + lib/libdynarmic.a)")

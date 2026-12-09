@@ -36,23 +36,23 @@
 
 2. **macOS 26 iCloud 云盘 TCC 直写权限拦截（UX 修复）**
    - **现象**：在未授予 Full Disk Access 时，`FileManager.fileExists` 对 iCloud 云盘返回 `true`，但直接写入触发 `Operation not permitted`。
-   - **修复**：[KeystoreManager.swift](../../frontend/Sources/CastNXCore/KeystoreManager.swift) 探测目录实际可访问性，需访达授权的目录标记 `requiresPickerApproval`，同时提供可直接写入的「文稿目录」快捷项；[SigningKeyModalView.swift](../../frontend/Sources/CastNXLauncher/SigningKeyModalView.swift) 自动弹出定位到对应目录的 `NSOpenPanel` 获取 macOS 授权。
+   - **修复**：[KeystoreManager.swift](../../frontend/Sources/KartoCore/KeystoreManager.swift) 探测目录实际可访问性，需访达授权的目录标记 `requiresPickerApproval`，同时提供可直接写入的「文稿目录」快捷项；[SigningKeyModalView.swift](../../frontend/Sources/KartoLauncher/SigningKeyModalView.swift) 自动弹出定位到对应目录的 `NSOpenPanel` 获取 macOS 授权。
 
 3. **Mac 构建工作目录污染源游戏目录（隔离修复）**
    - **现象**：`build_ipa_from_nsp.py` 未传 `--work-dir` 时会在用户的游戏源文件夹中生成 `<TID>_build/`。
-   - **修复**：[ExportPipelineRunner.swift](../../frontend/Sources/CastNXCore/ExportPipelineRunner.swift) 统一传入 `--work-dir ~/Library/Application Support/CastNX/build-work/<TID>`，保持用户原始目录零污染（已在《宝可梦 剑》实测验证）。
+   - **修复**：[ExportPipelineRunner.swift](../../frontend/Sources/KartoCore/ExportPipelineRunner.swift) 统一传入 `--work-dir ~/Library/Application Support/CastNX/build-work/<TID>`，保持用户原始目录零污染（已在《宝可梦 剑》实测验证）。
 
 4. **Mac 打包结尾日志仍打印旧路径文案（一致性修复）**
    - **现象**：虽然 `dm/mac/launcher.c` 二进制已严格写入 `CastNX/saves/<TID>/` 与 `Logs/CastNX/`，但 `build_ipa_from_nsp.py` 末尾提示文本仍打印上游旧路径。
-   - **修复**：同步更新 [0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch](../../patches/brand/0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch) 结尾日志字符串。
+   - **修复**：同步更新 [0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch](../../patches/brand/0002-brand-isolate-karto-apple-bundle-ids-macos-dm-save.patch) 结尾日志字符串。
 
 5. **推送阶段报错时里程碑被关键词回退（状态机修复）**
    - **现象**：步骤 ⑤ 报错日志包含 `.apk` 文件名导致进度阶段从「安装与推送数据」回退到「链接与封装签名包」。
-   - **修复**：[BuildLogParser.swift](../../frontend/Sources/CastNXCore/BuildLogParser.swift) 提高 `push` / `checksum` / `receipt` 匹配优先级，且 [ExportSessionStore.swift](../../frontend/Sources/CastNXModel/ExportSessionStore.swift) 强制里程碑单调递增。
+   - **修复**：[BuildLogParser.swift](../../frontend/Sources/KartoCore/BuildLogParser.swift) 提高 `push` / `checksum` / `receipt` 匹配优先级，且 [ExportSessionStore.swift](../../frontend/Sources/KartoModel/ExportSessionStore.swift) 强制里程碑单调递增。
 
 6. **ColorOS 手机端确认超时归类优化（失败恢复修复）**
    - **现象**：`pm install -r` 等待手机端点击「继续安装」满 600 秒超时后被归入通用编译失败。
-   - **修复**：[BuildLogParser.swift](../../frontend/Sources/CastNXCore/BuildLogParser.swift) 将 `pm install` + `no answer from the phone` 识别为 `installDeniedByUser`，直接展示「重新安装」恢复卡片（已在实机超时场景验证命中）。
+   - **修复**：[BuildLogParser.swift](../../frontend/Sources/KartoCore/BuildLogParser.swift) 将 `pm install` + `no answer from the phone` 识别为 `installDeniedByUser`，直接展示「重新安装」恢复卡片（已在实机超时场景验证命中）。
 
 ---
 

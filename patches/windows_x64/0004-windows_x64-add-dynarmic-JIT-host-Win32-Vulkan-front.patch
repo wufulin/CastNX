@@ -11,7 +11,7 @@ config generator, dynamic vulkan-1.dll loader, Win32 VK_KHR_win32_surface
 swapchain frontend with XInput/keyboard, and WASAPI shared-mode audio.
 
 Upstream-Status: Pending
-Reason: Provide CastNX four-platform-unified droidplay-x64 engine on Windows 11 x64 (Phase W2)
+Reason: Provide Karto four-platform-unified droidplay-x64 engine on Windows 11 x64 (Phase W2)
 ---
  dm/windows_x64/CMakeLists.txt                 | 158 ++++
  dm/windows_x64/apple_stubs_win.c              |  27 +
@@ -120,8 +120,8 @@ index 0000000..533ae9e
 +#   cmake -G Ninja -S dm/windows_x64 -B <build> \
 +#     -DCMAKE_C_COMPILER=.../x86_64-w64-mingw32-clang.exe \
 +#     -DCMAKE_CXX_COMPILER=.../x86_64-w64-mingw32-clang++.exe \
-+#     -DDYNARMIC_DIR=D:/CastNX-Data/toolchains/dynarmic-install \
-+#     -DDYNARMIC_BUILD_DIR=D:/CastNX-Data/toolchains/dynarmic-build \
++#     -DDYNARMIC_DIR=D:/Karto-Data/toolchains/dynarmic-install \
++#     -DDYNARMIC_BUILD_DIR=D:/Karto-Data/toolchains/dynarmic-build \
 +#     -DGAME=0100ABF008968000 -DDM_GFX=null
 +cmake_minimum_required(VERSION 3.22)
 +project(dmhost_windows_x64 C CXX)
@@ -1739,7 +1739,7 @@ index 0000000..0a72860
 --- /dev/null
 +++ b/dm/windows_x64/front_windows.c
 @@ -0,0 +1,777 @@
-+// Windows 11 x64 front end for CastNX (dm/windows_x64):
++// Windows 11 x64 front end for Karto (dm/windows_x64):
 +//   - Native Win32 window (1280x720 resizable, F11 borderless fullscreen, live FPS title)
 +//   - Vulkan VK_KHR_win32_surface + swapchain presenting gfx_vk.c's window texture (vkb_frame_lock)
 +//   - XInput (up to 4 pads, Nintendo position layout by default, DM_PAD_ABXY=label supported)
@@ -2388,7 +2388,7 @@ index 0000000..0a72860
 +    wc.hInstance = g_hinst;
 +    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
 +    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-+    wc.lpszClassName = "CastNXWindowClass";
++    wc.lpszClassName = "KartoWindowClass";
 +    RegisterClassExA(&wc);
 +
 +    int w = 1280, h = 720;
@@ -2401,7 +2401,7 @@ index 0000000..0a72860
 +    AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
 +
 +    char title[256];
-+    snprintf(title, sizeof title, "CastNX - %s", DM_GAME_NAME);
++    snprintf(title, sizeof title, "Karto - %s", DM_GAME_NAME);
 +    g_hwnd = CreateWindowExA(
 +        0, wc.lpszClassName, title, WS_OVERLAPPEDWINDOW | WS_VISIBLE,
 +        CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
@@ -2456,7 +2456,7 @@ index 0000000..0a72860
 +        if (now - fps_t0 >= 1000000000ull) {
 +            uint64_t f1 = atomic_load(&g_frames);
 +            double fps = (double)(f1 - fps_f0) * 1e9 / (double)(now - fps_t0);
-+            snprintf(title, sizeof title, "CastNX - %s | %.1f FPS", DM_GAME_NAME, fps);
++            snprintf(title, sizeof title, "Karto - %s | %.1f FPS", DM_GAME_NAME, fps);
 +            set_title_utf8(g_hwnd, title);
 +            fps_t0 = now;
 +            fps_f0 = f1;
@@ -3876,7 +3876,7 @@ index 0000000..ab6d4b8
 +        std::fprintf(stderr, "  [FAIL] Test 1B: strlen symbol not found in %s (%zu syms)\n", path, nsym);
 +        return false;
 +    }
-+    const char* sample = "CastNX-Phase-W2-Dynarmic-x64-On-RTX4060";
++    const char* sample = "Karto-Phase-W2-Dynarmic-x64-On-RTX4060";
 +    uint64_t got = run_guest(jit, reinterpret_cast<uintptr_t>(img.data()) + strlen_off, sp,
 +                             reinterpret_cast<uintptr_t>(sample));
 +    if (got != std::strlen(sample)) {
@@ -3892,7 +3892,7 @@ index 0000000..ab6d4b8
 +}  // namespace
 +
 +int main(int argc, char** argv) {
-+    std::printf("=== CastNX Phase W2.0 dynarmic Spike (Windows 11 x64, fastmem_pointer=0) ===\n");
++    std::printf("=== Karto Phase W2.0 dynarmic Spike (Windows 11 x64, fastmem_pointer=0) ===\n");
 +    const uint64_t code_base = reinterpret_cast<uintptr_t>(kSpikeCode);
 +    alignas(16) uint8_t stack[65536];
 +    const uint64_t sp = reinterpret_cast<uintptr_t>(stack + sizeof(stack));
@@ -3916,7 +3916,7 @@ index 0000000..ab6d4b8
 +
 +    // ---- Test 1B: Real game module NSO function ----
 +    const char* nso_path = argc > 1 ? argv[1]
-+        : "D:\\CastNX-Data\\games\\PokemonSword\\0100ABF008968000_build\\patched_android_v458752\\sdk.patched.bin";
++        : "D:\\Karto-Data\\games\\PokemonSword\\0100ABF008968000_build\\patched_android_v458752\\sdk.patched.bin";
 +    if (!test_real_nso_function(*jit, sp, nso_path)) return 2;
 +
 +    // ---- Test 2: Sysregs + SVC #0x21 ----

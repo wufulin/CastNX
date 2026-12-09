@@ -372,7 +372,7 @@ select.devsel{background:rgba(0,0,0,.3);color:var(--t1);border:1px solid var(--b
 
 <script>
 'use strict';
-const BRAND = 'CastNX'; // 品牌名只在这里定义
+const BRAND = 'Karto'; // 品牌名只在这里定义
 
 const $ = id => document.getElementById(id);
 
@@ -760,7 +760,7 @@ const nOf = p => msOf(p).length;
 
 const LOGS = {
   mac: ['profile 校验通过 · nx_extract --romfs-image → build-seeds/<tid>/', 'patch_nso.py DM_TARGET=apple', 'dmsh_xlate → SPIR-V → MSL', 'link + codesign → exports/mac/<name>.app'],
-  android: ['profile 校验通过 · 准备 RomFS.img', 'patch_nso.py DM_TARGET=android', 'spv_build.py · spv_android.py', '封装独立 APK · 注入 CastNX 包名 · 16 KB 对齐 · 专属密钥签名', 'adb install -r（等待手机确认）· 按需推送 .romfs'],
+  android: ['profile 校验通过 · 准备 RomFS.img', 'patch_nso.py DM_TARGET=android', 'spv_build.py · spv_android.py', '封装独立 APK · 注入 Karto 包名 · 16 KB 对齐 · 专属密钥签名', 'adb install -r（等待手机确认）· 按需推送 .romfs'],
 };
 
 function initSess() {

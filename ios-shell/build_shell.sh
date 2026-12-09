@@ -1,23 +1,23 @@
 #!/bin/bash
-# Build or prepare the CastNX iOS 26+ Shared Shell Xcode project embedding one or more DmGame<TID>.framework bundles.
-# MIT License — adapted from LNPANDY/NX2Apple frontend-ios/Shell/build_shell.sh for CastNX.
+# Build or prepare the Karto iOS 26+ Shared Shell Xcode project embedding one or more DmGame<TID>.framework bundles.
+# MIT License — adapted from LNPANDY/NX2Apple frontend-ios/Shell/build_shell.sh for Karto.
 #
 # Usage:
 #   ios-shell/build_shell.sh [--prepare-xcode] [path/to/DmGame<TID>.framework ...]
 #
 # Environment:
-#   DM_BUNDLE_ID           Bundle identifier (default: io.github.wufulin.castnx.shell)
+#   DM_BUNDLE_ID           Bundle identifier (default: io.github.wufulin.karto.shell)
 #   DM_TEAM_ID             Apple Development team ID (default: 0000000000)
 #   DM_SHELL_PROJECT_DIR   Output directory for generated Xcode project (default: ios-shell/.build/shell-project)
 #   DM_ENTITLEMENTS        Entitlements plist path, or empty string "" to omit Increased Memory Limit (default: auto)
 #   DM_PYTHON / FONT_PY    Python 3.12+ interpreter with fontTools for make_ext_font.py (default: python3)
-#   CASTNX_ENGINE_DIR      Path to engine checkout (default: <repo>/engine)
-#   CASTNX_SHELL_ICON      Path to 1024x1024 PNG icon (default: frontend/Sources/CastNXLauncher/Resources/Brand/CastNXDockIcon.png)
+#   KARTO_ENGINE_DIR      Path to engine checkout (default: <repo>/engine)
+#   KARTO_SHELL_ICON      Path to 1024x1024 PNG icon (default: frontend/Sources/KartoLauncher/Resources/Brand/KartoDockIcon.png)
 set -euo pipefail
 
 SHELL_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO_DIR=$(cd "$SHELL_DIR/.." && pwd)
-ENGINE_DIR=${CASTNX_ENGINE_DIR:-$REPO_DIR/engine}
+ENGINE_DIR=${KARTO_ENGINE_DIR:-$REPO_DIR/engine}
 PY=${DM_PYTHON:-python3}
 FONT_PY=${FONT_PY:-$PY}
 
@@ -35,7 +35,7 @@ t() { echo "[$(date +%T)] $*"; }
 die() { t "FAIL: $*"; exit 1; }
 
 export LC_ALL=C
-export DM_BUNDLE_ID=${DM_BUNDLE_ID:-io.github.wufulin.castnx.shell}
+export DM_BUNDLE_ID=${DM_BUNDLE_ID:-io.github.wufulin.karto.shell}
 export DM_TEAM_ID=${DM_TEAM_ID:-0000000000}
 
 PROJ_DIR=${DM_SHELL_PROJECT_DIR:-$SHELL_DIR/.build/shell-project}
@@ -57,8 +57,8 @@ if [ ! -f "$PROJ_DIR/Gen/dm/font/nintendo_ext.ttf" ]; then
     || die "make_ext_font.py failed (needs fontTools in $FONT_PY)"
 fi
 
-# 2. CastNX 1024x1024 App Icon asset catalog
-ICON_SRC=${CASTNX_SHELL_ICON:-$REPO_DIR/frontend/Sources/CastNXLauncher/Resources/Brand/CastNXDockIcon.png}
+# 2. Karto 1024x1024 App Icon asset catalog
+ICON_SRC=${KARTO_SHELL_ICON:-$REPO_DIR/frontend/Sources/KartoLauncher/Resources/Brand/KartoDockIcon.png}
 printf '{"info":{"author":"xcode","version":1}}\n' > "$PROJ_DIR/Gen/Assets.xcassets/Contents.json"
 if [ -f "$ICON_SRC" ]; then
   sips -s format png -z 1024 1024 "$ICON_SRC" --out "$PROJ_DIR/Gen/Assets.xcassets/AppIcon.appiconset/icon.png" > /dev/null \
@@ -66,16 +66,16 @@ if [ -f "$ICON_SRC" ]; then
   printf '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}\n' \
     > "$PROJ_DIR/Gen/Assets.xcassets/AppIcon.appiconset/Contents.json"
 else
-  t "warning: CastNX icon not found at $ICON_SRC"
+  t "warning: Karto icon not found at $ICON_SRC"
 fi
 
 # 3. Entitlements (Increased Memory Limit by default; pass DM_ENTITLEMENTS="" for free Apple IDs)
 ENT_SETTING=""
 if [ -n "${DM_ENTITLEMENTS-default}" ]; then
   if [ -n "${DM_ENTITLEMENTS:-}" ]; then
-    cp "$DM_ENTITLEMENTS" "$PROJ_DIR/Gen/CastNXShell.entitlements" || die "copy DM_ENTITLEMENTS"
+    cp "$DM_ENTITLEMENTS" "$PROJ_DIR/Gen/KartoShell.entitlements" || die "copy DM_ENTITLEMENTS"
   else
-    cat > "$PROJ_DIR/Gen/CastNXShell.entitlements" << 'PLIST'
+    cat > "$PROJ_DIR/Gen/KartoShell.entitlements" << 'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -86,9 +86,9 @@ if [ -n "${DM_ENTITLEMENTS-default}" ]; then
 </plist>
 PLIST
   fi
-  ENT_SETTING="      CODE_SIGN_ENTITLEMENTS: Gen/CastNXShell.entitlements"
+  ENT_SETTING="      CODE_SIGN_ENTITLEMENTS: Gen/KartoShell.entitlements"
 else
-  rm -f "$PROJ_DIR/Gen/CastNXShell.entitlements"
+  rm -f "$PROJ_DIR/Gen/KartoShell.entitlements"
   ENT_SETTING="      CODE_SIGN_ENTITLEMENTS: \"\""
 fi
 
@@ -140,20 +140,20 @@ if not dep_lines:
     dep_lines = ['      - sdk: UIKit.framework']
 
 text = template_path.read_text(encoding='utf-8')
-text = text.replace('__CASTNX_EMBEDDED_FRAMEWORKS__', '\n'.join(dep_lines))
-text = text.replace('__CASTNX_ENTITLEMENTS_SETTING__', ent_setting)
+text = text.replace('__KARTO_EMBEDDED_FRAMEWORKS__', '\n'.join(dep_lines))
+text = text.replace('__KARTO_ENTITLEMENTS_SETTING__', ent_setting)
 output_path.write_text(text, encoding='utf-8')
-print(f'CastNXShell project.yml: {len(seen_tids)} embedded game framework(s)')
+print(f'KartoShell project.yml: {len(seen_tids)} embedded game framework(s)')
 PYEOF
 
-# 5. Generate CastNXShell.xcodeproj with xcodegen
+# 5. Generate KartoShell.xcodeproj with xcodegen
 XCODEGEN=$(command -v xcodegen || true)
 if [ -z "$XCODEGEN" ] && [ -x /opt/homebrew/bin/xcodegen ]; then XCODEGEN=/opt/homebrew/bin/xcodegen; fi
 if [ -z "$XCODEGEN" ] && [ -x /usr/local/bin/xcodegen ]; then XCODEGEN=/usr/local/bin/xcodegen; fi
 [ -n "$XCODEGEN" ] || die "xcodegen not found (install via brew install xcodegen)"
 
 (cd "$PROJ_DIR" && "$XCODEGEN" generate -q) || die "xcodegen failed in $PROJ_DIR"
-t "prepared Xcode project: $PROJ_DIR/CastNXShell.xcodeproj (bundle=$DM_BUNDLE_ID, team=$DM_TEAM_ID, games=${#FRAMEWORKS[@]})"
+t "prepared Xcode project: $PROJ_DIR/KartoShell.xcodeproj (bundle=$DM_BUNDLE_ID, team=$DM_TEAM_ID, games=${#FRAMEWORKS[@]})"
 
 if [ "$PREPARE_XCODE" = 1 ]; then
   exit 0
@@ -162,8 +162,8 @@ fi
 # Unsigned compile verification when invoked directly without --prepare-xcode
 DD="$PROJ_DIR/DerivedData"
 t "xcodebuild (Release, unsigned, iphoneos)"
-xcodebuild -project "$PROJ_DIR/CastNXShell.xcodeproj" \
-  -scheme CastNXShell \
+xcodebuild -project "$PROJ_DIR/KartoShell.xcodeproj" \
+  -scheme KartoShell \
   -configuration Release \
   -sdk iphoneos \
   -derivedDataPath "$DD" \
@@ -171,6 +171,6 @@ xcodebuild -project "$PROJ_DIR/CastNXShell.xcodeproj" \
   build > "$PROJ_DIR/build-shell.log" 2>&1 \
   || { grep -E 'error:' "$PROJ_DIR/build-shell.log" | head -25; die "xcodebuild failed (log: $PROJ_DIR/build-shell.log)"; }
 
-APP="$DD/Build/Products/Release-iphoneos/CastNX.app"
-[ -d "$APP" ] || die "CastNX.app not produced at $APP"
+APP="$DD/Build/Products/Release-iphoneos/Karto.app"
+[ -d "$APP" ] || die "Karto.app not produced at $APP"
 t "done: $APP ($(du -sh "$APP" | cut -f1))"

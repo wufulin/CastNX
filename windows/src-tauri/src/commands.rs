@@ -1,23 +1,23 @@
-//! Typed Tauri 2 IPC commands bridging `windows/ui/` to `castnx-core`.
+//! Typed Tauri 2 IPC commands bridging `windows/ui/` to `karto-core`.
 
 use crate::runner::ActiveBuildController;
-use castnx_core::adb::{self, AdbConnectionState, UsbDebuggingBrandGuide};
-use castnx_core::brand::{self, BrandSummary, PlatformTarget};
-use castnx_core::catalog::{self, GameCatalogEntry};
-use castnx_core::classifier::{self, SwitchGeneration};
-use castnx_core::engine_layout::{self, EngineSyncState};
-use castnx_core::keystore::{self, CastNXPreferences, KeystoreBackupStatus};
-use castnx_core::paths::CastNXPaths;
-use castnx_core::prod_keys::{self, ProdKeysValidationResult};
-use castnx_core::save_adb::{self, GameSaveOverview, PhonePullReport, SaveTransferReport};
-use castnx_core::save_vault::{
+use karto_core::adb::{self, AdbConnectionState, UsbDebuggingBrandGuide};
+use karto_core::brand::{self, BrandSummary, PlatformTarget};
+use karto_core::catalog::{self, GameCatalogEntry};
+use karto_core::classifier::{self, SwitchGeneration};
+use karto_core::engine_layout::{self, EngineSyncState};
+use karto_core::keystore::{self, KartoPreferences, KeystoreBackupStatus};
+use karto_core::paths::KartoPaths;
+use karto_core::prod_keys::{self, ProdKeysValidationResult};
+use karto_core::save_adb::{self, GameSaveOverview, PhonePullReport, SaveTransferReport};
+use karto_core::save_vault::{
     self, SaveArchivePreview, SaveRestoreReport, SaveSlotKind, SaveSnapshotRecord,
 };
-use castnx_core::storage::{
+use karto_core::storage::{
     self, GameStorageSurvey, StorageDeletablePartId, StorageFreeResult,
 };
-use castnx_core::toolchain::{self, HostArchAssessment, ToolchainReport};
-use castnx_core::windows_engines::{
+use karto_core::toolchain::{self, HostArchAssessment, ToolchainReport};
+use karto_core::windows_engines::{
     self, PlannedCommand, WindowsEngineDescriptor, WindowsEngineOption, WindowsExportRequest,
 };
 use serde::Serialize;
@@ -28,14 +28,14 @@ use std::process::Command;
 use tauri::{AppHandle, State};
 
 pub struct AppState {
-    pub paths: CastNXPaths,
+    pub paths: KartoPaths,
     pub repo_root: Option<PathBuf>,
     pub runner: ActiveBuildController,
 }
 
 impl AppState {
     pub fn discover() -> Self {
-        let paths = CastNXPaths::resolved();
+        let paths = KartoPaths::resolved();
         let _ = paths.ensure_base_dirs();
         let repo_root = find_repo_root();
         Self {
@@ -47,7 +47,7 @@ impl AppState {
 }
 
 fn find_repo_root() -> Option<PathBuf> {
-    if let Ok(env_root) = std::env::var("CASTNX_REPO_ROOT") {
+    if let Ok(env_root) = std::env::var("KARTO_REPO_ROOT") {
         let p = PathBuf::from(env_root);
         if p.join(".upstream-ref").is_file() {
             return Some(p);
@@ -73,7 +73,7 @@ pub struct AppSnapshot {
     pub exports_root: String,
     pub repo_root: Option<String>,
     pub host: HostArchAssessment,
-    pub preferences: CastNXPreferences,
+    pub preferences: KartoPreferences,
     pub keystore_status: KeystoreBackupStatus,
     pub prod_keys_exists: bool,
     pub prod_keys: Option<ProdKeysValidationResult>,
@@ -199,7 +199,7 @@ pub fn import_prod_keys(
 }
 
 fn import_prod_keys_internal(
-    paths: &CastNXPaths,
+    paths: &KartoPaths,
     src: &Path,
 ) -> Result<ProdKeysValidationResult, String> {
     let res = prod_keys::validate_file(src);
@@ -511,7 +511,7 @@ pub fn launch_windows_game(
     if let Some(d) = dir {
         cmd.current_dir(d);
     }
-    let is_droidplay_x64 = dir.is_some_and(|d| d.join("castnx-win.json").is_file() && d.join("code").is_dir())
+    let is_droidplay_x64 = dir.is_some_and(|d| d.join("karto-win.json").is_file() && d.join("code").is_dir())
         || exe.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("dmhost_x64_"));
     if is_droidplay_x64 {
         if let Some(d) = dir {
@@ -542,7 +542,7 @@ pub fn launch_windows_game(
         cmd.env("DM_AUDIO", "1").env("DM_OPMODE", "1");
         if std::env::var_os("DM_LANG").is_none() {
             let manifest_lang = dir
-                .and_then(|d| fs::read_to_string(d.join("castnx-win.json")).ok())
+                .and_then(|d| fs::read_to_string(d.join("karto-win.json")).ok())
                 .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
                 .and_then(|val| {
                     val.get("defaultLang")

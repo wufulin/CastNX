@@ -1,8 +1,8 @@
 //! Real streaming build process runner with process-tree cancellation and Tauri event emission.
 
-use castnx_core::brand::PlatformTarget;
-use castnx_core::build_log::{self, BuildProgressUpdate, ExportFailureInfo, ExportMilestoneKind};
-use castnx_core::windows_engines::PlannedCommand;
+use karto_core::brand::PlatformTarget;
+use karto_core::build_log::{self, BuildProgressUpdate, ExportFailureInfo, ExportMilestoneKind};
+use karto_core::windows_engines::PlannedCommand;
 use serde::Serialize;
 use std::fs;
 use std::io::{BufRead, BufReader};
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
 
-pub const BUILD_EVENT_CHANNEL: &str = "castnx://build-event";
+pub const BUILD_EVENT_CHANNEL: &str = "karto://build-event";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]

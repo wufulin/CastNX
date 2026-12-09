@@ -1,6 +1,6 @@
 <div align="center">
 
-# CastNX
+# Karto
 
 **把你自己的 Switch 1 / Switch 2 游戏，变成 Mac、iPhone/iPad、Android 与 Windows 11 上的原生程序**
 
@@ -9,8 +9,8 @@
 </p>
 
 <p>
-  <a href="https://github.com/wufulin/CastNX/actions/workflows/ci.yml"><img src="https://github.com/wufulin/CastNX/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/wufulin/CastNX/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-3ddc84?style=flat-square" alt="Release v0.5.0" /></a>
+  <a href="https://github.com/wufulin/Karto/actions/workflows/ci.yml"><img src="https://github.com/wufulin/Karto/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/wufulin/Karto/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-3ddc84?style=flat-square" alt="Release v0.5.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Targets-macOS_·_iOS_·_Android_·_Windows_11_x64-60a5fa?style=flat-square" alt="Targets" />
 </p>
@@ -18,7 +18,7 @@
 </div>
 
 > [!IMPORTANT]
-> **自备游戏（BYOG）**：本项目不包含、不提供、也不帮助获取任何游戏文件、固件或密钥。请使用从你自己的主机上提取的游戏和 `prod.keys`。**生成的 APK / EXE / App 里包含游戏内容，只能自用，请勿分享。** 本项目与 Nintendo 没有任何关系，也与 NiklasCFW 的 Switch 自制系统整合包 **OmniNX** 没有任何关系（见 [决策记录 D-007](docs/05-decision-log.md)）。
+> **自备游戏（BYOG）**：本项目（曾用名 **CastNX** / OmniNX，见 [D-013](docs/05-decision-log.md)）不包含、不提供、也不帮助获取任何游戏文件、固件或密钥。请使用从你自己的主机上提取的游戏和 `prod.keys`。**生成的 APK / EXE / App 里包含游戏内容，只能自用，请勿分享。** 本项目与 Nintendo 没有任何关系，也与 NiklasCFW 的 Switch 自制系统整合包 **OmniNX** 没有任何关系（见 [决策记录 D-007](docs/05-decision-log.md)）。
 
 ---
 
@@ -30,12 +30,12 @@
 
 | 引擎家族 | 平台 | 底座 |
 |---|---|---|
-| **ARM64 家族**：游戏代码原生执行，构建期只改写少量指令 | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT，nxnative + Android 移植）+ CastNX 18 项补丁队列 |
+| **ARM64 家族**：游戏代码原生执行，构建期只改写少量指令 | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT，nxnative + Android 移植）+ Karto 18 项补丁队列 |
 | **x86-64 家族**：x86 处理器不能执行 ARM64 代码，只能重编译 | Windows 11 x64（不支持 WoA） | **droidplay-core x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**）；单作特调 [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp)、[mkw-recomp](https://github.com/adriadam10/mkw-recomp)（MIT） |
 
 **核心特点**：
-- **双原生桌面启动器，一套设计真源**：macOS（SwiftPM 四层架构 `frontend/`）与 Windows 11 x64（Tauri 2 + 纯 Rust `castnx-core` + 零打包前端 `windows/`）共享 [design/tokens.json](design/tokens.json)，自动生成 Swift / Rust / CSS Token，支持键盘与手柄导航。
-- **独立品牌与数据隔离**：全链路使用 `io.github.wufulin.castnx.*`、独立数据目录、私有签名密钥（D-004 强制备份门禁）与锁保护的 `FreeSpaceView` 空间清理，不触碰 NX2Apple / S2Arm / DroidPlay 的任何数据。
+- **双原生桌面启动器，一套设计真源**：macOS（SwiftPM 四层架构 `frontend/`）与 Windows 11 x64（Tauri 2 + 纯 Rust `karto-core` + 零打包前端 `windows/`）共享 [design/tokens.json](design/tokens.json)，自动生成 Swift / Rust / CSS Token，支持键盘与手柄导航。
+- **独立品牌与数据隔离**：全链路使用 `io.github.wufulin.karto.*`、独立数据目录、私有签名密钥（D-004 强制备份门禁）与锁保护的 `FreeSpaceView` 空间清理，不触碰 NX2Apple / S2Arm / DroidPlay 的任何数据。
 - **跨端存档互通**：支持 Mac ↔ Android ↔ Windows 11（`droidplay-x64` 四端同源 `DM_SAVE`）的便携 ZIP 双向迁移、覆盖前预览与自动 `pre-restore` 回滚快照。
 
 ---
@@ -79,17 +79,17 @@ python3 tools/engine.py check
 
 ```bash
 swift test --package-path frontend
-swift run --package-path frontend CastNXApp
+swift run --package-path frontend KartoApp
 ```
 
 ### 3. Windows 11 x64 启动器（Windows `.exe` + 免 JDK Android APK）
 
 ```powershell
-# 一键运行全部验证门禁并构建 castnx-win.exe
+# 一键运行全部验证门禁并构建 karto-win.exe
 powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1
 
 # 或单独运行纯 Rust 核心层测试
-cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli
+cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 ```
 
 ### 4. 仓库门禁与离线 UI 原型
@@ -111,7 +111,7 @@ open docs/ui-preview/index.html
 | [02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 界面与交互规范（暗色主机风格 + 设计 Token） |
 | [03-implementation-plan.md](docs/03-implementation-plan.md) | 分阶段计划与决策闸门 |
 | [04-windows-spec.md](docs/04-windows-spec.md) | Windows 11 x64 方案总览：droidplay x64 四端同源宿主与单作特调 |
-| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-012） |
+| [05-decision-log.md](docs/05-decision-log.md) | 决策记录（D-001 ～ D-013） |
 | [06-windows-w1-design.md](docs/06-windows-w1-design.md) · [07-windows-w2-x64-host-design.md](docs/07-windows-w2-x64-host-design.md) | Windows 启动器（Tauri 2）与 `droidplay-x64`（dynarmic）详细设计 |
 | [reviews/](docs/reviews/phase-w0-benchmark-report.md) | 全阶段实机报告：[Spike](docs/reviews/phase-s-spike-report.md) · [Gate G2](docs/reviews/gate-g2-acceptance-report.md) · [P2](docs/reviews/phase-p2-verification-report.md) · [Phase I](docs/reviews/phase-i-ios-shell-report.md) · [W0](docs/reviews/phase-w0-benchmark-report.md) · [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
 
@@ -119,7 +119,7 @@ open docs/ui-preview/index.html
 
 ## 六、路线图
 
-- [x] **D 决策收尾**：定名 CastNX（D-007），仓库改名与品牌隔离规范
+- [x] **D 决策收尾**：定名 Karto（D-013；前身 CastNX / D-007），全仓标识与品牌隔离规范
 - [x] **S Spike（闸门 G1）**：Find X10 + Mac 8/8 项跑通 `droidplay-core` 并向上游回馈 PR #564 / #565
 - [x] **P0 引擎与前端基线**：锁版本补丁队列、`build-seeds`、包名/密钥/`DM_SAVE` 隔离、四层 SwiftPM 底座
 - [x] **P1 MVP 启动器（`v0.1.0`）**：Home、出包页、D-004 密钥强制备份、空间预检、进度页与 adb 安装（闸门 G2 通过）
