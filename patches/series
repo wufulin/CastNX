@@ -16,3 +16,4 @@ windows_x64/0002-host-add-DM_X64-JIT-bridge-constructor-registration-.patch
 windows_x64/0003-gfx_vk-add-Win32-surface-discrete-GPU-selection-and-.patch
 windows_x64/0004-windows_x64-add-dynarmic-JIT-host-Win32-Vulkan-front.patch
 windows_x64/0005-scripts-add-build_windows_x64_from_nsp.py-packer-for.patch
+windows_x64/0006-fonts-prefer-hinted-cjk-shared-font-and-default-dm-l.patch
