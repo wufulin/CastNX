@@ -1,6 +1,6 @@
 # 工程协作指南（AGENTS.md）
 
-这个项目叫 **CastNX**（曾用名 OmniNX），要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，当前处于**设计阶段**。注意：它和 NiklasCFW 的 Switch 整合包 OmniNX 是两回事，新增的文档和代码一律使用 **CastNX**。
+这个项目叫 **CastNX**（曾用名 OmniNX），要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，已完成四端首轮闭环并发布 **`v0.5.0`**（28/28 里程碑达成，按 [D-011](docs/05-decision-log.md) 收敛 Windows 通用引擎为四端同源 `droidplay-x64`）。注意：它和 NiklasCFW 的 Switch 整合包 OmniNX 是两回事，新增的文档和代码一律使用 **CastNX**。
 
 ## 1. 动手前必读
 
@@ -14,8 +14,8 @@
 
 ### 引擎与依赖
 
-- ARM64 三端的引擎是**锁定版本的 droidplay-core + 补丁队列**。不要在本仓库里重写引擎已有的能力；能回馈上游的修复，优先提交给上游。
-- Windows x64 端只能重编译（x86 无法执行 ARM64）。引擎候选和边界见 04 文档。
+- ARM64 三端与 Windows 四端同源通用引擎底座都是**锁定版本的 droidplay-core + 补丁队列**（`patches/`，含 `patches/windows_x64/`）。不要在本仓库里重写引擎已有的能力；能回馈上游的修复，优先提交给上游。
+- Windows x64 端只能重编译（x86 无法执行 ARM64）。按 [D-010 / D-011](docs/05-decision-log.md)，Windows 通用引擎收敛为 `droidplay-x64`（`dynarmic` JIT，0BSD + MIT），单作特调支持 `totk-pc-recomp` / `mkw-recomp`（MIT）；早期候选 `kirikae` 已彻底退役移除。引擎边界见 04 文档。
 
 ### 许可证（硬性要求）
 
@@ -31,8 +31,9 @@
 
 ### 前端
 
-- SwiftPM 四层结构：Core（只依赖 Foundation）→ Model（`@MainActor`，不 import SwiftUI 或 AppKit）→ Launcher（通用组件）→ App。上层可以依赖下面任意一层，反向依赖禁止。
-- `frontend/Sources` 下单个 `.swift` 文件不得超过 800 行（CI 会拦截）。
+- macOS 前端采用 SwiftPM 四层结构：Core（只依赖 Foundation）→ Model（`@MainActor`，不 import SwiftUI 或 AppKit）→ Launcher（通用组件）→ App。上层可以依赖下面任意一层，反向依赖禁止。
+- Windows 11 x64 启动器采用 Tauri 2 + 纯 Rust `windows/crates/castnx-core` + 零打包离线前端 `windows/ui/`（D-009），与 macOS 共用 [design/tokens.json](design/tokens.json)（由 `tools/gen_tokens.py` 零漂移生成）。
+- `frontend/Sources` 下单个 `.swift` 文件与 `windows/` 下单个 `.rs` 文件均不得超过 800 行（CI 会拦截）。
 
 ### 交互
 
@@ -47,7 +48,8 @@
 
 ## 3. 验证门禁（声称完成之前必须全部通过）
 
-- `python3 tools/ci_check.py`：检查必需文件、JSON、禁止提交的资产、品牌隔离、Swift 行数、文档断链和 Python 语法
-- P0 之后：`python3 tools/engine.py check`
-- P0 之后：`swift test --package-path frontend`
-- Android 打包落地之后：16 KB 对齐和包名派生字段的金样测试
+- `python3 -B tools/ci_check.py`：检查必需文件、JSON、禁止提交的资产、品牌隔离、Swift/Rust 行数、Token 零漂移、文档断链和 Python 语法
+- `python3 -B tools/engine.py check`：检查锁定提交与补丁队列（18 项补丁）干净应用
+- `python3 -B -m unittest discover -s tools/tests -v`：含 16 KB 对齐、包名派生字段、免 JDK APK、iOS 共享壳与跨端存档金样测试
+- `swift test --package-path frontend`：macOS SwiftPM 四层单元测试
+- `cargo test --manifest-path windows/Cargo.toml -p castnx-core -p castnx-core-cli`：Windows 跨平台 Rust 核心层单元测试

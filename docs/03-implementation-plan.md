@@ -1,7 +1,7 @@
 # 03 · 实施计划（MVP 优先，带决策闸门）
 
+> 状态：**全部 28 / 28 项任务已完成（2026-12-09 · `v0.5.0` 已发布）**，各阶段实机报告归档于 `docs/reviews/`；Windows 通用引擎已按 [D-011](05-decision-log.md) 收敛为四端同源 `droidplay-x64`。
 > 原则：**先验证可行性，再投入界面**；每个阶段都有可运行的交付物、验收标准，以及「不达标怎么办」。
-> 工期按单人兼职估算，**只是粗估**，Spike 结束后按实测重新排期。
 
 ## 1. 路线总览
 
@@ -25,9 +25,9 @@ flowchart LR
 | ID | 任务 | 完成标准 |
 |---|---|---|
 | D1 | 确定新品牌名（见 [05-decision-log.md](05-decision-log.md) D-007） | ✅ 已定为 CastNX |
-| D2 | 全仓替换品牌，把 GitHub 仓库改名为 `wufulin/CastNX` | ✅ 已完成，`python3 tools/ci_check.py` 通过，PR #1 待合并 |
+| D2 | 全仓替换品牌，把 GitHub 仓库改名为 `wufulin/CastNX` | ✅ 已完成，`python3 tools/ci_check.py` 通过，已合入 `main` |
 
-### S · Spike：在真机上验证路线 B′（1～2 周）
+### S · Spike：在真机上验证路线 B′（✅ 已完成 · 8/8 通过，见 [phase-s-spike-report.md](reviews/phase-s-spike-report.md)）
 
 完整清单见 [01-android-spec.md](01-android-spec.md) 第 6 节。要点如下：
 
@@ -42,7 +42,7 @@ flowchart LR
 
 **闸门 G1**：S2～S6 全部通过才进入 P0。任意一项两周内过不了，就回到决策记录重新评估。
 
-### P0 · 引擎与前端基线（1～2 周）
+### P0 · 引擎与前端基线（✅ 已完成 · 4/4 通过）
 
 | ID | 任务 | 关键落点 | 完成标准 |
 |---|---|---|---|
@@ -51,7 +51,7 @@ flowchart LR
 | P0.3 | 独立 APK 闭环补丁（落实 D-004）：扩展 `--game-apk` 支持 `adb install -r` 与外置 `.romfs` 推送（同哈希跳过）；`GameStart` 自动发现 `Android/media/<pkg>/` 下的 `.romfs`；暂停菜单增加 `[导出存档]` / `[导入存档]` | `patches/android/` | 超 2 GB 游戏推入手机后首启免手选 `.romfs`；不卸载即可导出存档到 `Android/media/<pkg>/export/` 并由 Mac 拉回 |
 | P0.4 | `BrandConfig` 单点配置 + NX2Apple `frontend/` 四层 SwiftPM 底座（Core / Model / Launcher / App）迁移 | `frontend/Sources/CastNXCore/BrandConfig.swift`、`tools/brand_config.py`、`frontend/` | `swift test` 通过；单文件均 `< 800` 行 |
 
-### P1 · MVP 启动器（3～4 周）
+### P1 · MVP 启动器（✅ 已完成 · 闸门 G2 通过，已发布 `v0.1.0`）
 
 规范见 [02-ui-ux-design-spec.md](02-ui-ux-design-spec.md)。
 
@@ -66,7 +66,7 @@ flowchart LR
 
 **闸门 G2**：在 Find X10 和 Mac 上，各有一款 2D 游戏和一款 3D 游戏能从拖入一路走到进局，且手机独立 APK 存档能成功导出备份到 Mac。达到后发布 MVP（v0.1.0）。
 
-### P2 · 打包精简与体验扩展（MVP 之后）
+### P2 · 打包精简与体验扩展（✅ 已完成 · 已发布 `v0.2.0`）
 
 | ID | 任务 |
 |---|---|
@@ -74,11 +74,11 @@ flowchart LR
 | P2.2 | 跨端存档互推中心界面与存储空间可视化清理（移植 S2Arm `FreeSpaceView`，存档行加锁） |
 | P2.3 | Mali 路径问题整理成最小复现 PR 提交给 droidplay-core |
 
-### W · Windows 11 x64（详见 [04-windows-spec.md](04-windows-spec.md)）
+### W · Windows 11 x64（✅ W0 / W1 / W2 / W3 全部完成 · 已发布 `v0.4.0`～`v0.5.0`，详见 [04-windows-spec.md](04-windows-spec.md)）
 
-W0 在 4060 游戏本上实测 → W1 Windows 启动器 MVP（kirikae + 特调引擎 + 出 Android APK）→ W2 参与 droidplay-core x64 宿主 → W3 存档互通。
+W0 在 4060 游戏本上实测（`totk-pc-recomp` 1.4.3 双 `.nsz` 与早期 `kirikae` 基准）→ W1 Windows 启动器 MVP（Tauri 2 + Rust，免 Mac/JDK 双端出包）→ W2 `droidplay-core` x64 四端同源宿主（`dynarmic` + Vulkan + WASAPI）→ W3 Mac ↔ Win11 跨端存档双向迁移验收；随后按 [D-011](05-decision-log.md) 彻底退役 `kirikae`，收敛为 **`droidplay-x64`（四端同源默认通用）+ 单作特调**。
 
-### I · iOS（后续）
+### I · iOS（✅ 已完成 · 已发布 `v0.3.0`，见 [phase-i-ios-shell-report.md](reviews/phase-i-ios-shell-report.md)）
 
 复用 NX2Apple 的 ShellInstall 和 DeviceControl，以 iOS 26 为下限。
 
