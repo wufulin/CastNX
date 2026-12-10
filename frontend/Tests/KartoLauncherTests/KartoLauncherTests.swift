@@ -16,8 +16,24 @@ final class KartoLauncherTests: XCTestCase {
     }
 
     func testBundledBrandLogoAndDockIconLoad() {
-        XCTAssertNotNil(KartoBrandAssets.topBarLogoImage, "KartoLogo.png must load from Bundle.module")
-        XCTAssertNotNil(KartoBrandAssets.dockIconImage, "KartoDockIcon.png must load from Bundle.module")
+        XCTAssertNotNil(KartoBrandAssets.topBarLogoImage, "KartoLogo.png must load from KartoLauncherResources.bundle")
+        XCTAssertNotNil(KartoBrandAssets.dockIconImage, "KartoDockIcon.png must load from KartoLauncherResources.bundle")
+    }
+
+    func testResourceBundleResolvesFromMacOSAppContentsResources() throws {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("karto-bundle-lookup-\(UUID().uuidString)", isDirectory: true)
+        let resourcesDir = tmp.appendingPathComponent("Karto.app/Contents/Resources", isDirectory: true)
+        let fakeBundle = resourcesDir.appendingPathComponent(KartoLauncherResources.bundleName, isDirectory: true)
+        try FileManager.default.createDirectory(at: fakeBundle, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try Data("ok".utf8).write(to: fakeBundle.appendingPathComponent("marker.txt"))
+
+        let resolved = KartoLauncherResources.resolveResourceBundle(searchRoots: [
+            tmp.appendingPathComponent("Karto.app", isDirectory: true),
+            resourcesDir,
+        ])
+        XCTAssertEqual(resolved?.bundleURL.standardizedFileURL, fakeBundle.standardizedFileURL)
     }
 
     func testThemeMetricsMatchDesignTokens() {

@@ -7,6 +7,46 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 
+/// Resolves `Karto_KartoLauncher.bundle` safely across packaged macOS `.app` bundles
+/// (`Contents/Resources/`), `swift run` builds, and `swift test` bundles without triggering
+/// SwiftPM's hardcoded build-path `fatalError` when running from a relocatable `.app`.
+public enum KartoLauncherResources {
+    private final class BundleToken {}
+    public static let bundleName = "Karto_KartoLauncher.bundle"
+
+    public static let bundle: Bundle = {
+        var candidates: [URL] = []
+        if let resourceURL = Bundle.main.resourceURL {
+            candidates.append(resourceURL)
+        }
+        candidates.append(Bundle.main.bundleURL)
+        if let execDir = Bundle.main.executableURL?.deletingLastPathComponent() {
+            candidates.append(execDir)
+        }
+        let classBundle = Bundle(for: BundleToken.self)
+        if let classResURL = classBundle.resourceURL {
+            candidates.append(classResURL)
+        }
+        candidates.append(classBundle.bundleURL)
+        candidates.append(classBundle.bundleURL.deletingLastPathComponent())
+
+        if let found = resolveResourceBundle(searchRoots: candidates) {
+            return found
+        }
+        return Bundle.module
+    }()
+
+    public static func resolveResourceBundle(searchRoots: [URL]) -> Bundle? {
+        for root in searchRoots {
+            let candidate = root.appendingPathComponent(bundleName, isDirectory: true)
+            if let loaded = Bundle(url: candidate) {
+                return loaded
+            }
+        }
+        return nil
+    }
+}
+
 /// Loads Karto's bundled visual identity assets (`KartoLogo.png` & `KartoDockIcon.png`).
 public enum KartoBrandAssets {
     public static var topBarLogoImage: NSImage? {
@@ -18,8 +58,9 @@ public enum KartoBrandAssets {
     }
 
     private static func loadBundledImage(named resource: String) -> NSImage? {
-        let url = Bundle.module.url(forResource: resource, withExtension: "png", subdirectory: "Brand")
-            ?? Bundle.module.url(forResource: resource, withExtension: "png")
+        let bundle = KartoLauncherResources.bundle
+        let url = bundle.url(forResource: resource, withExtension: "png", subdirectory: "Brand")
+            ?? bundle.url(forResource: resource, withExtension: "png")
         guard let url else { return nil }
         return NSImage(contentsOf: url)
     }
