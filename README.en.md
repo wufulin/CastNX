@@ -43,10 +43,10 @@ Karto is an offline, zero-telemetry desktop workbench for developers and users w
 
 ### 1. Download Prebuilt Launcher (Recommended)
 
-Download the launcher archive for your desktop OS from **[GitHub Releases](https://github.com/wufulin/Karto/releases)**:
+Download the launcher installer for your desktop OS from **[GitHub Releases](https://github.com/wufulin/Karto/releases)**:
 
-- **macOS (Apple Silicon, macOS 14+):** `Karto-<version>-macos-arm64*.zip`
-- **Windows 11 x64:** `Karto-<version>-windows-x64*.zip` (requires built-in WebView2 Runtime; Windows on Arm is not supported)
+- **macOS (Apple Silicon, macOS 14+):** `Karto-<version>-macos-arm64*.dmg` (open and drag `Karto.app` to `Applications`)
+- **Windows 11 x64:** `Karto-<version>-windows-x64-setup*.exe` (NSIS installer) or `Karto-<version>-windows-x64*.msi` (requires built-in WebView2 Runtime; Windows on Arm is not supported)
 
 Each release ships **only the launcher binary** plus license files (`LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES.md`), accompanied by `SHA256SUMS.txt` and an SPDX 2.3 JSON SBOM. Verify downloads with:
 

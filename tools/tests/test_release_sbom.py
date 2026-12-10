@@ -42,8 +42,12 @@ class ReleaseSbomTests(unittest.TestCase):
     def test_spdx_document_includes_artifacts_swift_cargo_and_upstreams(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
-            fake_zip = tmp_dir / "Karto-0.6.0-macos-arm64-unsigned.zip"
-            fake_zip.write_bytes(b"karto-release-archive")
+            fake_dmg = tmp_dir / "Karto-0.6.0-macos-arm64-unsigned.dmg"
+            fake_dmg.write_bytes(b"karto-macos-dmg-installer")
+            fake_exe = tmp_dir / "Karto-0.6.0-windows-x64-setup-unsigned.exe"
+            fake_exe.write_bytes(b"karto-windows-nsis-installer")
+            fake_msi = tmp_dir / "Karto-0.6.0-windows-x64-unsigned.msi"
+            fake_msi.write_bytes(b"karto-windows-msi-installer")
             out_path = tmp_dir / "sbom.spdx.json"
 
             rc = rel_sbom.main(
@@ -69,17 +73,19 @@ class ReleaseSbomTests(unittest.TestCase):
 
             names = {pkg["name"] for pkg in doc["packages"]}
             self.assertIn("Karto", names)
-            self.assertIn(fake_zip.name, names)
+            for fake in (fake_dmg, fake_exe, fake_msi):
+                self.assertIn(fake.name, names)
             self.assertIn("KartoCore", names)
             self.assertIn("KartoApp", names)
             self.assertIn("karto-core", names)
             self.assertIn("tauri", names)
 
-            artifact_pkg = next(pkg for pkg in doc["packages"] if pkg["name"] == fake_zip.name)
-            self.assertEqual(
-                artifact_pkg["checksums"][0]["checksumValue"],
-                rel_sbom.sha256_file(fake_zip),
-            )
+            for fake in (fake_dmg, fake_exe, fake_msi):
+                artifact_pkg = next(pkg for pkg in doc["packages"] if pkg["name"] == fake.name)
+                self.assertEqual(
+                    artifact_pkg["checksums"][0]["checksumValue"],
+                    rel_sbom.sha256_file(fake),
+                )
 
 
 if __name__ == "__main__":

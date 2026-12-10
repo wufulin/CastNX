@@ -82,11 +82,11 @@ jobs:
         run: cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 
   # ==========================================================================
-  # Stage 2: Build Desktop Launcher Binaries (Signed if secrets present, else unsigned)
+  # Stage 2: Build Desktop Installers (Signed if secrets present, else unsigned)
   # ==========================================================================
 
   build-macos:
-    name: "Build macOS Launcher (.app)"
+    name: "Build macOS Installer (.dmg)"
     needs: [gate-repo, gate-engine-tests, gate-macos-swift, gate-windows-rust]
     runs-on: macos-15
     steps:
@@ -183,9 +183,10 @@ jobs:
             cp "$f" "${STAGE}/$f"
           done
 
-      - name: Sign & optionally notarize Karto.app (falls back to unsigned if secrets absent)
+      - name: Sign Karto.app, build .dmg installer & optionally notarize
         id: sign
         env:
+          VERSION: ${{ steps.meta.outputs.version }}
           CERT_P12_B64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           CERT_PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
           SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
@@ -194,7 +195,10 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -euo pipefail
-          APP="dist/stage/Karto.app"
+          STAGE="dist/stage"
+          APP="${STAGE}/Karto.app"
+          mkdir -p dist/out dist/meta
+
           if [ -n "${CERT_P12_B64}" ] && [ -n "${CERT_PASS}" ] && [ -n "${SIGN_IDENTITY}" ]; then
             KEYCHAIN_PATH="${RUNNER_TEMP}/karto-signing.keychain-db"
             KEYCHAIN_PASS="$(openssl rand -base64 24)"
@@ -210,55 +214,47 @@ jobs:
 
             codesign --force --deep --options runtime --timestamp --sign "${SIGN_IDENTITY}" "${APP}"
             codesign --verify --deep --strict --verbose=2 "${APP}"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "suffix=" >> "$GITHUB_OUTPUT"
+            SIGNED="true"
+            SUFFIX=""
+          else
+            # Ad-hoc signature keeps arm64 Mach-O runnable when user explicitly allows unsigned builds
+            codesign --force --deep --sign - "${APP}"
+            SIGNED="false"
+            SUFFIX="-unsigned"
+          fi
 
+          # Audit staging folder before adding /Applications symlink
+          python3 -B tools/generate_release_sbom.py audit-bundle --dir "${STAGE}"
+
+          # Build compressed drag-to-Applications macOS DMG installer
+          ln -s /Applications "${STAGE}/Applications"
+          DMG="Karto-${VERSION}-macos-arm64${SUFFIX}.dmg"
+          hdiutil create \
+            -volname "Karto ${VERSION}" \
+            -srcfolder "${STAGE}" \
+            -ov \
+            -format UDZO \
+            "dist/out/${DMG}"
+
+          NOTARIZED="false"
+          if [ "${SIGNED}" = "true" ]; then
+            codesign --force --timestamp --sign "${SIGN_IDENTITY}" "dist/out/${DMG}"
             if [ -n "${APPLE_ID}" ] && [ -n "${APPLE_TEAM_ID}" ] && [ -n "${APPLE_APP_PASSWORD}" ]; then
-              NOTARY_ZIP="${RUNNER_TEMP}/karto-notary.zip"
-              ditto -c -k --keepParent "${APP}" "${NOTARY_ZIP}"
-              xcrun notarytool submit "${NOTARY_ZIP}" \
+              xcrun notarytool submit "dist/out/${DMG}" \
                 --apple-id "${APPLE_ID}" \
                 --team-id "${APPLE_TEAM_ID}" \
                 --password "${APPLE_APP_PASSWORD}" \
                 --wait
-              xcrun stapler staple "${APP}"
-              echo "notarized=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "notarized=false" >> "$GITHUB_OUTPUT"
+              xcrun stapler staple "dist/out/${DMG}"
+              NOTARIZED="true"
             fi
-          else
-            # Ad-hoc signature keeps arm64 Mach-O runnable when user explicitly allows unsigned builds
-            codesign --force --deep --sign - "${APP}"
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "notarized=false" >> "$GITHUB_OUTPUT"
-            echo "suffix=-unsigned" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Clean up temporary macOS signing keychain
-        if: always()
-        run: |
-          rm -f "${RUNNER_TEMP}/karto-cert.p12" "${RUNNER_TEMP}/karto-notary.zip"
-          if [ -f "${RUNNER_TEMP}/karto-signing.keychain-db" ]; then
-            security delete-keychain "${RUNNER_TEMP}/karto-signing.keychain-db" || true
-          fi
-
-      - name: Audit macOS release staging bundle & archive
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          SUFFIX: ${{ steps.sign.outputs.suffix }}
-          SIGNED: ${{ steps.sign.outputs.signed }}
-          NOTARIZED: ${{ steps.sign.outputs.notarized }}
-        run: |
-          set -euo pipefail
-          python3 -B tools/generate_release_sbom.py audit-bundle --dir dist/stage
-          mkdir -p dist/out dist/meta
-          ARCHIVE="Karto-${VERSION}-macos-arm64${SUFFIX}.zip"
-          ditto -c -k dist/stage "dist/out/${ARCHIVE}"
-          ARCHIVE="${ARCHIVE}" python3 -B - <<'PY'
+          DMG="${DMG}" SIGNED="${SIGNED}" NOTARIZED="${NOTARIZED}" python3 -B - <<'PY'
           import json, os
           meta = {
               "platform": "macos-arm64",
-              "artifact": os.environ["ARCHIVE"],
+              "artifact": os.environ["DMG"],
               "signed": os.environ["SIGNED"] == "true",
               "notarized": os.environ["NOTARIZED"] == "true",
           }
@@ -266,17 +262,25 @@ jobs:
               json.dump(meta, fh, indent=2)
           PY
 
-      - name: Upload macOS release artifact
+      - name: Clean up temporary macOS signing keychain
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/karto-cert.p12"
+          if [ -f "${RUNNER_TEMP}/karto-signing.keychain-db" ]; then
+            security delete-keychain "${RUNNER_TEMP}/karto-signing.keychain-db" || true
+          fi
+
+      - name: Upload macOS DMG installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: karto-macos-release
           path: |
-            dist/out/*.zip
+            dist/out/*.dmg
             dist/meta/macos.json
           if-no-files-found: error
 
   build-windows:
-    name: "Build Windows 11 x64 Launcher (.exe)"
+    name: "Build Windows 11 x64 Installers (NSIS .exe & .msi)"
     needs: [gate-repo, gate-engine-tests, gate-macos-swift, gate-windows-rust]
     runs-on: windows-latest
     steps:
@@ -300,34 +304,43 @@ jobs:
           $version = $tag -replace '^v', ''
           $safeVersion = ($version -replace '[^A-Za-z0-9._-]+', '-').Trim('-')
           if (-not $safeVersion) { $safeVersion = "0.0.0-dev" }
+          if ($version -match '^(\d+\.\d+\.\d+)') {
+            $semver = $Matches[1]
+          } else {
+            $semver = "0.0.0"
+          }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "version=$safeVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "semver=$semver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Build Karto Windows 11 x64 launcher (release)
+      - name: Audit Windows UI & license files prior to bundling
         shell: pwsh
-        run: cargo build --release --manifest-path windows\Cargo.toml -p karto-win
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\audit | Out-Null
+          Copy-Item "windows\ui" "dist\audit\ui" -Recurse -Force
+          foreach ($f in @("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
+            Copy-Item $f "dist\audit\$f" -Force
+          }
+          python -B tools\generate_release_sbom.py audit-bundle --dir dist\audit
+          if ($LASTEXITCODE -ne 0) { throw "Pre-bundle hygiene audit failed." }
 
-      - name: Assemble Windows portable package & license files
+      - name: Build Windows NSIS (.exe) & WiX (.msi) installers with Tauri 2
         shell: pwsh
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
+          SEMVER: ${{ steps.meta.outputs.semver }}
         run: |
-          $stageRoot = "dist\stage\Karto-$($env:VERSION)-windows-x64"
-          New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
-          Copy-Item "windows\target\release\karto-win.exe" "$stageRoot\karto-win.exe" -Force
-          foreach ($f in @("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
-            Copy-Item $f "$stageRoot\$f" -Force
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $overridePath = (Resolve-Path "dist").Path + "\tauri-release-override.json"
+          @{ version = $env:SEMVER } | ConvertTo-Json | Set-Content -Path $overridePath -Encoding utf8
+          Push-Location windows\src-tauri
+          try {
+            npx --yes @tauri-apps/cli@2 build --bundles nsis,msi --config $overridePath
+            if ($LASTEXITCODE -ne 0) { throw "Tauri installer build failed with exit code $LASTEXITCODE" }
+          } finally {
+            Pop-Location
           }
-          @(
-            "Karto $($env:VERSION) — Windows 11 x64 Portable Launcher"
-            ""
-            "- Requires Windows 11 x64 with Microsoft Edge WebView2 Runtime (Windows on Arm is not supported)."
-            "- Pure open-source, non-commercial BYOG launcher (MIT License)."
-            "- Locally built game packages are strictly for personal use only; never share them."
-            "- See LICENSE, NOTICE, and THIRD_PARTY_LICENSES.md included in this folder."
-          ) | Set-Content -Path "$stageRoot\README-PORTABLE.txt" -Encoding utf8
 
-      - name: Sign karto-win.exe if certificate secrets are configured
+      - name: Collect & optionally Authenticode-sign Windows installers
         id: sign
         shell: pwsh
         env:
@@ -335,8 +348,24 @@ jobs:
           CERT_PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           CERT_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          $exe = "dist\stage\Karto-$($env:VERSION)-windows-x64\karto-win.exe"
-          if ($env:CERT_PFX_B64 -and $env:CERT_PASS) {
+          New-Item -ItemType Directory -Force -Path dist\out, dist\meta | Out-Null
+          $nsisSrc = Get-ChildItem "windows\target\release\bundle\nsis\*.exe" | Select-Object -First 1
+          $msiSrc  = Get-ChildItem "windows\target\release\bundle\msi\*.msi"  | Select-Object -First 1
+          if (-not $nsisSrc) { throw "NSIS setup .exe installer not found." }
+          if (-not $msiSrc)  { throw "WiX .msi installer not found." }
+
+          $hasCert = [bool]($env:CERT_PFX_B64 -and $env:CERT_PASS)
+          $suffix = if ($hasCert) { "" } else { "-unsigned" }
+
+          $nsisName = "Karto-$($env:VERSION)-windows-x64-setup$($suffix).exe"
+          $msiName  = "Karto-$($env:VERSION)-windows-x64$($suffix).msi"
+          $nsisOut  = "dist\out\$nsisName"
+          $msiOut   = "dist\out\$msiName"
+
+          Copy-Item $nsisSrc.FullName $nsisOut -Force
+          Copy-Item $msiSrc.FullName  $msiOut  -Force
+
+          if ($hasCert) {
             $pfxPath = Join-Path $env:RUNNER_TEMP "karto-win-cert.pfx"
             [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CERT_PFX_B64))
             $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
@@ -344,16 +373,21 @@ jobs:
             if (-not $signtool) {
               throw "signtool.exe not found on Windows runner."
             }
-            & $signtool sign /f $pfxPath /p $env:CERT_PASS /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $exe
-            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
-            & $signtool verify /pa $exe
-            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed with exit code $LASTEXITCODE" }
-            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "suffix=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          } else {
-            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-            "suffix=-unsigned" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            foreach ($target in @($nsisOut, $msiOut)) {
+              & $signtool sign /f $pfxPath /p $env:CERT_PASS /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $target
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed for $target (exit $LASTEXITCODE)" }
+              & $signtool verify /pa $target
+              if ($LASTEXITCODE -ne 0) { throw "signtool verify failed for $target (exit $LASTEXITCODE)" }
+            }
           }
+
+          $meta = @{
+            platform  = "windows-x64"
+            nsis      = $nsisName
+            msi       = $msiName
+            signed    = $hasCert
+          } | ConvertTo-Json
+          Set-Content -Path "dist\meta\windows.json" -Value $meta -Encoding utf8
 
       - name: Clean up temporary Windows signing certificate
         if: always()
@@ -362,31 +396,13 @@ jobs:
           $pfxPath = Join-Path $env:RUNNER_TEMP "karto-win-cert.pfx"
           if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
 
-      - name: Audit Windows release staging bundle & archive
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          SUFFIX: ${{ steps.sign.outputs.suffix }}
-          SIGNED: ${{ steps.sign.outputs.signed }}
-        run: |
-          python -B tools\generate_release_sbom.py audit-bundle --dir dist\stage
-          if ($LASTEXITCODE -ne 0) { throw "Bundle hygiene audit failed." }
-          New-Item -ItemType Directory -Force -Path dist\out, dist\meta | Out-Null
-          $archive = "Karto-$($env:VERSION)-windows-x64$($env:SUFFIX).zip"
-          Compress-Archive -Path "dist\stage\Karto-$($env:VERSION)-windows-x64" -DestinationPath "dist\out\$archive" -Force
-          $meta = @{
-            platform = "windows-x64"
-            artifact = $archive
-            signed   = ($env:SIGNED -eq "true")
-          } | ConvertTo-Json
-          Set-Content -Path "dist\meta\windows.json" -Value $meta -Encoding utf8
-
-      - name: Upload Windows release artifact
+      - name: Upload Windows installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: karto-windows-release
           path: |
-            dist/out/*.zip
+            dist/out/*.exe
+            dist/out/*.msi
             dist/meta/windows.json
           if-no-files-found: error
 
@@ -409,12 +425,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download built launcher artifacts
+      - name: Download built installer artifacts
         uses: actions/download-artifact@v4
         with:
           path: downloaded
 
-      - name: Resolve release tag & collect archives
+      - name: Resolve release tag & collect installers
         id: prep
         env:
           INPUT_TAG: ${{ inputs.tag }}
@@ -424,8 +440,9 @@ jobs:
           VERSION="${TAG#v}"
           SAFE_VERSION="$(printf '%s' "$VERSION" | tr -cs 'A-Za-z0-9._-' '-')"
           mkdir -p release-assets release-meta
-          find downloaded -type f -name '*.zip' -exec cp {} release-assets/ \;
+          find downloaded -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -exec cp {} release-assets/ \;
           find downloaded -type f -name '*.json' -exec cp {} release-meta/ \;
+          ls -lh release-assets
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${SAFE_VERSION}" >> "$GITHUB_OUTPUT"
 
@@ -445,7 +462,8 @@ jobs:
 
           (
             cd release-assets
-            LC_ALL=C sha256sum *.zip *.spdx.json > SHA256SUMS.txt
+            shopt -s nullglob
+            LC_ALL=C sha256sum *.dmg *.exe *.msi *.spdx.json > SHA256SUMS.txt
           )
           cat release-assets/SHA256SUMS.txt
 
@@ -474,7 +492,7 @@ jobs:
           if not mac.get("signed") or not win.get("signed"):
               unsigned_note = (
                   "\n> [!NOTE]\n"
-                  "> One or more archives in this draft are **unsigned** (`-unsigned`) because code-signing "
+                  "> One or more installers in this draft are **unsigned** (`-unsigned`) because code-signing "
                   "certificates were not configured for this run. On macOS / Windows, OS Gatekeeper or "
                   "SmartScreen may require manual confirmation on first launch.\n"
               )
@@ -484,19 +502,20 @@ jobs:
 
               > [!IMPORTANT]
               > **BYOG & Personal Use Only（自备资产 · 仅限自用）**
-              > - This release distributes **only the Karto desktop launcher** (MIT License) together with `LICENSE`, `NOTICE`, and `THIRD_PARTY_LICENSES.md`.
+              > - This release distributes **only the Karto desktop launcher installers** (MIT License) together with `LICENSE`, `NOTICE`, and `THIRD_PARTY_LICENSES.md`.
               > - It contains **no games, firmware, decryption keys, or derived binaries**.
               > - Any `.app`, `.apk`, or `.exe` packages you build locally from your own dumped console files are **strictly for personal use only — never share or redistribute them**.
               > - Karto is a non-commercial open-source project and is **not affiliated with Nintendo**.
           """)
           body = textwrap.dedent(f"""\
 
-              ## Included Artifacts
+              ## Included Installers & Verification Files
 
-              | Platform | Archive | Signing Status |
+              | Platform | File | Signing Status |
               |---|---|---|
               | macOS (Apple Silicon, macOS 14+) | `{mac["artifact"]}` | {mac_status} |
-              | Windows 11 x64 (no WoA) | `{win["artifact"]}` | {win_status} |
+              | Windows 11 x64 — NSIS Installer | `{win["nsis"]}` | {win_status} |
+              | Windows 11 x64 — MSI Installer | `{win["msi"]}` | {win_status} |
               | Software Bill of Materials | `Karto-{version}-sbom.spdx.json` | SPDX 2.3 JSON |
               | Checksums | `SHA256SUMS.txt` | SHA-256 |
 

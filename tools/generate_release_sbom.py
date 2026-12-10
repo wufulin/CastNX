@@ -340,13 +340,16 @@ def cmd_audit_bundle(args: argparse.Namespace) -> int:
     return 0
 
 
+RELEASE_ARTIFACT_EXTS = {".dmg", ".exe", ".msi", ".zip", ".tar", ".gz"}
+
+
 def cmd_sbom(args: argparse.Namespace) -> int:
     artifacts: list[Path] = [Path(p).resolve() for p in (args.artifact or [])]
     if args.artifacts_dir:
         adir = Path(args.artifacts_dir).resolve()
         if adir.is_dir():
             for child in sorted(adir.iterdir()):
-                if child.is_file() and child.suffix.lower() in {".zip", ".tar", ".gz", ".dmg", ".msi"}:
+                if child.is_file() and child.suffix.lower() in RELEASE_ARTIFACT_EXTS:
                     artifacts.append(child)
 
     doc = build_spdx_document(
