@@ -47,7 +47,7 @@ flowchart LR
 | ID | 任务 | 关键落点 | 完成标准 |
 |---|---|---|---|
 | P0.1 | `tools/engine.py`：基于 NX2Apple 改造，`.upstream-ref` 指向 droidplay-core，并迁移 `build-seeds` 补丁 | `tools/engine.py`、`.upstream-ref`、`patches/series` | `engine.py sync` 和 `engine.py check` 通过 |
-| P0.2 | 品牌与包名隔离补丁：`io.github.wufulin.karto.*`（含 Manifest 派生权限/Provider）、私有签名密钥路径、`DM_SAVE` 存档路径 | `patches/brand/` | 本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 可同机共存且通过 16 KB 对齐检查 |
+| P0.2 | 品牌与包名隔离补丁：`app.karto.*`（含 Manifest 派生权限/Provider）、私有签名密钥路径、`DM_SAVE` 存档路径 | `patches/brand/` | 本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 可同机共存且通过 16 KB 对齐检查 |
 | P0.3 | 独立 APK 闭环补丁（落实 D-004）：扩展 `--game-apk` 支持 `adb install -r` 与外置 `.romfs` 推送（同哈希跳过）；`GameStart` 自动发现 `Android/media/<pkg>/` 下的 `.romfs`；暂停菜单增加 `[导出存档]` / `[导入存档]` | `patches/android/` | 超 2 GB 游戏推入手机后首启免手选 `.romfs`；不卸载即可导出存档到 `Android/media/<pkg>/export/` 并由 Mac 拉回 |
 | P0.4 | `BrandConfig` 单点配置 + NX2Apple `frontend/` 四层 SwiftPM 底座（Core / Model / Launcher / App）迁移 | `frontend/Sources/KartoCore/BrandConfig.swift`、`tools/brand_config.py`、`frontend/` | `swift test` 通过；单文件均 `< 800` 行 |
 

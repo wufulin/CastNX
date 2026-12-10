@@ -102,7 +102,7 @@ final class PhaseP1ModelTests: XCTestCase {
 
         let paths = KartoPaths(root: tmp.appendingPathComponent("data", isDirectory: true))
         let runner = MockModelCommandRunner { _, args in
-            if args.contains("ls -1 /sdcard/Android/media/io.github.wufulin.karto.game.t0100a3501946e000/export 2>/dev/null") {
+            if args.contains("ls -1 /sdcard/Android/media/app.karto.game.t0100a3501946e000/export 2>/dev/null") {
                 return CommandResult(exitCode: 0, stdout: "latest.zip\n", stderr: "")
             }
             if args.contains("pull"), let dst = args.last {

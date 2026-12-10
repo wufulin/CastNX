@@ -14,19 +14,19 @@ final class KartoCoreTests: XCTestCase {
 
     func testBrandConfigIdentifiers() throws {
         XCTAssertEqual(BrandConfig.appName, "Karto")
-        XCTAssertEqual(BrandConfig.reverseDomain, "io.github.wufulin.karto")
-        XCTAssertEqual(BrandConfig.macLauncherBundleID, "io.github.wufulin.karto.mac")
+        XCTAssertEqual(BrandConfig.reverseDomain, "app.karto")
+        XCTAssertEqual(BrandConfig.macLauncherBundleID, "app.karto.mac")
         XCTAssertEqual(
             try BrandConfig.androidGamePackage(for: "0100A3501946E000"),
-            "io.github.wufulin.karto.game.t0100a3501946e000"
+            "app.karto.game.t0100a3501946e000"
         )
         XCTAssertEqual(
             try BrandConfig.macGameBundleID(for: "0100a3501946e000"),
-            "io.github.wufulin.karto.macgame.0100a3501946e000"
+            "app.karto.macgame.0100a3501946e000"
         )
         XCTAssertEqual(
             try BrandConfig.iosGameBundleID(for: "0100A3501946E000"),
-            "io.github.wufulin.karto.iosgame.0100a3501946e000"
+            "app.karto.iosgame.0100a3501946e000"
         )
         XCTAssertThrowsError(try BrandConfig.normalizeTitleID("invalid"))
         XCTAssertThrowsError(try BrandConfig.normalizeTitleID("0100A3501946E00"))

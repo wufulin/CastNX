@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Karto"
-REVERSE_DOMAIN = "io.github.wufulin.karto"
+REVERSE_DOMAIN = "app.karto"
 
 MAC_LAUNCHER_BUNDLE_ID = f"{REVERSE_DOMAIN}.mac"
 MAC_GAME_BUNDLE_PREFIX = f"{REVERSE_DOMAIN}.macgame."
@@ -46,17 +46,17 @@ def normalize_title_id(title_id: str) -> str:
 
 
 def android_game_package(title_id: str) -> str:
-    """Return `io.github.wufulin.karto.game.t<tid16_lower>`."""
+    """Return `app.karto.game.t<tid16_lower>`."""
     return f"{ANDROID_GAME_PACKAGE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 
 def mac_game_bundle_id(title_id: str) -> str:
-    """Return `io.github.wufulin.karto.macgame.<tid16_lower>`."""
+    """Return `app.karto.macgame.<tid16_lower>`."""
     return f"{MAC_GAME_BUNDLE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 
 def ios_game_bundle_id(title_id: str) -> str:
-    """Return `io.github.wufulin.karto.iosgame.<tid16_lower>`."""
+    """Return `app.karto.iosgame.<tid16_lower>`."""
     return f"{IOS_GAME_BUNDLE_PREFIX}{normalize_title_id(title_id).lower()}"
 
 

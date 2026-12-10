@@ -1,6 +1,6 @@
 # 工程协作指南（AGENTS.md）
 
-这个项目叫 **Karto**（曾用名 CastNX / OmniNX），要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，已完成四端首轮闭环并发布 **`v0.5.0`**（28/28 里程碑达成，按 [D-011](docs/05-decision-log.md) 收敛 Windows 通用引擎为四端同源 `droidplay-x64`）。注意：它和 NiklasCFW 的 Switch 整合包 OmniNX 是两回事，新增的文档和代码一律使用 **Karto**（见 [D-013](docs/05-decision-log.md)）。
+这个项目叫 **Karto**，要把用户自己的 Switch 1 / Switch 2 游戏原生移植到 **macOS、iOS、Android 和 Windows 11 x64**，已完成四端首轮闭环并发布 **`v0.5.0`**（28/28 里程碑达成，按 [D-011](docs/05-decision-log.md) 收敛 Windows 通用引擎为四端同源 `droidplay-x64`）。新增的文档和代码一律使用 **Karto** 与 `app.karto`（见 [D-013 / D-015](docs/05-decision-log.md)）。
 
 ## 1. 动手前必读
 
@@ -25,7 +25,7 @@
 
 ### 品牌与数据隔离
 
-- 包名、Bundle ID、数据目录统一从 `BrandConfig.swift`、`windows/crates/karto-core/src/brand.rs` 和 `tools/brand_config.py` 读取，反向域名用 `io.github.wufulin.karto`。
+- 包名、Bundle ID、数据目录统一从 `BrandConfig.swift`、`windows/crates/karto-core/src/brand.rs` 和 `tools/brand_config.py` 读取，反向域名用 `app.karto`。
 - 禁止读写 NX2Apple、S2Arm、DroidPlay、nxnative 的数据目录和包名空间（具体路径见 00 文档第 4 节）。
 - 引擎的存档路径（`DM_SAVE`）必须改到本项目的数据根目录下。
 

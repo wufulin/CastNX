@@ -163,3 +163,9 @@
   - 新增 `.github/workflows/release.yml`（推送 `v*` tag 或手动触发），强制先通过 `AGENTS.md` 全部五项验证门禁后再构建桌面启动器；
   - 发布产物**仅包含启动器本体**（不预捆绑引擎构建物或任何游戏派生内容），随包附带 `LICENSE`、`NOTICE` 与 `THIRD_PARTY_LICENSES.md`，自动生成 `SHA256SUMS.txt` 与 SPDX 2.3 JSON SBOM，并默认输出为 **GitHub Draft Release** 供维护者复核后发布；
   - 当仓库配置了 Apple Developer ID / 公证或 Windows Authenticode 证书 Secrets 时自动完成签名；未配置证书时明确以 `-unsigned` 未签名草稿包发布，并在 Release Notes 中显式标注状态与「仅限自用」提示。
+
+## D-015 · 反向域名去个人化，统一切换为 `app.karto`（2026-12-10）
+
+- **背景**：D-013 延续了早期基于个人 GitHub 账号命名的反向域名 `io.github.wufulin.karto`。随着项目独立以 **Karto** 品牌对外发布，应用 Bundle ID 与 Android 包名不应包含个人姓名。
+- **结论**：全仓反向域名由 `io.github.wufulin.karto` 统一切换为 **`app.karto`**（涵盖 `app.karto.mac`、`app.karto.macgame.<tid16>`、`app.karto.shell`、`app.karto.iosgame.<tid16>`、`app.karto.android`、`app.karto.game.t<tid16>`、`app.karto.win`、`app.karto.wingame.<tid16>`），同步更新 `BrandConfig.swift`、`brand.rs`、`brand_config.py`、`patches/`、`ios-shell/`、`tauri.conf.json`、`.github/workflows/release.yml`、`CONTRIBUTING.md`、重编 `classes.dex` 与双语架构图，并在 `tools/ci_check.py` 中加入 `io.github.wufulin.karto` 防回流拦截。
+- **配套文档收敛**：精简 `README.md` / `README.en.md` / `AGENTS.md` / `docs/00-master-architecture.md` 中的历史曾用名声明及冗余底层实现表述，聚焦 Karto 自身产品能力。

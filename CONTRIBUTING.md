@@ -94,7 +94,7 @@ cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 
 ### 4. 代码架构与数据隔离
 
-- **品牌与路径真源**：所有包名、Bundle ID、数据根目录统一从 `frontend/Sources/KartoCore/BrandConfig.swift`、`windows/crates/karto-core/src/brand.rs` 和 `tools/brand_config.py` 读取（反向域名 `io.github.wufulin.karto`），严禁触碰其他项目的数据目录或旧品牌标识。
+- **品牌与路径真源**：所有包名、Bundle ID、数据根目录统一从 `frontend/Sources/KartoCore/BrandConfig.swift`、`windows/crates/karto-core/src/brand.rs` 和 `tools/brand_config.py` 读取（反向域名 `app.karto`），严禁触碰其他项目的数据目录或旧品牌标识。
 - **SwiftPM 四层单向依赖**：`KartoCore`（仅 Foundation）→ `KartoModel`（`@MainActor`，不 import SwiftUI/AppKit）→ `KartoLauncher` → `KartoApp`，禁止反向依赖。
 - **单文件行数上限**：`frontend/Sources` 下单个 `.swift` 文件与 `windows/` 下单个 `.rs` 文件均不得超过 **800 行**。
 

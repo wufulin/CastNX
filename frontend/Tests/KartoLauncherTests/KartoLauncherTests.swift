@@ -268,7 +268,7 @@ final class KartoLauncherTests: XCTestCase {
                         platform: .android,
                         androidAPKURL: tmp.appendingPathComponent("exports/android/0100A3501946E000/OCTOPATH TRAVELER II.apk"),
                         androidRomfsURL: tmp.appendingPathComponent("exports/android/0100A3501946E000/OCTOPATH TRAVELER II.romfs"),
-                        androidPackageID: "io.github.wufulin.karto.game.t0100a3501946e000",
+                        androidPackageID: "app.karto.game.t0100a3501946e000",
                         installedDeviceName: "OPPO Find X10"
                     ),
                 ],

@@ -6,16 +6,16 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub const APP_NAME: &str = "Karto";
-pub const REVERSE_DOMAIN: &str = "io.github.wufulin.karto";
+pub const REVERSE_DOMAIN: &str = "app.karto";
 
-pub const MAC_LAUNCHER_BUNDLE_ID: &str = "io.github.wufulin.karto.mac";
-pub const MAC_GAME_BUNDLE_PREFIX: &str = "io.github.wufulin.karto.macgame.";
-pub const IOS_SHELL_BUNDLE_ID: &str = "io.github.wufulin.karto.shell";
-pub const IOS_GAME_BUNDLE_PREFIX: &str = "io.github.wufulin.karto.iosgame.";
-pub const ANDROID_LAUNCHER_PACKAGE: &str = "io.github.wufulin.karto.android";
-pub const ANDROID_GAME_PACKAGE_PREFIX: &str = "io.github.wufulin.karto.game.t";
-pub const WINDOWS_LAUNCHER_APP_ID: &str = "io.github.wufulin.karto.win";
-pub const WINDOWS_GAME_ID_PREFIX: &str = "io.github.wufulin.karto.wingame.";
+pub const MAC_LAUNCHER_BUNDLE_ID: &str = "app.karto.mac";
+pub const MAC_GAME_BUNDLE_PREFIX: &str = "app.karto.macgame.";
+pub const IOS_SHELL_BUNDLE_ID: &str = "app.karto.shell";
+pub const IOS_GAME_BUNDLE_PREFIX: &str = "app.karto.iosgame.";
+pub const ANDROID_LAUNCHER_PACKAGE: &str = "app.karto.android";
+pub const ANDROID_GAME_PACKAGE_PREFIX: &str = "app.karto.game.t";
+pub const WINDOWS_LAUNCHER_APP_ID: &str = "app.karto.win";
+pub const WINDOWS_GAME_ID_PREFIX: &str = "app.karto.wingame.";
 
 pub const DATA_DIR_NAME: &str = APP_NAME;
 pub const KEYSTORE_FILENAME: &str = "karto-user.p12";
@@ -282,11 +282,11 @@ mod tests {
         );
         assert_eq!(
             android_game_package("0100A3501946E000").unwrap(),
-            "io.github.wufulin.karto.game.t0100a3501946e000"
+            "app.karto.game.t0100a3501946e000"
         );
         assert_eq!(
             windows_game_id("0400C3F00006E000").unwrap(),
-            "io.github.wufulin.karto.wingame.0400c3f00006e000"
+            "app.karto.wingame.0400c3f00006e000"
         );
         assert!(normalize_title_id("01001234").is_err());
         assert!(normalize_title_id("0100G2C0115B6000").is_err());
