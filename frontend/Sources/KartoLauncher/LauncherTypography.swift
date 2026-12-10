@@ -66,8 +66,9 @@ public enum KartoTypography {
         let file = DesignTokens.Typography.bundledVariableFont as NSString
         let name = file.deletingPathExtension
         let ext = file.pathExtension
-        guard let url = Bundle.module.url(forResource: name, withExtension: ext, subdirectory: "Fonts")
-                ?? Bundle.module.url(forResource: name, withExtension: ext) else {
+        let bundle = KartoLauncherResources.bundle
+        guard let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Fonts")
+                ?? bundle.url(forResource: name, withExtension: ext) else {
             return nil
         }
         guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor],

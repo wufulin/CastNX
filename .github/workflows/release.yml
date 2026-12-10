@@ -493,8 +493,10 @@ jobs:
               unsigned_note = (
                   "\n> [!NOTE]\n"
                   "> One or more installers in this draft are **unsigned** (`-unsigned`) because code-signing "
-                  "certificates were not configured for this run. On macOS / Windows, OS Gatekeeper or "
-                  "SmartScreen may require manual confirmation on first launch.\n"
+                  "certificates were not configured for this run.\n"
+                  "> - **macOS**: Drag `Karto.app` into `/Applications`, then run `xattr -dr com.apple.quarantine /Applications/Karto.app` "
+                  "(or allow it in **System Settings → Privacy & Security**) before first launch.\n"
+                  "> - **Windows**: Click **More info → Run anyway** if SmartScreen prompts on first launch.\n"
               )
 
           header = textwrap.dedent(f"""\
