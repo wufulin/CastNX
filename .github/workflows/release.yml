@@ -1,0 +1,542 @@
+name: Karto Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to draft (e.g. v0.6.0; defaults to current ref name)"
+        required: false
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ==========================================================================
+  # Stage 1: All Five Mandatory Verification Gates (must pass before building)
+  # ==========================================================================
+
+  gate-repo:
+    name: "Gate 1/5 · Repo Hygiene, Isolation & Docs"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unified Karto repository gate
+        run: python3 -B tools/ci_check.py
+
+  gate-engine-tests:
+    name: "Gates 2–3/5 · Engine Patch Queue & Tooling Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify pinned engine patches and run Python unit tests
+        run: |
+          python3 -B tools/engine.py check
+          python3 -B tools/engine.py sync
+          python3 -B -m unittest discover -s tools/tests -v
+
+  gate-macos-swift:
+    name: "Gate 4/5 · macOS SwiftPM Unit Tests"
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run macOS four-layer SwiftPM tests
+        run: swift test --package-path frontend
+
+  gate-windows-rust:
+    name: "Gate 5/5 · Windows Cross-Platform Rust Core Tests (${{ matrix.os }})"
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run karto-core and CLI unit tests
+        shell: bash
+        run: cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
+
+  # ==========================================================================
+  # Stage 2: Build Desktop Launcher Binaries (Signed if secrets present, else unsigned)
+  # ==========================================================================
+
+  build-macos:
+    name: "Build macOS Launcher (.app)"
+    needs: [gate-repo, gate-engine-tests, gate-macos-swift, gate-windows-rust]
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag & version
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          VERSION="${TAG#v}"
+          SAFE_VERSION="$(printf '%s' "$VERSION" | tr -cs 'A-Za-z0-9._-' '-')"
+          PLIST_VERSION="$(printf '%s' "$VERSION" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+          if ! printf '%s' "$PLIST_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            PLIST_VERSION="0.0.0"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${SAFE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "plist_version=${PLIST_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build KartoApp release binary
+        run: swift build -c release --package-path frontend --product KartoApp
+
+      - name: Assemble Karto.app bundle & license files
+        env:
+          PLIST_VERSION: ${{ steps.meta.outputs.plist_version }}
+          DISPLAY_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          BIN_DIR="$(swift build -c release --package-path frontend --show-bin-path)"
+          STAGE="dist/stage"
+          APP="${STAGE}/Karto.app"
+          mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources/LICENSES"
+
+          cp "${BIN_DIR}/KartoApp" "${APP}/Contents/MacOS/KartoApp"
+          chmod +x "${APP}/Contents/MacOS/KartoApp"
+
+          for bundle in "${BIN_DIR}"/*.bundle; do
+            if [ -d "$bundle" ]; then
+              cp -R "$bundle" "${APP}/Contents/Resources/"
+            fi
+          done
+
+          # Generate macOS AppIcon.icns from KartoDockIcon.png
+          ICON_SRC="frontend/Sources/KartoLauncher/Resources/Brand/KartoDockIcon.png"
+          if [ -f "$ICON_SRC" ]; then
+            ICONSET="dist/AppIcon.iconset"
+            mkdir -p "$ICONSET"
+            for sz in 16 32 128 256 512; do
+              sips -z "$sz" "$sz" "$ICON_SRC" --out "${ICONSET}/icon_${sz}x${sz}.png" >/dev/null
+              dbl=$((sz * 2))
+              sips -z "$dbl" "$dbl" "$ICON_SRC" --out "${ICONSET}/icon_${sz}x${sz}@2x.png" >/dev/null
+            done
+            iconutil -c icns "$ICONSET" -o "${APP}/Contents/Resources/AppIcon.icns"
+          fi
+
+          cat > "${APP}/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key>
+            <string>en</string>
+            <key>CFBundleDisplayName</key>
+            <string>Karto</string>
+            <key>CFBundleExecutable</key>
+            <string>KartoApp</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
+            <key>CFBundleIdentifier</key>
+            <string>io.github.wufulin.karto.mac</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleName</key>
+            <string>Karto</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${DISPLAY_VERSION}</string>
+            <key>CFBundleVersion</key>
+            <string>${PLIST_VERSION}</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>14.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          for f in LICENSE NOTICE THIRD_PARTY_LICENSES.md; do
+            cp "$f" "${APP}/Contents/Resources/LICENSES/$f"
+            cp "$f" "${STAGE}/$f"
+          done
+
+      - name: Sign & optionally notarize Karto.app (falls back to unsigned if secrets absent)
+        id: sign
+        env:
+          CERT_P12_B64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APP="dist/stage/Karto.app"
+          if [ -n "${CERT_P12_B64}" ] && [ -n "${CERT_PASS}" ] && [ -n "${SIGN_IDENTITY}" ]; then
+            KEYCHAIN_PATH="${RUNNER_TEMP}/karto-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -base64 24)"
+            CERT_PATH="${RUNNER_TEMP}/karto-cert.p12"
+
+            printf '%s' "${CERT_P12_B64}" | base64 --decode > "${CERT_PATH}"
+            security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+            security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+            security import "${CERT_PATH}" -P "${CERT_PASS}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+            security list-keychain -d user -s "${KEYCHAIN_PATH}"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+
+            codesign --force --deep --options runtime --timestamp --sign "${SIGN_IDENTITY}" "${APP}"
+            codesign --verify --deep --strict --verbose=2 "${APP}"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "suffix=" >> "$GITHUB_OUTPUT"
+
+            if [ -n "${APPLE_ID}" ] && [ -n "${APPLE_TEAM_ID}" ] && [ -n "${APPLE_APP_PASSWORD}" ]; then
+              NOTARY_ZIP="${RUNNER_TEMP}/karto-notary.zip"
+              ditto -c -k --keepParent "${APP}" "${NOTARY_ZIP}"
+              xcrun notarytool submit "${NOTARY_ZIP}" \
+                --apple-id "${APPLE_ID}" \
+                --team-id "${APPLE_TEAM_ID}" \
+                --password "${APPLE_APP_PASSWORD}" \
+                --wait
+              xcrun stapler staple "${APP}"
+              echo "notarized=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "notarized=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # Ad-hoc signature keeps arm64 Mach-O runnable when user explicitly allows unsigned builds
+            codesign --force --deep --sign - "${APP}"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+            echo "suffix=-unsigned" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clean up temporary macOS signing keychain
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/karto-cert.p12" "${RUNNER_TEMP}/karto-notary.zip"
+          if [ -f "${RUNNER_TEMP}/karto-signing.keychain-db" ]; then
+            security delete-keychain "${RUNNER_TEMP}/karto-signing.keychain-db" || true
+          fi
+
+      - name: Audit macOS release staging bundle & archive
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SUFFIX: ${{ steps.sign.outputs.suffix }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+          NOTARIZED: ${{ steps.sign.outputs.notarized }}
+        run: |
+          set -euo pipefail
+          python3 -B tools/generate_release_sbom.py audit-bundle --dir dist/stage
+          mkdir -p dist/out dist/meta
+          ARCHIVE="Karto-${VERSION}-macos-arm64${SUFFIX}.zip"
+          ditto -c -k dist/stage "dist/out/${ARCHIVE}"
+          ARCHIVE="${ARCHIVE}" python3 -B - <<'PY'
+          import json, os
+          meta = {
+              "platform": "macos-arm64",
+              "artifact": os.environ["ARCHIVE"],
+              "signed": os.environ["SIGNED"] == "true",
+              "notarized": os.environ["NOTARIZED"] == "true",
+          }
+          with open("dist/meta/macos.json", "w", encoding="utf-8") as fh:
+              json.dump(meta, fh, indent=2)
+          PY
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karto-macos-release
+          path: |
+            dist/out/*.zip
+            dist/meta/macos.json
+          if-no-files-found: error
+
+  build-windows:
+    name: "Build Windows 11 x64 Launcher (.exe)"
+    needs: [gate-repo, gate-engine-tests, gate-macos-swift, gate-windows-rust]
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enforce Windows x64 architecture (D-008)
+        shell: pwsh
+        run: |
+          if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") {
+            throw "Windows on Arm is unsupported per Decision D-008."
+          }
+
+      - name: Resolve release tag & version
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          $version = $tag -replace '^v', ''
+          $safeVersion = ($version -replace '[^A-Za-z0-9._-]+', '-').Trim('-')
+          if (-not $safeVersion) { $safeVersion = "0.0.0-dev" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$safeVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build Karto Windows 11 x64 launcher (release)
+        shell: pwsh
+        run: cargo build --release --manifest-path windows\Cargo.toml -p karto-win
+
+      - name: Assemble Windows portable package & license files
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $stageRoot = "dist\stage\Karto-$($env:VERSION)-windows-x64"
+          New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
+          Copy-Item "windows\target\release\karto-win.exe" "$stageRoot\karto-win.exe" -Force
+          foreach ($f in @("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md")) {
+            Copy-Item $f "$stageRoot\$f" -Force
+          }
+          @(
+            "Karto $($env:VERSION) — Windows 11 x64 Portable Launcher"
+            ""
+            "- Requires Windows 11 x64 with Microsoft Edge WebView2 Runtime (Windows on Arm is not supported)."
+            "- Pure open-source, non-commercial BYOG launcher (MIT License)."
+            "- Locally built game packages are strictly for personal use only; never share them."
+            "- See LICENSE, NOTICE, and THIRD_PARTY_LICENSES.md included in this folder."
+          ) | Set-Content -Path "$stageRoot\README-PORTABLE.txt" -Encoding utf8
+
+      - name: Sign karto-win.exe if certificate secrets are configured
+        id: sign
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          CERT_PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CERT_PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $exe = "dist\stage\Karto-$($env:VERSION)-windows-x64\karto-win.exe"
+          if ($env:CERT_PFX_B64 -and $env:CERT_PASS) {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "karto-win-cert.pfx"
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:CERT_PFX_B64))
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) {
+              throw "signtool.exe not found on Windows runner."
+            }
+            & $signtool sign /f $pfxPath /p $env:CERT_PASS /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
+            & $signtool verify /pa $exe
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed with exit code $LASTEXITCODE" }
+            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "suffix=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            "suffix=-unsigned" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Clean up temporary Windows signing certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "karto-win-cert.pfx"
+          if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
+
+      - name: Audit Windows release staging bundle & archive
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SUFFIX: ${{ steps.sign.outputs.suffix }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          python -B tools\generate_release_sbom.py audit-bundle --dir dist\stage
+          if ($LASTEXITCODE -ne 0) { throw "Bundle hygiene audit failed." }
+          New-Item -ItemType Directory -Force -Path dist\out, dist\meta | Out-Null
+          $archive = "Karto-$($env:VERSION)-windows-x64$($env:SUFFIX).zip"
+          Compress-Archive -Path "dist\stage\Karto-$($env:VERSION)-windows-x64" -DestinationPath "dist\out\$archive" -Force
+          $meta = @{
+            platform = "windows-x64"
+            artifact = $archive
+            signed   = ($env:SIGNED -eq "true")
+          } | ConvertTo-Json
+          Set-Content -Path "dist\meta\windows.json" -Value $meta -Encoding utf8
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karto-windows-release
+          path: |
+            dist/out/*.zip
+            dist/meta/windows.json
+          if-no-files-found: error
+
+  # ==========================================================================
+  # Stage 3: Generate SPDX SBOM, SHA256SUMS & Publish GitHub Draft Release
+  # ==========================================================================
+
+  publish-draft-release:
+    name: "Generate SBOM, SHA256 & Draft Release"
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download built launcher artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded
+
+      - name: Resolve release tag & collect archives
+        id: prep
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          VERSION="${TAG#v}"
+          SAFE_VERSION="$(printf '%s' "$VERSION" | tr -cs 'A-Za-z0-9._-' '-')"
+          mkdir -p release-assets release-meta
+          find downloaded -type f -name '*.zip' -exec cp {} release-assets/ \;
+          find downloaded -type f -name '*.json' -exec cp {} release-meta/ \;
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${SAFE_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate SPDX 2.3 JSON SBOM & SHA256SUMS.txt
+        env:
+          VERSION: ${{ steps.prep.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SBOM_FILE="release-assets/Karto-${VERSION}-sbom.spdx.json"
+          python3 -B tools/generate_release_sbom.py sbom \
+            --version "${VERSION}" \
+            --commit "${COMMIT_SHA}" \
+            --repo-root . \
+            --artifacts-dir release-assets \
+            --out "${SBOM_FILE}"
+
+          (
+            cd release-assets
+            LC_ALL=C sha256sum *.zip *.spdx.json > SHA256SUMS.txt
+          )
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Render Draft Release notes
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+          VERSION: ${{ steps.prep.outputs.version }}
+        run: |
+          python3 -B - <<'PY'
+          import json, os, textwrap
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = os.environ["VERSION"]
+          meta_dir = Path("release-meta")
+          mac = json.loads((meta_dir / "macos.json").read_text(encoding="utf-8"))
+          win = json.loads((meta_dir / "windows.json").read_text(encoding="utf-8"))
+
+          mac_status = (
+              "Signed & Notarized" if mac.get("signed") and mac.get("notarized")
+              else ("Signed (Developer ID)" if mac.get("signed") else "Unsigned (ad-hoc arm64)")
+          )
+          win_status = "Signed (Authenticode)" if win.get("signed") else "Unsigned"
+
+          unsigned_note = ""
+          if not mac.get("signed") or not win.get("signed"):
+              unsigned_note = (
+                  "\n> [!NOTE]\n"
+                  "> One or more archives in this draft are **unsigned** (`-unsigned`) because code-signing "
+                  "certificates were not configured for this run. On macOS / Windows, OS Gatekeeper or "
+                  "SmartScreen may require manual confirmation on first launch.\n"
+              )
+
+          header = textwrap.dedent(f"""\
+              # Karto {tag}
+
+              > [!IMPORTANT]
+              > **BYOG & Personal Use Only（自备资产 · 仅限自用）**
+              > - This release distributes **only the Karto desktop launcher** (MIT License) together with `LICENSE`, `NOTICE`, and `THIRD_PARTY_LICENSES.md`.
+              > - It contains **no games, firmware, decryption keys, or derived binaries**.
+              > - Any `.app`, `.apk`, or `.exe` packages you build locally from your own dumped console files are **strictly for personal use only — never share or redistribute them**.
+              > - Karto is a non-commercial open-source project and is **not affiliated with Nintendo**.
+          """)
+          body = textwrap.dedent(f"""\
+
+              ## Included Artifacts
+
+              | Platform | Archive | Signing Status |
+              |---|---|---|
+              | macOS (Apple Silicon, macOS 14+) | `{mac["artifact"]}` | {mac_status} |
+              | Windows 11 x64 (no WoA) | `{win["artifact"]}` | {win_status} |
+              | Software Bill of Materials | `Karto-{version}-sbom.spdx.json` | SPDX 2.3 JSON |
+              | Checksums | `SHA256SUMS.txt` | SHA-256 |
+
+              ## Verify Integrity
+
+              ```bash
+              shasum -a 256 -c SHA256SUMS.txt
+              ```
+
+              ## Changes
+
+              See [CHANGELOG.md](https://github.com/wufulin/Karto/blob/main/CHANGELOG.md) for the full changelog.
+          """)
+          Path("release-notes.md").write_text(header + unsigned_note + body, encoding="utf-8")
+          PY
+          cat release-notes.md
+
+      - name: Upload assembled release bundle as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: karto-release-draft-${{ steps.prep.outputs.version }}
+          path: |
+            release-assets/*
+            release-notes.md
+
+      - name: Create or update GitHub Draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.prep.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --draft \
+              --title "Karto ${TAG}" \
+              --notes-file release-notes.md
+            gh release upload "${TAG}" release-assets/* --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              --draft \
+              --title "Karto ${TAG}" \
+              --notes-file release-notes.md
+          fi

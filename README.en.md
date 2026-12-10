@@ -2,15 +2,17 @@
 
 # Karto
 
-**Turn the Switch 1 / Switch 2 games you own into native programs for Mac, iPhone/iPad, Android and Windows 11**
+**A pure open-source, non-commercial four-platform native packaging and save workbench**
+
+Turn Switch 1 / Switch 2 software legally dumped from your own hardware into local native packages for **macOS, iOS, Android, and Windows 11 x64**.
 
 <p>
-  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="docs/00-master-architecture.md">Architecture</a> · <a href="docs/01-android-spec.md">Android</a> · <a href="docs/04-windows-spec.md">Windows</a> · <a href="docs/02-ui-ux-design-spec.md">UI spec</a> · <a href="docs/03-implementation-plan.md">Plan</a>
+  <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="#download--get-started">Download</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="SECURITY.md">Security &amp; Copyright</a>
 </p>
 
 <p>
   <a href="https://github.com/wufulin/Karto/actions/workflows/ci.yml"><img src="https://github.com/wufulin/Karto/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/wufulin/Karto/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-3ddc84?style=flat-square" alt="Release v0.5.0" /></a>
+  <a href="https://github.com/wufulin/Karto/releases"><img src="https://img.shields.io/github/v/release/wufulin/Karto?style=flat-square&color=3ddc84&label=Release" alt="Latest Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f3efe6?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Targets-macOS_·_iOS_·_Android_·_Windows_11_x64-60a5fa?style=flat-square" alt="Targets" />
 </p>
@@ -18,88 +20,85 @@
 </div>
 
 > [!IMPORTANT]
-> **Bring your own game (BYOG).** This project (formerly **CastNX** / OmniNX, see [decision D-013](docs/05-decision-log.md)) ships, downloads and decrypts no games, firmware or keys. Use games and `prod.keys` dumped from your own console. **Built APKs / EXEs / apps contain the game: they are for your own use only, never share them.** Not affiliated with Nintendo, and not related to **OmniNX**, the NiklasCFW Switch custom firmware pack (see [decision D-007](docs/05-decision-log.md)).
+> **Bring Your Own Game (BYOG) & Non-Commercial Notice**
+> - **Pure open-source & non-commercial:** Karto is an independent MIT-licensed personal project with no paid edition, no feature paywalls, and no paid early access (see [Decision D-014](docs/05-decision-log.md)).
+> - **No games, firmware, or keys:** This repository and its releases do not host, ship, link to, or assist in obtaining any copyrighted games, console firmware, decryption keys (`prod.keys`), or key-dumping tools. Use only files legally dumped from hardware you own.
+> - **Personal use only:** Locally generated `.app` / `.apk` / `.exe` packages contain your original program data. **They are strictly for your own personal use — never share or redistribute them.**
+> - **Trademark independence:** Karto is not affiliated with, endorsed by, or associated with **Nintendo** or any console manufacturer, nor with **OmniNX** (the NiklasCFW Switch custom firmware pack; former names CastNX / OmniNX, see [D-007 / D-013](docs/05-decision-log.md)). All trademarks belong to their respective owners.
 
 ---
 
-## What it is
+## What It Is & Who It Is For
 
-A **four-platform** native porting workbench: one game library that builds **macOS `.app`, JDK-free standalone Android APKs, iPhone/iPad (iOS 26+ shared shell) and Windows 11 x64 `.exe`**, with a console-style zero-configuration UI and bidirectional cross-platform save migration.
+Karto is an offline, zero-telemetry desktop workbench for developers and users who want to package and manage their own legitimately dumped software and saves across multiple personal devices:
 
-Instead of rewriting engines, it integrates existing open-source projects via a pinned patch queue into one consistent product:
+- **One local library, four target platforms:** Build **macOS `.app`**, **JDK-free standalone Android APKs** (16 KB aligned, APK v2 signed, `adb` install), **iOS 26+ shared shell** packages, and **Windows 11 x64 `.exe`** binaries locally.
+- **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM app) and Windows 11 x64 (Tauri 2 + pure-Rust core; also builds Android APKs without a Mac or JDK) generate UI tokens from [design/tokens.json](design/tokens.json) with full keyboard and gamepad navigation.
+- **Strict brand & keystore isolation:** Uses dedicated `io.github.wufulin.karto.*` identifiers and isolated local data roots, enforces Android signing-key backup before the first APK export ([D-004](docs/05-decision-log.md)), and protects active saves in `FreeSpaceView` storage cleanup.
+- **Cross-platform save interoperability:** Bidirectional portable ZIP save migration across macOS, Android, and Windows 11 (unified `DM_SAVE`) with pre-restore preview and automatic `pre-restore` rollback snapshots.
 
-| Engine family | Platforms | Base |
-|---|---|---|
-| **ARM64**: the game's own code runs natively; only a few instructions are rewritten at build time | macOS · iOS · Android | [droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT, nxnative + Android port) + Karto 18-patch queue |
-| **x86-64**: x86 CPUs cannot execute ARM64, so the code is recompiled | Windows 11 x64 (no WoA) | **droidplay-core x64 host** (`dynarmic` JIT, 0BSD + MIT, **four-platform unified**); per-game [totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp), [mkw-recomp](https://github.com/adriadam10/mkw-recomp) (MIT) |
+### Platform & Engine Overview
 
-**Key highlights:**
-- **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM `frontend/`) and Windows 11 x64 (Tauri 2 + pure-Rust `karto-core` + zero-bundle `windows/ui/`) generate Swift / Rust / CSS tokens from [design/tokens.json](design/tokens.json) with full keyboard & gamepad navigation.
-- **Strict brand & data isolation:** Dedicated `io.github.wufulin.karto.*` identifiers, isolated data roots, mandatory signing-key backup gate (D-004), and save-locked `FreeSpaceView` storage cleanup — never touching NX2Apple, S2Arm, or DroidPlay data.
-- **Cross-platform save interoperability:** Portable ZIP roundtrip across macOS, Android, and Windows 11 (`droidplay-x64` shared `DM_SAVE`) with pre-restore preview and automatic rollback snapshots.
+Rather than rewriting underlying engines, Karto integrates pinned upstream open-source components through a clean patch queue (see [D-001](docs/05-decision-log.md) and [D-011](docs/05-decision-log.md)):
 
----
-
-## Status & Live Hardware Verification (v0.5.0)
-
-All **28 / 28** planned roadmap items are complete and verified on physical hardware:
-
-| Target / Engine | Verified hardware | Live measured highlights | Report |
+| Target Platform | Build Host | Unified Engine Base | Key Capabilities |
 |---|---|---|---|
-| **macOS `.app`** (`droidplay-core`) | Apple Silicon Mac | *OCTOPATH TRAVELER II* (58–60 fps), *Pokémon Sword* (locked 30.0 fps); bidirectional save roundtrip with Android & Win11 | [Gate G2](docs/reviews/gate-g2-acceptance-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
-| **Android standalone APK** (JDK-free `mkapk`) | OPPO Find X10 (Dimensity 9600 / Mali-G1-Ultra MC12) | 16 KB `.so` aligned APK v2 packages; *OCTOPATH TRAVELER II* (26–29 fps) & *Pokémon Sword* (locked 30 fps, 12.12 GiB auto-mounted `.romfs`), co-installed with in-game save export/import | [Spike](docs/reviews/phase-s-spike-report.md) · [P2](docs/reviews/phase-p2-verification-report.md) |
-| **iOS shared shell** (iOS 26+) | iPhone 15 (Apple A16 GPU) | *OCTOPATH TRAVELER II* over USB-C with real-time GPU `BC → ASTC` transcoding, steady `58.0 fps`, `0` audio underruns, `0` errors | [Phase I](docs/reviews/phase-i-ios-shell-report.md) |
-| **Windows 11 x64** (`droidplay-x64` unified) | NVIDIA RTX 4060 Laptop GPU | *Pokémon Sword* v1.3.2+DLC locked `30.0 fps` at 1080p, `143` pipelines `0` failures, `0` WASAPI underruns; Mac ↔ Win11 live save roundtrip; also builds JDK-free Android APKs without a Mac | [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) |
-| **Windows 11 x64** (`totk-pc-recomp v0.5.3-rc1`) | NVIDIA RTX 4060 Laptop GPU | *Tears of the Kingdom* 1.4.3 base+update `.nsz` native unpack & headless build (`1,841.54 s`, `49.52 GiB` peak), `52.1 fps` mean / `41.2 fps` 1% low at `1920×1200`, DLSS `310.9.1` | [W0](docs/reviews/phase-w0-benchmark-report.md) |
+| **macOS `.app`** | Apple Silicon Mac | `droidplay-core` (native ARM64 + Karto patch queue) | Standalone `.app` export, cross-platform save sync |
+| **Android Standalone APK** | Apple Silicon Mac / Windows 11 x64 | `droidplay-core` (native ARM64 + Karto patch queue) | JDK-free `mkapk`/`apksign`, 16 KB alignment, isolated package IDs, `adb` install |
+| **iOS Shared Shell** (iOS 26+) | Apple Silicon Mac | `droidplay-core` (native ARM64 + Apple patches) | Shared-shell packaging, USB-C deployment, real-time GPU `BC -> ASTC` transcoding |
+| **Windows 11 x64 `.exe`** | Windows 11 x64 (no WoA) | `droidplay-x64` host (`dynarmic` JIT, unified `DM_SAVE`) | Vulkan rendering, WASAPI / XInput, cross-platform save roundtrip |
 
-> Note: The early generic AOT candidate `kirikae` was retired after live benchmarking in favor of the unified `droidplay-x64` host (see [decision D-011](docs/05-decision-log.md)); Adreno/Turnip and Switch 2 `mkw-recomp` (`VK_EXT_mesh_shader=true` confirmed on RTX 4060) remain honestly marked untested pending corresponding test hardware / owned Switch 2 game dumps.
-
----
-
-## Architecture
-
-<p align="center">
-  <img src="docs/images/architecture-en.jpg" alt="Architecture overview" width="100%" />
-</p>
-
-See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese).
+> Note: Windows also supports invoking optional external open-source recompilation engines on demand; see [docs/04-windows-spec.md](docs/04-windows-spec.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for technical architecture and license boundaries. Historical engineering verification reports are archived under [docs/reviews/](docs/reviews/phase-w3-save-migration-report.md).
 
 ---
 
-## Quick Start
+## Download & Get Started
+
+### 1. Download Prebuilt Launcher (Recommended)
+
+Download the launcher archive for your desktop OS from **[GitHub Releases](https://github.com/wufulin/Karto/releases)**:
+
+- **macOS (Apple Silicon, macOS 14+):** `Karto-<version>-macos-arm64*.zip`
+- **Windows 11 x64:** `Karto-<version>-windows-x64*.zip` (requires built-in WebView2 Runtime; Windows on Arm is not supported)
+
+Each release ships **only the launcher binary** plus license files (`LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES.md`), accompanied by `SHA256SUMS.txt` and an SPDX 2.3 JSON SBOM. Verify downloads with:
 
 ```bash
-# 1. Sync pinned droidplay-core + 18 Karto patches
-python3 tools/engine.py sync
-python3 tools/engine.py check
-
-# 2. macOS launcher (macOS / Android / iOS)
-swift test --package-path frontend
-swift run --package-path frontend KartoApp
-
-# 3. Repo CI checks & offline interactive UI prototype
-python3 tools/ci_check.py
-python3 -m unittest discover -s tools/tests -v
-open docs/ui-preview/index.html
+shasum -a 256 -c SHA256SUMS.txt
 ```
 
-On Windows 11 x64:
+> Note: When code-signing certificates are not configured for a release, archives are explicitly labeled `-unsigned`, and OS Gatekeeper / SmartScreen prompts may require manual approval on first launch.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\windows_verify.ps1
-cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
-```
+### 2. Build from Source & Contribute
+
+For local development setup, syncing the pinned engine patch queue, running tests, and submitting pull requests, see **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 
 ---
 
-## Documents
+## Architecture Overview
 
-[00 architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI spec](docs/02-ui-ux-design-spec.md) · [03 plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 decisions](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md) · Reports: [Spike](docs/reviews/phase-s-spike-report.md) · [Gate G2](docs/reviews/gate-g2-acceptance-report.md) · [P2](docs/reviews/phase-p2-verification-report.md) · [Phase I](docs/reviews/phase-i-ios-shell-report.md) · [W0](docs/reviews/phase-w0-benchmark-report.md) · [W1](docs/reviews/phase-w1-acceptance-report.md) · [W2](docs/reviews/phase-w2-droidplay-x64-report.md) · [W3](docs/reviews/phase-w3-save-migration-report.md) (all in Chinese)
+<p align="center">
+  <img src="docs/images/architecture-en.jpg" alt="Karto Four-Platform Architecture" width="100%" />
+</p>
+
+See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese) for full architectural, data isolation, and license details.
+
+---
+
+## Documentation & Governance
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, source builds, five mandatory CI gates, and release workflow
+- [CHANGELOG.md](CHANGELOG.md) — Release history
+- [SECURITY.md](SECURITY.md) — Private security disclosure and copyright / DMCA contact instructions
+- Technical specs (Chinese): [00 Architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI Spec](docs/02-ui-ux-design-spec.md) · [03 Plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 Decisions (D-001 – D-014)](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md)
+- Compliance & attribution: [NOTICE](NOTICE) · [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+
+---
 
 ## Acknowledgements
 
-[seedds/nxnative](https://github.com/seedds/nxnative) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) · [Tauri](https://github.com/tauri-apps/tauri) · [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) · [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools). Full list: [NOTICE](NOTICE), [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[seedds/nxnative](https://github.com/seedds/nxnative) (MIT) · [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) (MIT) · [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) (MIT) · [lioncash/dynarmic](https://github.com/lioncash/dynarmic) (0BSD) · [Tauri](https://github.com/tauri-apps/tauri) (MIT / Apache-2.0) · [bylaws/libadrenotools](https://github.com/bylaws/libadrenotools) (BSD-2-Clause) & the Mesa Turnip community. Full list in [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## License
 
-[MIT](LICENSE) (all first-party Karto source files are pure MIT; see [Decision D-012](docs/05-decision-log.md)).
+[MIT License](LICENSE) (all first-party Karto source files are pure MIT; see [Decisions D-012 & D-014](docs/05-decision-log.md)).
