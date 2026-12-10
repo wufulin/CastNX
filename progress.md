@@ -352,3 +352,20 @@
 1. **追加决策 [D-015](docs/05-decision-log.md)**：将全仓反向域名由 `io.github.wufulin.karto` 统一切换为 `app.karto`（覆盖 Swift / Rust / Python / `patches/` / `ios-shell/` / `tauri.conf.json` / `.github/workflows/release.yml` 及全部单测），并在 [tools/ci_check.py](tools/ci_check.py) 中拦截 `io.github.wufulin.karto` 回流。
 2. **重编 DEX 模板与刷新双语架构图**：重新同步 18 项补丁队列、重编 [tools/dex_template/classes.dex](tools/dex_template/classes.dex)，同步刷新 [architecture-zh.jpg](docs/images/architecture-zh.jpg) 与 [architecture-en.jpg](docs/images/architecture-en.jpg) 页脚包名与文案。
 3. **对外文档与仓库简介精简**：按要求清理 [README.md](README.md)、[README.en.md](README.en.md)、[AGENTS.md](AGENTS.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md) 与 GitHub 仓库简介中的历史曾用名声明、引擎对比表及底层细节表述。
+
+---
+
+## 2026-12-10 · 决策 D-016 与 Phase E0a：创建 `wufulin/karto-engine`（MIT）并完成主仓切换
+
+### 已完成
+1. **对齐 `origin/main` 并顺延决策 [D-016](docs/05-decision-log.md)**：快进对齐 `origin/main`（`fb31063`，含 D-014 纯开源定位与 D-015 `app.karto` 反向域名及刷新后的 18 项补丁），将引擎自立决策正式定编为 **D-016**，归档独立审阅报告 [docs/reviews/2026-12-10-d016-engine-spec-review.md](docs/reviews/2026-12-10-d016-engine-spec-review.md) 并落地修订后的 [docs/08-karto-engine-spec.md](docs/08-karto-engine-spec.md)。
+2. **创建并推送独立 MIT 引擎仓 [`wufulin/karto-engine`](https://github.com/wufulin/karto-engine)**：
+   - 保留 `droidplay-core@f9c4792d9a86` 完整提交历史（供 E0b 3-way 合并 `nxnative`），建立 `upstream-droidplay` 跟踪分支；
+   - 在 `main` 上原生合入 `origin/main` 的全部 18 项 `app.karto` 补丁，并补齐 MIT `README.md` 与 `LICENSE` 版权声明（提交 **`c69d8c52367a8ed598465635d5505ae724e8b821`**，标签 **`v0.6.0-e0a-base`**）；
+   - **树哈希逐字节零漂移校验**：`karto-engine` `main:dm`（`7872de8418ce`）与 `main:scripts`（`01b3dc4ded3d`）和 `origin/main` `droidplay-core@f9c4792d + 18 patches` 树完全逐字节一致，零上游新提交混入。
+3. **完成 `wufulin/Karto` 主仓切换与补丁队列清零**：
+   - 更新 `.upstream-ref`（`c69d8c52367a8ed598465635d5505ae724e8b821`）、[tools/brand_config.py](tools/brand_config.py)、[BrandConfig.swift](frontend/Sources/KartoCore/BrandConfig.swift)、[brand.rs](windows/crates/karto-core/src/brand.rs) 与 [tools/engine.py](tools/engine.py)（新增 `upstream` remote 自动更新、`engines/karto-engine` 优先探测与 `--scope windows_x64`）；
+   - 清空 [patches/series](patches/series) 并移除已原生固化的 18 份 `.patch` 文件，同步更新 macOS / Windows 启动器文案、仓库标识、单测与全套治理/架构文档（`AGENTS.md`、`THIRD_PARTY_LICENSES.md`、`NOTICE`、`README*`、`CONTRIBUTING.md`、`docs/00, 01, 03, 04`）。
+
+### 待补齐（关闭 GE0a 后进入 E0b）
+1. 当前宿主机未连接 OPPO Find X10（`adb devices` 为空）且 RTX 4060 游戏本离线（`wufulin win11` `offline`），`feature_list.json` 中 `E0a` 保持 `pending`；待接入 Find X10 并唤醒 RTX 4060 补齐四端真机出包进局回归后关闭 `GE0a`，随后启动 **Phase E0b**（分批合并 `seedds/nxnative`）。

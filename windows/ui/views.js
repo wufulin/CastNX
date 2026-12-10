@@ -287,7 +287,7 @@ export function renderExportView(state) {
         <button class="drawer-toggle" data-action="toggle-drawer">
           <span style="font-weight:800">${cfg.drawerOpen ? "▾" : "▸"} 引擎与高级调优</span>
           <span style="font-size:12px;color:var(--karto-color-text-secondary)">
-            当前：${cfg.windowsSelected ? `Windows ${esc(selectedWinEngine?.shortName || "未选")}` : "未选 Windows"}${cfg.androidSelected ? " · Android 通用引擎（droidplay-core 免 JDK）" : ""}
+            当前：${cfg.windowsSelected ? `Windows ${esc(selectedWinEngine?.shortName || "未选")}` : "未选 Windows"}${cfg.androidSelected ? " · Android 通用引擎（karto-engine 免 JDK）" : ""}
           </span>
         </button>
         ${cfg.drawerOpen ? `
@@ -319,13 +319,13 @@ export function renderExportView(state) {
 
             ${showCrossArchSaveWarn ? `
               <div class="banner-warn">
-                ⚠ 跨引擎存档提示：${esc(selectedWinEngine.shortName)} 与 Android（droidplay-core / dm/host）使用独立存档目录；可在「存档中心」一键双向转换并自动写入回滚备份。
+                ⚠ 跨引擎存档提示：${esc(selectedWinEngine.shortName)} 与 Android（karto-engine / dm/host）使用独立存档目录；可在「存档中心」一键双向转换并自动写入回滚备份。
               </div>
             ` : ""}
 
             ${cfg.androidSelected ? `
               <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--karto-color-border)">
-                <div class="section-label">Android 选项（droidplay-core · 免 JDK mkapk）</div>
+                <div class="section-label">Android 选项（karto-engine · 免 JDK mkapk）</div>
                 <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${isMali ? "var(--karto-color-text-tertiary)" : "var(--karto-color-text-primary)"}">
                   <input type="checkbox" ${isMali ? "disabled" : ""} ${!isMali && cfg.bundleTurnip ? "checked" : ""} data-action="toggle-turnip">
                   <span>随包附带 Turnip 驱动</span>

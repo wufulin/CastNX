@@ -1,6 +1,6 @@
 # 00 · 总体架构（四端版）
 
-> 状态：**已落地（v0.5.0 · 28/28 里程碑全部完成）**。品牌名为 **Karto**（反向域名 `app.karto`，决策见 [05-decision-log.md](05-decision-log.md) D-013 / D-015），Windows 通用引擎按 D-011 收敛为四端同源 **`droidplay-x64`**，所有标识在代码里统一从 `BrandConfig` / `brand.rs` / `brand_config.py` 读取。
+> 状态：**已落地（v0.5.0 · 28/28 里程碑全部完成）**。品牌名为 **Karto**（反向域名 `app.karto`，决策见 [05-decision-log.md](05-decision-log.md) D-013 / D-015）；按 [D-016](05-decision-log.md)（Phase E0a），四端同源通用引擎底座已切换至自有 MIT 引擎仓 **`wufulin/karto-engine`**（详案见 [08-karto-engine-spec.md](08-karto-engine-spec.md)），所有标识在代码里统一从 `BrandConfig` / `brand.rs` / `brand_config.py` 读取。
 
 ## 1. 定位
 
@@ -21,7 +21,7 @@
 | | ARM64 家族（Mac / iOS / Android） | x86-64 家族（Windows 11 x64，不支持 Windows on Arm） |
 |---|---|---|
 | CPU 执行方式 | 游戏自身的 ARM64 指令**原生执行**，构建期只改写操作系统不允许的指令（TLS、x18、svc 等） | x86-64 处理器不能执行 ARM64 指令，只能**重编译**：构建期 AOT 或运行时 JIT |
-| 引擎底座 | **droidplay-core**（MIT，nxnative + Android 移植，定期合并 nxnative 上游） | **droidplay-core x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**，已落地）；单作特调 `totk-pc-recomp`、`mkw-recomp`（MIT）；早期候选 `kirikae` 已按 [D-011](05-decision-log.md) 退役 |
+| 引擎底座 | **[`wufulin/karto-engine`](https://github.com/wufulin/karto-engine)**（MIT，D-016；基于 `droidplay-core` / `nxnative` 血统，原生固化四端适配） | **`karto-engine` x64 宿主**（`dynarmic` JIT，0BSD + MIT，**四端同源**，已落地）；单作特调 `totk-pc-recomp`、`mkw-recomp`（MIT）；早期候选 `kirikae` 已按 [D-011](05-decision-log.md) 退役 |
 | HLE 系统服务 | nxnative 的 C 版 HLE（`dm/host`） | `droidplay-x64` 复用同一套 `dm/host` C 版 HLE |
 | 图形 | Apple 走 NVN→Metal（`nvn_mtl.m`）；Android 走 NVN→Vulkan 回放（`gfx_vk.c`） | Vulkan（`droidplay-x64` 复用 `gfx_vk.c`） |
 
@@ -48,7 +48,7 @@ flowchart TB
         Seeds["build-seeds 构建种子\n删除原始 NSP 后仍可重新出包"]
     end
 
-    subgraph Arm64["3A. ARM64 引擎家族: droidplay-core (锁定版本 + 补丁队列)"]
+    subgraph Arm64["3A. ARM64 引擎家族: karto-engine (锁定提交, MIT)"]
         Rewriter["patch_nso.py 改写器\nDM_TARGET = apple / android"]
         HLE["dm/host C 版 HLE"]
         Metal["Apple: NVN→Metal\n(可选 Mac 单作特调)"]
@@ -57,7 +57,7 @@ flowchart TB
     end
 
     subgraph X64["3B. x86-64 引擎家族 (Windows 11 x64)"]
-        DynX64["droidplay x64 宿主 (dynarmic JIT, 四端同源)"]
+        DynX64["karto-engine x64 宿主 (dynarmic JIT, 四端同源)"]
         Tuned["单作特调: totk-pc-recomp · mkw-recomp"]
     end
 

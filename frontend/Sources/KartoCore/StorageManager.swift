@@ -344,7 +344,7 @@ public struct StorageManager: Sendable {
 
         let shared: [StorageSharedPart] = [
             StorageSharedPart(id: "toolchains", title: "私有构建工具链", detail: "隔离 Python 环境、按需拉取工具", bytes: toolchainsBytes),
-            StorageSharedPart(id: "engines", title: "ARM64 引擎与补丁树", detail: "droidplay-core 锁定引擎与特调缓存", bytes: enginesBytes),
+            StorageSharedPart(id: "engines", title: "引擎源码与特调缓存", detail: "karto-engine 锁定引擎与特调缓存", bytes: enginesBytes),
             StorageSharedPart(id: "library", title: "游戏库索引与封面缓存", detail: "catalog.json 及本地封面与背景图", bytes: libraryMetaBytes),
             StorageSharedPart(id: "saves", title: "全部游戏存档与快照（已加锁）", detail: "受保护目录，空间清理绝不删除", bytes: allSavesBytes, isLocked: true),
             StorageSharedPart(id: "config", title: "签名密钥与配置文件（已加锁）", detail: "karto-user.p12 与 prod.keys", bytes: configBytes, isLocked: true),

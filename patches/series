@@ -1,19 +1,6 @@
-# Ordered Karto patch queue applied to .upstream-ref by tools/engine.py
-brand/0001-brand-isolate-karto-android-package-keystore-data-d.patch
-brand/0002-brand-isolate-karto-apple-bundle-ids-macos-dm-save.patch
-android/0001-android-refresh-version-map-after-nsz-update-decompr.patch
-android/0002-android-deflate-spv-zip-entries-and-store-spv-zip-un.patch
-android/0003-android-add-verified-game-apk-install-hash-skip-romf.patch
-android/0004-android-enable-pause-menu-save-export-and-import-for.patch
-apple/0001-build-add-shared-karto-build-seeds-cache-for-mac-an.patch
-android/0005-android-add-jdk-free-mkapk-and-apksign-standalone-ap.patch
-android/0006-android-fix-spv-readonly-mali-write-tracking-and-ato.patch
-apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch
-apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch
-apple/0004-ios-add-shell-framework-build-mode-for-Karto-shell.patch
-windows_x64/0001-tools-add-x64-target-to-nso_asm-and-Windows-fallback.patch
-windows_x64/0002-host-add-DM_X64-JIT-bridge-constructor-registration-.patch
-windows_x64/0003-gfx_vk-add-Win32-surface-discrete-GPU-selection-and-.patch
-windows_x64/0004-windows_x64-add-dynarmic-JIT-host-Win32-Vulkan-front.patch
-windows_x64/0005-scripts-add-build_windows_x64_from_nsp.py-packer-for.patch
-windows_x64/0006-fonts-prefer-hinted-cjk-shared-font-and-default-dm-l.patch
+# Ordered Karto emergency hotfix patches applied to .upstream-ref by tools/engine.py
+#
+# Per Decision D-016 (Phase E0a), all 18 historical patches (brand/, android/, apple/,
+# windows_x64/) have been natively committed to https://github.com/wufulin/karto-engine.
+# Keep this list empty during normal operation; use only for temporary emergency hotfixes
+# before landing in karto-engine.

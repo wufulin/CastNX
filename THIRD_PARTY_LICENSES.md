@@ -6,7 +6,8 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 
 | Component | Repository | License | Use |
 |---|---|---|---|
-| droidplay-core | [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) | MIT | ARM64 engine base (pinned commit + patch queue) |
+| karto-engine | [wufulin/karto-engine](https://github.com/wufulin/karto-engine) | MIT | Karto's own four-platform unified engine repository (pinned commit, D-016), built on `droidplay-core` & `nxnative` |
+| droidplay-core | [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) | MIT | Upstream Android / Vulkan engine lineage inherited by `karto-engine` |
 | nxnative | [seedds/nxnative](https://github.com/seedds/nxnative) | MIT | Upstream of droidplay-core |
 | NX2Apple | [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) | MIT | Launcher base, `engine.py` patch queue, Apple patches (BC→ASTC, `DMMSLTR1` trailer, Route C shared shell, `DeviceControl`/`ShellInstall`) |
 | bcdec | [iOrange/bcdec](https://github.com/iOrange/bcdec) | MIT OR Unlicense | CPU BC1–7 texture block decoder (bundled via droidplay-core / `apple/0002` for non-BC iOS GPUs) |
@@ -19,7 +20,7 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 | liblinkernsbypass | [bylaws/liblinkernsbypass](https://github.com/bylaws/liblinkernsbypass) | BSD-2-Clause | Android Bionic linker namespace bypass (via libadrenotools) |
 | totk-pc-recomp | [valentderah/totk-pc-recomp](https://github.com/valentderah/totk-pc-recomp) | MIT | Windows per-game engine |
 | mkw-recomp | [adriadam10/mkw-recomp](https://github.com/adriadam10/mkw-recomp) | MIT | Windows per-game engine (downloads NVIDIA `nvdisasm`/`ptxas` under NVIDIA's license on the user's machine) |
-| dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Windows 11 x64 `droidplay-core` host A64→x64 JIT recompiler (W2, with bundled MIT/BSD externals: fmt, mcl, robin-map, xbyak, zydis) |
+| dynarmic | [lioncash/dynarmic](https://github.com/lioncash/dynarmic) | 0BSD | Windows 11 x64 `karto-engine` host A64→x64 JIT recompiler (W2, with bundled MIT/BSD externals: fmt, mcl, robin-map, xbyak, zydis) |
 | Boost (headers only) | [boostorg/boost](https://github.com/boostorg/boost) | BSL-1.0 | Header-only containers/ICL required at build time by `dynarmic` (fetched into user toolchain dir on demand) |
 | llvm-mingw | [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw) | ISC / Apache-2.0 WITH LLVM-exception | Portable `x86_64-w64-mingw32` Clang + LLD + winpthreads toolchain for building `dm/windows_x64` on Windows 11 x64 |
 | Tauri 2 (and Rust crates: serde, serde_json, sha2, zip, thiserror, chrono) | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | MIT OR Apache-2.0 | Windows 11 x64 launcher shell & cross-platform Rust core (`windows/`, D-009) |

@@ -4,6 +4,7 @@
 
 > 状态：**已落地（v0.5.0）**。Windows 通用引擎按 [D-011](05-decision-log.md) 收敛为四端同源 **`droidplay-x64`** + 单作特调 `totk-pc-recomp` / `mkw-recomp`（`kirikae` 已退役移除）。验证机：NVIDIA RTX 4060 游戏本（x86-64）。
 > 前置决策：Windows 产物在 Windows 上构建，并单独做 Windows 版启动器（[05-decision-log.md](05-decision-log.md) D-003）。
+> 引擎演进：按 [D-016](05-decision-log.md)（Phase E0a），四端同源通用宿主已并入自有 MIT 仓库 `wufulin/karto-engine`（原 `patches/windows_x64/` 补丁原生固化，内部引擎 ID `droidplay-x64` 保持向后兼容），详案见 [08-karto-engine-spec.md](08-karto-engine-spec.md)。
 
 ## 1. 为什么 Windows x64 是一种不同的移植
 

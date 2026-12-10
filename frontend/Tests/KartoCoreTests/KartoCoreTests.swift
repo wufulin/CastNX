@@ -54,7 +54,7 @@ final class KartoCoreTests: XCTestCase {
         XCTAssertEqual(pin.count, 40)
 
         let series = try EngineLayout.readSeries(repoRoot: root)
-        XCTAssertGreaterThanOrEqual(series.count, 7)
+        XCTAssertEqual(series.count, 0, "Phase E0a natively integrates historical patches into wufulin/karto-engine")
 
         let swiftKey = try EngineLayout.stampKey(repoRoot: root)
         XCTAssertEqual(swiftKey.count, 64)

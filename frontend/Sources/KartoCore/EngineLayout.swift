@@ -19,7 +19,9 @@ public enum EngineSyncState: Sendable, Equatable {
     public var summary: String {
         switch self {
         case .upToDate(let pin, _, let count):
-            return "引擎已同步（\(pin.prefix(12)) + \(count) 个补丁）"
+            return count == 0
+                ? "引擎已同步（\(pin.prefix(12))）"
+                : "引擎已同步（\(pin.prefix(12)) + \(count) 个补丁）"
         case .missingEngine(let pin):
             return "尚未拉取引擎（目标提交 \(pin.prefix(12))）"
         case .missingStamp:

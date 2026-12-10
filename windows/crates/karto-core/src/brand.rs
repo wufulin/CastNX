@@ -22,7 +22,7 @@ pub const KEYSTORE_FILENAME: &str = "karto-user.p12";
 pub const KEYSTORE_ALIAS: &str = "karto";
 pub const KEYSTORE_DNAME: &str = "CN=Karto User";
 
-pub const UPSTREAM_REPO_URL: &str = "https://github.com/enjoyerofslop/droidplay-core.git";
+pub const UPSTREAM_REPO_URL: &str = "https://github.com/wufulin/karto-engine.git";
 pub const UPSTREAM_PIN_FILENAME: &str = ".upstream-ref";
 pub const ENGINE_DIR_NAME: &str = "engine";
 pub const ENGINE_STAMP_FILENAME: &str = "karto-stamp";

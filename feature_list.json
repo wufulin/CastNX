@@ -1,7 +1,7 @@
 {
   "project": "Karto",
-  "updated": "2026-12-09",
-  "current_phase": "W",
+  "updated": "2026-12-10",
+  "current_phase": "E",
   "phases": [
     {
       "id": "D",
@@ -216,6 +216,48 @@
           "title": "复用 NX2Apple ShellInstall / DeviceControl",
           "status": "done",
           "verify": "一款游戏在 iPhone 上进局"
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "title": "自研引擎 karto-engine 演进（D-016）",
+      "features": [
+        {
+          "id": "E0a",
+          "title": "建立 wufulin/karto-engine（MIT），原生固化 18 项 app.karto 补丁，不引入上游新提交；主仓切换锁定并同步 AGENTS 红线、品牌常量与文档",
+          "status": "pending",
+          "verify": "GE0a：wufulin/karto-engine 建仓与主仓切换、树哈希零漂移及五大门禁全绿（已完成）；待接入 Find X10 与唤醒 RTX 4060 完成四端真机回归（Find X10 / RTX 4060 / Mac / iPhone 15）与 DM_SAVE 互通验收后关闭"
+        },
+        {
+          "id": "E0b",
+          "title": "分 8～12 批合并 seedds/nxnative（约 2,379 个提交），新增 tools/verify_profiles.py 与按平台区分的 profiles_index.json",
+          "status": "pending",
+          "verify": "GE0b：每批 Android / Mac / Win x64 / iOS 编译通过且两款回归游戏不退化；全部 game.tsv 三种目标零失败；自有游戏中新收录 Profile 的作品在 Find X10 上全部实测并如实记录"
+        },
+        {
+          "id": "E1",
+          "title": "Find X10 剖析：Perfetto + simpleperf + Mali 计数器，按线程拆分 guest / 回放 / 录制 / 完成 / 呈出耗时",
+          "status": "pending",
+          "verify": "GE1：docs/reviews/phase-e1-profiling-report.md 用 trace 证据定位《歧路旅人 2》《宝可梦 剑》主瓶颈，锁定 E2 / E3 优先级与阈值并回填本文件"
+        },
+        {
+          "id": "E2",
+          "title": "按 E1 结论做 Vulkan 回放优化（候选：push_descriptor、dynamic_rendering + 附件剪枝、EDS + GPL、异步录制按游戏 allowlist）",
+          "status": "pending",
+          "verify": "GE2：主瓶颈指标较 E1 基线下降 >= 25%（目标线，可在 E1 报告中修订），帧率 p50/p95 不低于基线，RTX 4060 与 Find X10 零视觉回归，每项有独立开关"
+        },
+        {
+          "id": "E3",
+          "title": "移动端降耗：移植 apple/0002 的 BC1-3→ASTC 到 Vulkan，可选 ETC2 / EAC 有损转码，调参现有 ADPF，桌面启动器 Turnip 驱动导入 UI",
+          "status": "pending",
+          "verify": "GE3：转码部分显存下降 >= 70%、PSNR >= 38 dB；按 08 文档第 4 节规程，平均电流下降 >= 10% 或 15 分钟温升下降 >= 1.5 °C 且帧率不低于 v0.5.0；Turnip 只验收 UI 与包结构金样（待 Adreno 真机补测）"
+        },
+        {
+          "id": "E4",
+          "title": "Switch 2 Profile 与 mesh / meshemu 着色器 SPIR-V 校验；Mac 与 Win11 启动器按平台显示兼容徽章",
+          "status": "pending",
+          "verify": "GE4：内置与样本着色器 100% 通过 spirv-val；徽章与 profiles_index.json 及实测记录一致；没有自有 Switch 2 游戏时不写实机结论"
         }
       ]
     }

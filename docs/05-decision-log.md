@@ -169,3 +169,27 @@
 - **背景**：D-013 延续了早期基于个人 GitHub 账号命名的反向域名 `io.github.wufulin.karto`。随着项目独立以 **Karto** 品牌对外发布，应用 Bundle ID 与 Android 包名不应包含个人姓名。
 - **结论**：全仓反向域名由 `io.github.wufulin.karto` 统一切换为 **`app.karto`**（涵盖 `app.karto.mac`、`app.karto.macgame.<tid16>`、`app.karto.shell`、`app.karto.iosgame.<tid16>`、`app.karto.android`、`app.karto.game.t<tid16>`、`app.karto.win`、`app.karto.wingame.<tid16>`），同步更新 `BrandConfig.swift`、`brand.rs`、`brand_config.py`、`patches/`、`ios-shell/`、`tauri.conf.json`、`.github/workflows/release.yml`、`CONTRIBUTING.md`、重编 `classes.dex` 与双语架构图，并在 `tools/ci_check.py` 中加入 `io.github.wufulin.karto` 防回流拦截。
 - **配套文档收敛**：精简 `README.md` / `README.en.md` / `AGENTS.md` / `docs/00-master-architecture.md` 中的历史曾用名声明及冗余底层实现表述，聚焦 Karto 自身产品能力。
+
+## D-016 · 引擎自立路线：建立自有 MIT 引擎仓 karto-engine，分批直连 nxnative（2026-12-10）
+
+> 本条在立项当日经独立审阅修订（尚未提交时原地修改），审阅记录见 [reviews/2026-12-10-d016-engine-spec-review.md](reviews/2026-12-10-d016-engine-spec-review.md)。
+
+- **背景**（2026-12-10 实查）：
+  1. **核心代码与 Profile 落后于 nxnative**：`enjoyerofslop/droidplay-core` 的 `main` 停在 `2026-11-24`（`f9c4792d9a86`，16 天没有新提交；但维护者仍在审阅 Karto 提交的 #564 / #565 / #567 / #569 / #570，并非停更），含 **162 款** `game.tsv`（Switch 2 `0400...` **11 款**）。MIT 上游 [`seedds/nxnative`](https://github.com/seedds/nxnative)（`159830b0f1b0`）含 **541 款** `game.tsv`（**1,179 个** `dm/games/<TID>` 目录，Switch 2 **39 款**），自 droidplay-core 上一次合并（约 `2026-11-09`；两仓不是 GitHub fork 关系，合并基点为推断）以来领先约 **2,379 个提交**。**注意**：nxnative 的 Profile 是按 Apple Metal 路径调校的，**收录 Profile 不等于在 Android / Windows 上可玩**。
+  2. **补丁队列承载不了深度改造**：本仓已有 18 项跨 Android / Apple / Windows x64 的补丁。Android Vulkan 回放层（`gfx_vk.c` + `gfx_vk_draw.inc` 合计约 800 KB）的结构性优化和大跨度上游同步，用文本补丁队列维护的冲突成本过高；Karto 的 Android 性能路线也不应受限于单一维护者的合并节奏。
+  3. **Android 帧率与发烫有优化空间，但根因还没有剖析**：
+     - 源码核实：回放层没有使用 `VK_KHR_push_descriptor`、`VK_KHR_dynamic_rendering`、`VK_EXT_extended_dynamic_state{,2,3}`、`VK_EXT_graphics_pipeline_library`（`front_android.c` 只探测它们并打日志）；Mali 等无 BC 硬件的 GPU 上，BC 纹理经 CPU 解码后存为未压缩格式（`bc_target()`：BC1→RGBA8、BC6H→RGBA16F 膨胀 8×，BC2/3/7→RGBA8 膨胀 4×，BC4→R8、BC5→RG8 膨胀 2×）；
+     - **已经存在、不需要重写**的能力：ADPF 性能提示会话及温控时关闭会话（`plat_android.c`，`DM_VK_ADPF_*`）、自定义 Vulkan 驱动（Turnip）加载与崩溃回退（`vk_driver.c`，`DM_VK_DRIVER`）、可选的异步录制线程（`DM_VK_RECORDER`，上游默认关闭）、KGSL 频率下限（`DM_VK_GPU_FLOOR`，默认关闭）；
+     - Find X10 实测《歧路旅人 2》城镇 `GPU p50 9.84–11.22 ms`、`NVN submit+present p50 24.05–25.28 ms`，但上游注释表明该指标**包含帧节拍休眠**，不能直接当作 CPU 提交开销；《宝可梦 剑》已锁 30 fps 且 `GPU p50 16.36–22.55 ms`，以 GPU 负载为主。
+- **选项**：
+  1. **自有独立 MIT 引擎仓 `wufulin/karto-engine`**：以现有引擎树为起点原生固化 18 项补丁，之后**分批**合并 `seedds/nxnative`，并继续跟踪 `droidplay-core` 的 Android / Windows 修复；Android 性能改造**先剖析、后优化**。`wufulin/Karto` 主仓只锁定 `karto-engine` 的提交 SHA；
+  2. 双层叠加（锁 `nxnative` + 本仓 `engine-ext/`）或把约 6,100 个引擎文件并入主仓（Monorepo）；
+  3. 从零重写宿主内核，或 100% 净室全栈重写（参考 `kirikae` 的前车之鉴，周期 2～3+ 人年）。
+- **结论**：选 **1**。把 D-001 / D-010 的引擎底座由「锁定 `droidplay-core` + 补丁队列」改为「锁定自有 `karto-engine` 提交」。分阶段计划与闸门见 [08-karto-engine-spec.md](08-karto-engine-spec.md)。
+- **约束**：
+  - **上游关系不变**：通用修复继续优先提交给 `droidplay-core` 与 `nxnative`。`karto-engine` 同时跟踪两者：`nxnative` 提供 HLE、NVN / NVN2 与 Profile，`droidplay-core` 提供 Android / Windows 移植修复。
+  - **先剖析、后优化**：任何 Vulkan 回放改造都以 E1 剖析报告为依据，性能闸门的具体阈值在 E1 报告中锁定。
+  - **诚实标注兼容性**：Profile 收录数不作为「可玩」宣传；启动器按平台分层标注（见 08 文档第 5 节）。
+  - **许可证**：`karto-engine` 全仓 MIT（保留各上游版权声明）；继续禁止 GPL / AGPL / Apache-2.0 / 无许可证源码（D-012），**明确禁止引入 ARM `astc-encoder`（Apache-2.0）**。
+  - **过渡期**：E0a 完成前，AGENTS.md 引擎红线、`.upstream-ref`、`UPSTREAM_REPO_URL` 与 `patches/` 维持 droidplay-core 现状；E0a 验收通过时一并切换，同时更新 README 与 00 / 01 / 04 文档。
+  - **硬件边界**：验收矩阵为 D-006 的 OPPO Find X10（Mali）+ RTX 4060（Win11 x64）+ Apple Silicon Mac，以及 Phase I 的 iPhone 15（iOS 共享壳回归）。没有 Adreno 测试机：骁龙相关只交付不依赖真机的部分，并标注「待真机补测」。

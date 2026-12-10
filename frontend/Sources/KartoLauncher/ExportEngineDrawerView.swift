@@ -111,7 +111,7 @@ public struct ExportEngineDrawerView: View {
 
                         engineRadioButton(
                             selected: true,
-                            label: "通用引擎（droidplay-core）",
+                            label: "通用引擎（karto-engine）",
                             saveTag: "存档互通",
                             sharesSave: true,
                             recommended: false
