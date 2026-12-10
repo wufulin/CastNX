@@ -367,5 +367,10 @@
    - 更新 `.upstream-ref`（`c69d8c52367a8ed598465635d5505ae724e8b821`）、[tools/brand_config.py](tools/brand_config.py)、[BrandConfig.swift](frontend/Sources/KartoCore/BrandConfig.swift)、[brand.rs](windows/crates/karto-core/src/brand.rs) 与 [tools/engine.py](tools/engine.py)（新增 `upstream` remote 自动更新、`engines/karto-engine` 优先探测与 `--scope windows_x64`）；
    - 清空 [patches/series](patches/series) 并移除已原生固化的 18 份 `.patch` 文件，同步更新 macOS / Windows 启动器文案、仓库标识、单测与全套治理/架构文档（`AGENTS.md`、`THIRD_PARTY_LICENSES.md`、`NOTICE`、`README*`、`CONTRIBUTING.md`、`docs/00, 01, 03, 04`）。
 
-### 待补齐（关闭 GE0a 后进入 E0b）
-1. 当前宿主机未连接 OPPO Find X10（`adb devices` 为空）且 RTX 4060 游戏本离线（`wufulin win11` `offline`），`feature_list.json` 中 `E0a` 保持 `pending`；待接入 Find X10 并唤醒 RTX 4060 补齐四端真机出包进局回归后关闭 `GE0a`，随后启动 **Phase E0b**（分批合并 `seedds/nxnative`）。
+### 实机回归进展（2026-12-11，详录见 [docs/reviews/phase-e0a-regression-report.md](docs/reviews/phase-e0a-regression-report.md)）
+1. **现场捕获并原生修复 `nvn_bcdec.c` Android/Win64 编译回归**：在 `wufulin/karto-engine` 主干直接提交 [`3642d647`](https://github.com/wufulin/karto-engine/commit/3642d6470bbcb52641b0ff19a8aca5602b38b8a2)（Android/Win64 `CMakeLists.txt` 排除 Apple 专属 `nvn_bcdec.c` 并补充非 Apple 条件编译兜底），同步更新 `.upstream-ref` 与 `v0.6.0-e0a-base` 标签。
+2. **Find X10 + Mac + 跨端存档实机回归全项通过**：
+   - Find X10（`app.karto.game.t0100a3501946e000`《歧路旅人 2》`356 MB`、`0 [RED]`、`frame p50 16.77 ms`；`app.karto.game.t0100abf008968000`《宝可梦 剑》v1.3.2 + 2 DLC `956 MB`、`0 [RED]`、锁稳 `30 fps`、`GPU p50 22.08 ms`，与两旧包四包共存零冲突，免手选自动挂载 `.romfs`）；
+   - Mac（`app.karto.macgame.0100a3501946e000`《歧路旅人 2》从共享 `build-seeds` 免密钥产出 `7.7 GB` `.app`，`0 [RED]`、`GPU p50 5.71 ms`、`DM_SAVE` 严格隔离）；
+   - Mac ↔ Find X10 `DM_SAVE` 真实双向往返（`MJSystemData` `1,889 B` SHA-256 `d2549322c28c1f8a…` 手机导出 → Mac 零错加载 → 手机回导生成 `pre-import-*.zip` 备份并冷启原子换档，`0 [RED]`、`p50 16.68 ms`）。
+3. **待补齐项**：按用户指示本轮跳过 iOS 回归；RTX 4060（`wufulin win11`）持续离线，`E0a` 暂保持 `pending` 待 Win11 补测后正式关闭。

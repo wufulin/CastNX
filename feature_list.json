@@ -227,7 +227,7 @@
           "id": "E0a",
           "title": "建立 wufulin/karto-engine（MIT），原生固化 18 项 app.karto 补丁，不引入上游新提交；主仓切换锁定并同步 AGENTS 红线、品牌常量与文档",
           "status": "pending",
-          "verify": "GE0a：wufulin/karto-engine 建仓与主仓切换、树哈希零漂移及五大门禁全绿（已完成）；待接入 Find X10 与唤醒 RTX 4060 完成四端真机回归（Find X10 / RTX 4060 / Mac / iPhone 15）与 DM_SAVE 互通验收后关闭"
+          "verify": "GE0a：wufulin/karto-engine@3642d6470bbc（含现场捕获的 nvn_bcdec.c Android/Win64 编译修复）已通过 Find X10 双作（《歧路旅人 2》《宝可梦 剑》）出包共存进局、Mac 共享种子出包进局、Mac↔Find X10 DM_SAVE 双向互通与五大门禁（见 docs/reviews/phase-e0a-regression-report.md）；iOS 按指示延后，待 Win11 RTX 4060 上线补测后关闭"
         },
         {
           "id": "E0b",

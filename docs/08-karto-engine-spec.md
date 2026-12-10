@@ -1,6 +1,6 @@
 # 08 · 自研引擎 `karto-engine` 架构与实施规范
 
-> **状态**：**Phase E0a 仓库建仓与主仓切换已完成**（`wufulin/karto-engine@c69d8c52367a`，标签 `v0.6.0-e0a-base`，待补齐离线设备 GE0a 真机回归后进入 E0b；决策见 [D-016](05-decision-log.md)）。本文已按 [2026-12-10 独立审阅](reviews/2026-12-10-d016-engine-spec-review.md) 修订。
+> **状态**：**Phase E0a 建仓切换与 Find X10 + Mac + 跨端存档实机回归已通过**（`wufulin/karto-engine@3642d6470bbc`，标签 `v0.6.0-e0a-base`，详录见 [phase-e0a-regression-report.md](reviews/phase-e0a-regression-report.md)；iOS 延后、Win11 离线待补测；决策见 [D-016](05-decision-log.md)）。本文已按 [2026-12-10 独立审阅](reviews/2026-12-10-d016-engine-spec-review.md) 修订。
 > **两个目标**：① 降低 Android（Mali / 骁龙）的掉帧与发热；② 增加能玩的游戏数量（nxnative Profile 与 Switch 2）。
 > **原则**：先剖析、后优化；Profile 收录数不等于可玩；所有帧率、耗时、电流、温度只写实测值。
 
