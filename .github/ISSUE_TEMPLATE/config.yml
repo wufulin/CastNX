@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerabilities & Copyright / DMCA Notices（安全漏洞与版权联系）
+    url: https://github.com/wufulin/Karto/blob/main/SECURITY.md
+    about: Report security issues privately or review copyright / DMCA contact instructions.
+  - name: Contributing & Local Build Guide（开发构建与贡献指南）
+    url: https://github.com/wufulin/Karto/blob/main/CONTRIBUTING.md
+    about: Read environment setup, engine sync, and the five mandatory verification gates before opening a PR.

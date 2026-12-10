@@ -1,0 +1,74 @@
+name: Bug Report / 问题反馈
+description: Report a bug in the Karto launcher, packaging pipeline, or save center（反馈启动器、打包流程或存档中心缺陷）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Compliance & Anti-Piracy Policy（合规与反盗版规则）**
+        > Karto is a **non-commercial, Bring-Your-Own-Game (BYOG)** open-source project.
+        > - **Do NOT** ask for, link to, or discuss how to obtain games, firmware, `prod.keys`, `title.keys`, or key-dumping tools.
+        > - **Do NOT** attach game files, keys, signing keystores (`.p12` / `.jks`), saves, or built APK/EXE/App artifacts.
+        > - Issues violating this policy will be **closed and locked immediately**.
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Compliance Confirmation（合规确认）
+      options:
+        - label: I confirm I am using files legitimately dumped from my own hardware, and this report contains no games, keys, piracy sources, or derived binaries.（我确认使用的是自有硬件合法提取的资产，且本反馈不包含游戏文件、密钥、盗版来源或派生二进制）
+          required: true
+
+  - type: dropdown
+    id: host_os
+    attributes:
+      label: Host Operating System（宿主机系统）
+      options:
+        - macOS (Apple Silicon)
+        - Windows 11 x64
+        - Other (please specify below)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target_area
+    attributes:
+      label: Affected Area（涉及模块）
+      options:
+        - macOS Launcher / .app Export
+        - Android Standalone APK Packaging / adb Install
+        - iOS Shared Shell Export
+        - Windows 11 x64 Launcher / .exe Export
+        - Cross-Platform Save Center / Migration
+        - Engine Sync / Patch Queue (tools/engine.py)
+        - Documentation / CI / Release Pipeline
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Karto Version or Commit SHA（版本或提交哈希）
+      placeholder: e.g. v0.5.0 or git rev-parse --short HEAD
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?（问题描述与复现步骤）
+      description: Describe the steps to reproduce, expected behavior, and actual behavior.
+      placeholder: |
+        1. ...
+        2. ...
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs / Diagnostics（脱敏日志）
+      description: Paste relevant error output. Strip personal usernames, absolute paths to personal backups, and never include key contents.
+      render: text

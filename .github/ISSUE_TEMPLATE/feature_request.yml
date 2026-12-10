@@ -1,0 +1,57 @@
+name: Feature Request / 功能建议
+description: Propose a launcher improvement, packaging enhancement, or tooling workflow（提出启动器、打包或工具链改进建议）
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Scope & License Reminder（范围与许可证提示）**
+        > - Karto is a **pure open-source, non-commercial MIT** project ([D-012 / D-014](https://github.com/wufulin/Karto/blob/main/docs/05-decision-log.md)).
+        > - Do **not** propose features involving piracy, downloading games/keys/firmware, or sharing built game artifacts.
+        > - Do **not** paste or propose integrating GPL, AGPL, Apache-2.0, or unlicensed code into this repository.
+        > - Low-level engine fixes for `droidplay-core` should generally be contributed upstream first ([D-001](https://github.com/wufulin/Karto/blob/main/docs/05-decision-log.md)).
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Scope Confirmation（范围确认）
+      options:
+        - label: I confirm this proposal complies with Karto's BYOG, non-commercial, and pure-MIT license boundaries.（我确认该建议符合 Karto 的 BYOG、非商业及纯 MIT 许可证边界）
+          required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area（目标领域）
+      options:
+        - macOS Launcher (SwiftPM)
+        - Windows 11 x64 Launcher (Tauri 2 / Rust)
+        - Android Packaging (mkapk / apksign / adb)
+        - iOS Shared Shell
+        - Cross-Platform Save Center
+        - Tooling / CI / Release Pipeline
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement（要解决什么问题）
+      description: Clearly explain the workflow friction or limitation you encountered.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution（期望方案）
+      description: Describe the behavior, UI interaction, or technical approach you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives & Upstream Notes（替代方案与上游关联）
+      description: Mention any alternatives considered or whether part of this belongs upstream in droidplay-core.

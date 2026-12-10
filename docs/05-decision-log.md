@@ -145,3 +145,21 @@
   - 本机既有 `~/Library/Application Support/CastNX/` 及手机已装的 `io.github.wufulin.castnx.game.*` 与 `Karto` 完全隔离并存，用户可通过「导入已有密钥」继续使用原 `castnx-user.p12`；
   - `tools/ci_check.py` 将 `CastNX`、`io.github.wufulin.castnx`、`castnx-user.p12`、`Application Support/CastNX` 加入遗留标识拦截列表防止回流；
   - `docs/reviews/` 历史验收报告与旧决策条目（D-001～D-012）保持原样留档。
+
+## D-014 · 纯开源非商业定位、对外宣传口径与发布规范（2026-12-10）
+
+- **背景**：项目完成四端闭环并发布 `v0.5.0`、统一纯 MIT 许可（D-012）与品牌升级（D-013）后，对商业化与开源合规风险进行了系统评估。由于完整构建链路涉及用户自备的 `prod.keys` 与派生可执行包，任何营利性分发、功能付费墙或付费抢先体验都会显著放大 DMCA §1201 / 各国反技术措施规避法及商标维权风险。同时，仓库此前缺少自动化发布流水线、安全与版权响应渠道以及社区 Issue 规则。
+- **选项**：
+  1. 推出商业 BYOG 付费版（open-core 或订阅制）；
+  2. 坚持**纯开源、非商业化**路线，不设付费墙与抢先体验，同步收紧对外宣传口径并补齐治理与自动化发布基线。
+- **结论**：选 **2**。Karto 定位为**纯开源、非商业化**个人技术作品，延续 MIT 许可，不提供付费版、不设功能付费墙、不设付费抢先体验（Early Access）。如未来开通社区赞助，仅作为无条件支持，不附带功能解锁或兼容性优先权。
+- **宣传与社区口径约束**：
+  - `README.md`、`README.en.md` 及后续对外展示页面不以第一方商业游戏名称、截图或实测帧率作为卖点；首屏明确标示 **BYOG（自备合法提取资产）**、**派生构建产物仅限自用、严禁分享**，以及「**与 Nintendo 及任何主机厂商无任何关联**」的商标独立声明；
+  - Windows 端按需调用的外部单作重编译引擎（详见 [04-windows-spec.md](04-windows-spec.md) 与 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)）**保留在技术文档与架构中如实记录，但不作为对外宣传内容**，不在 README 首屏或对外卖点中点名具体商业游戏；
+  - `docs/reviews/` 中的既有阶段验收报告保留为工程留档，不用于对外营销；
+  - 仓库、文档与社区严禁托管、提供、链接或指导获取任何游戏文件、固件、密钥（`prod.keys` / `title.keys`）或密钥提取工具；通过 `.github/ISSUE_TEMPLATE/` 明示规则，涉及盗版或资产/密钥获取来源的 Issue 直接关闭；
+  - 设立 `SECURITY.md`（安全漏洞披露与版权/DMCA 响应渠道）、`CONTRIBUTING.md`（承接 README 迁出的开发构建与门禁文档）与 `CHANGELOG.md`。
+- **发布流水线与分发边界**：
+  - 新增 `.github/workflows/release.yml`（推送 `v*` tag 或手动触发），强制先通过 `AGENTS.md` 全部五项验证门禁后再构建桌面启动器；
+  - 发布产物**仅包含启动器本体**（不预捆绑引擎构建物或任何游戏派生内容），随包附带 `LICENSE`、`NOTICE` 与 `THIRD_PARTY_LICENSES.md`，自动生成 `SHA256SUMS.txt` 与 SPDX 2.3 JSON SBOM，并默认输出为 **GitHub Draft Release** 供维护者复核后发布；
+  - 当仓库配置了 Apple Developer ID / 公证或 Windows Authenticode 证书 Secrets 时自动完成签名；未配置证书时明确以 `-unsigned` 未签名草稿包发布，并在 Release Notes 中显式标注状态与「仅限自用」提示。
