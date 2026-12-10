@@ -21,7 +21,7 @@ public enum BrandConfig {
     public static let keystoreAlias = "karto"
     public static let keystoreDistinguishedName = "CN=Karto User"
 
-    public static let upstreamRepoURL = "https://github.com/enjoyerofslop/droidplay-core.git"
+    public static let upstreamRepoURL = "https://github.com/wufulin/karto-engine.git"
     public static let upstreamPinFilename = ".upstream-ref"
     public static let engineDirectoryName = "engine"
     public static let engineStampFilename = "karto-stamp"

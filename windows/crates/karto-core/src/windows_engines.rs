@@ -94,9 +94,9 @@ impl WindowsEngineOption {
             },
             Self::DroidplayX64 => WindowsEngineDescriptor {
                 id: self,
-                display_name: "droidplay-core x64 宿主（dynarmic JIT · 四端同源）".into(),
-                short_name: "droidplay x64（四端同源）".into(),
-                repository_slug: "enjoyerofslop/droidplay-core".into(),
+                display_name: "karto-engine x64 宿主（dynarmic JIT · 四端同源）".into(),
+                short_name: "karto-engine x64（四端同源）".into(),
+                repository_slug: "wufulin/karto-engine".into(),
                 spdx_license: "MIT + 0BSD".into(),
                 is_tuned: false,
                 availability: EngineAvailability::ReadyForW2,
@@ -105,7 +105,7 @@ impl WindowsEngineOption {
                 save_badge: "四端同源 · 与 Mac / iOS / Android 存档互通".into(),
                 shares_save_with_android: true,
                 peak_disk_gib: 16,
-                notes: "复用 dm/host HLE、167+ 游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通".into(),
+                notes: "复用 dm/host HLE、内置游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通".into(),
             },
         }
     }
@@ -456,7 +456,7 @@ pub fn build_command_plan(
                 working_dir: repo_root.to_string_lossy().to_string(),
                 reused_seed,
                 summary: format!(
-                    "droidplay-core 免 JDK 打包 → {}",
+                    "karto-engine 免 JDK 打包 → {}",
                     brand::android_game_package(&tid).unwrap_or(tid)
                 ),
             })

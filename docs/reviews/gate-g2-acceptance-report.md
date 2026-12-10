@@ -31,7 +31,7 @@
 
 1. **OPPO Find X10 USB 64 MiB 大块静默比特翻转（关键修复）**
    - **现象**：64 MiB 无压缩 `adb push` 在实机 USB 链路上出现偶发静默比特翻转（文件字节数一致但远程 `sha256sum` 持续不匹配）。
-   - **修复**：升级 [0003-android-add-verified-game-apk-install-hash-skip-romf.patch](../../patches/android/0003-android-add-verified-game-apk-install-hash-skip-romf.patch) 中的 `adb_push_verified`，默认改用 **16 MiB 分块 + `adb push -z brotli` 帧校验 + 失败自动拆分为 4 MiB 子块重试**，并输出实时 `MiB/s` 传输速率。
+   - **修复**：升级 [0003-android-add-verified-game-apk-install-hash-skip-romf.patch](https://github.com/wufulin/karto-engine/commit/cb62dc37) 中的 `adb_push_verified`，默认改用 **16 MiB 分块 + `adb push -z brotli` 帧校验 + 失败自动拆分为 4 MiB 子块重试**，并输出实时 `MiB/s` 传输速率。
    - **验证**：实测 956 MiB APK（23.0 MiB/s）与 12.12 GiB `.romfs`（23.6 MiB/s）均实现 **0 重传、全文件 SHA-256 100% 一致**。
 
 2. **macOS 26 iCloud 云盘 TCC 直写权限拦截（UX 修复）**
@@ -44,7 +44,7 @@
 
 4. **Mac 打包结尾日志仍打印旧路径文案（一致性修复）**
    - **现象**：虽然 `dm/mac/launcher.c` 二进制已严格写入 `CastNX/saves/<TID>/` 与 `Logs/CastNX/`，但 `build_ipa_from_nsp.py` 末尾提示文本仍打印上游旧路径。
-   - **修复**：同步更新 [0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch](../../patches/brand/0002-brand-isolate-karto-apple-bundle-ids-macos-dm-save.patch) 结尾日志字符串。
+   - **修复**：同步更新 [0002-brand-isolate-castnx-apple-bundle-ids-macos-dm-save.patch](https://github.com/wufulin/karto-engine/commit/039350e9) 结尾日志字符串。
 
 5. **推送阶段报错时里程碑被关键词回退（状态机修复）**
    - **现象**：步骤 ⑤ 报错日志包含 `.apk` 文件名导致进度阶段从「安装与推送数据」回退到「链接与封装签名包」。

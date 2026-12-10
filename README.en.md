@@ -77,7 +77,7 @@ See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese) f
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, source builds, five mandatory CI gates, and release workflow
 - [CHANGELOG.md](CHANGELOG.md) — Release history
 - [SECURITY.md](SECURITY.md) — Private security disclosure and copyright / DMCA contact instructions
-- Technical specs (Chinese): [00 Architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI Spec](docs/02-ui-ux-design-spec.md) · [03 Plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 Decisions (D-001 – D-015)](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md)
+- Technical specs (Chinese): [00 Architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI Spec](docs/02-ui-ux-design-spec.md) · [03 Plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 Decisions (D-001 – D-016)](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md) · [08 karto-engine Spec](docs/08-karto-engine-spec.md)
 - Compliance & attribution: [NOTICE](NOTICE) · [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 
 ---

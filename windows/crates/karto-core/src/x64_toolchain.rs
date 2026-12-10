@@ -172,13 +172,13 @@ pub fn append_droidplay_x64_components(
         let ready = state.is_ready() && has_win_x64;
         components.push(ToolchainComponentStatus {
             id: "droidplay-x64-engine".into(),
-            name: "droidplay-core x64 宿主（含 W2 补丁队列）".into(),
+            name: "karto-engine x64 宿主（dm/windows_x64）".into(),
             is_ready: ready,
             resolved_path: Some(root.join("engine").to_string_lossy().to_string()),
             detail: if ready {
-                "已同步 droidplay-core 与 dm/windows_x64 宿主（四端同源）".into()
+                "已同步 karto-engine 与 dm/windows_x64 宿主（四端同源）".into()
             } else {
-                "需要执行 python3 tools/engine.py sync 同步引擎与 W2 补丁".into()
+                "需要执行 python3 tools/engine.py sync 同步 karto-engine 引擎".into()
             },
             fix_kind: if ready {
                 None

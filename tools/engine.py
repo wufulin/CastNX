@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Manage the pinned `enjoyerofslop/droidplay-core` engine checkout and Karto patch queue in `engine/`.
+"""Manage the pinned `wufulin/karto-engine` checkout and optional Karto hotfix patches in `engine/`.
 
 Design adapted from LNPANDY/NX2Apple `tools/engine.py` (MIT License; see THIRD_PARTY_LICENSES.md),
-retargeted to `enjoyerofslop/droidplay-core` with subdirectories under `patches/` (`brand/`,
-`android/`, `apple/`) and Karto brand isolation gates.
+retargeted to `wufulin/karto-engine` (Decision D-016) with optional hotfix subdirectories under
+`patches/` (`brand/`, `android/`, `apple/`, `windows_x64/`) and Karto brand isolation gates.
 
 Subcommands (Python 3.9+, stdlib + git only):
   sync [--force] [--quiet]     Sync `engine/` to `.upstream-ref` + `patches/series`
@@ -282,9 +282,10 @@ def resolve_fetch_source(root: Path, sha: str, explicit_url: str | None = None) 
     env_url = os.environ.get("KARTO_ENGINE_URL", "").strip()
     if env_url:
         return env_url
-    local_seed = root / "engines" / "droidplay-core"
-    if is_repo(local_seed) and have_commit(local_seed, sha):
-        return str(local_seed)
+    for name in ("karto-engine", "droidplay-core"):
+        local_seed = root / "engines" / name
+        if is_repo(local_seed) and have_commit(local_seed, sha):
+            return str(local_seed)
     return UPSTREAM_URL
 
 
@@ -305,6 +306,8 @@ def fetch(root: Path, eng: Path, sha: str, url: str | None = None) -> str:
 def ensure_repo(eng: Path) -> None:
     if is_repo(eng):
         git("config", "core.autocrlf", "false", cwd=eng)
+        if git("remote", "set-url", "upstream", UPSTREAM_URL, cwd=eng, check=False).returncode != 0:
+            git("remote", "add", "upstream", UPSTREAM_URL, cwd=eng, check=False)
         return
     if eng.exists() and any(eng.iterdir()):
         if not any(f.is_file() for f in eng.rglob("*")):
@@ -648,7 +651,7 @@ def cmd_tree(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Karto pinned droidplay-core engine and patch queue manager")
+    ap = argparse.ArgumentParser(description="Karto pinned karto-engine checkout and optional hotfix queue manager")
     ap.add_argument("--root", type=Path, default=REPO, help="Karto repository root")
     ap.add_argument("--url", help="Override upstream git URL or local clone path")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -674,7 +677,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_exp = sub.add_parser("export", help="Export engine/ commits into patches/<scope>/")
     p_exp.add_argument("rev", nargs="?", help="Commit or range (default: commits since last sync)")
-    p_exp.add_argument("--scope", choices=("brand", "android", "apple"), default="android")
+    p_exp.add_argument("--scope", choices=("brand", "android", "apple", "windows_x64"), default="android")
     p_exp.add_argument("--status", default="Pending [Karto]")
     p_exp.add_argument("--reason", default="TODO: explain why this patch is carried in Karto")
     p_exp.set_defaults(func=cmd_export)

@@ -6,6 +6,9 @@ integrates, or ports code from the following projects. Copyright lines below
 are copied from each project's LICENSE file (checked 2026-12-05).
 
 ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
+  - karto-engine — https://github.com/wufulin/karto-engine
+    MIT License, Copyright (c) 2026 seedds; Copyright (c) 2026 Karto contributors
+    (Karto's unified four-platform engine repository, built on droidplay-core & nxnative)
   - droidplay-core — https://github.com/enjoyerofslop/droidplay-core
     MIT License, Copyright (c) 2026 seedds
   - nxnative — https://github.com/seedds/nxnative

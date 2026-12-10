@@ -1,17 +1,17 @@
-# Karto Engine Patch Queue
+# Karto Engine Pin & Optional Hotfix Queue
 
-Karto pins [`enjoyerofslop/droidplay-core`](https://github.com/enjoyerofslop/droidplay-core) (MIT) at the commit SHA recorded in [`.upstream-ref`](../.upstream-ref) and applies the ordered patches listed in [`series`](series) via `python3 tools/engine.py sync`.
+Per [Decision D-016](../docs/05-decision-log.md) (Phase E0a), Karto pins its own MIT engine repository [`wufulin/karto-engine`](https://github.com/wufulin/karto-engine) at the commit SHA recorded in [`.upstream-ref`](../.upstream-ref) and syncs it into `engine/` via `python3 tools/engine.py sync`.
 
-## Directory Layout
+## Status After Phase E0a
 
-- `brand/` — Karto branding, bundle/package ID isolation (`app.karto.*`), private PKCS12 keystore path, 16 KB `.so` alignment, and isolated macOS `DM_SAVE` / logs paths. (`Upstream-Status: Inappropriate`)
-- `android/` — Standalone game APK loop improvements: `.nsz` update fix (PR #564), `spv.zip` compression (PR #565), chunked SHA-256 auto-install & media `.romfs` auto-discovery, pause-menu save export/import (`GameAppSaves`), JDK-free `mkapk`/`apksign` standalone packaging (`0005`), and Mali `spv_readonly` write-tracking fix (`0006`, PR #567).
-- `apple/` — Cross-platform `build-seeds` extraction cache (`0001`), iOS non-BC GPU BC1-3→ASTC 4×4 GPU transcoding & BC4–7 CPU decode (`0002`), `DMMSLTR1` RomFS shader trailer support (`0003`), and `--shell-framework` / `DM_FRAMEWORK_ONLY` Route C shared shell framework build mode (`0004`).
-- `windows_x64/` — Phase W2 four-platform-unified Windows 11 x64 host (`droidplay-x64`): `DM_TARGET=x64` NSO rewriter (`0001`), shared `dm/host` + NVN x64 JIT bridge & Windows guards (`0002`), `gfx_vk.c` `VK_KHR_win32_surface` & discrete GPU preference (`0003`), `dm/windows_x64/` (`dynarmic` 0BSD JIT + Win32 Vulkan + WASAPI + XInput, `0004`), and `scripts/build_windows_x64_from_nsp.py` packer (`0005`).
+- All 18 historical Karto patches (`brand/`, `android/`, `apple/`, `windows_x64/`) have been natively committed to `wufulin/karto-engine` (`main`, tagged `v0.6.0-e0a-base`, preserving bit-for-bit identical `dm/` and `scripts/` trees).
+- [`series`](series) is intentionally **empty** (`0` active patches) during normal development. Day-to-day engine work lands directly in `wufulin/karto-engine`, and `wufulin/Karto` only advances `.upstream-ref`.
+- General-purpose fixes continue to be upstreamed to `enjoyerofslop/droidplay-core` and `seedds/nxnative` per D-016.
 
-## Patch Rules
+## Emergency Hotfix Rules (When Non-Empty)
+
+If a temporary hotfix must be staged in `patches/<scope>/` (`brand`, `android`, `apple`, `windows_x64`) before landing in `wufulin/karto-engine`:
 
 1. Every `.patch` file must include `Subject:`, `Upstream-Status:` (`Submitted` / `Pending` / `Inappropriate` / `Backport` / `Accepted`), and `Reason:` headers.
-2. Fixes that benefit upstream `droidplay-core` should be submitted upstream first and dropped on pin bump once merged.
-3. Added `+` lines in patches must never introduce forbidden legacy identifiers or upstream user data directories (enforced by `python3 tools/ci_check.py`).
-4. Verify before committing: `python3 tools/engine.py check && python3 tools/ci_check.py`.
+2. Added `+` lines in patches must never introduce forbidden legacy identifiers or upstream user data directories (enforced by `python3 tools/ci_check.py`).
+3. Verify before committing: `python3 -B tools/engine.py check && python3 -B tools/ci_check.py`.

@@ -1,6 +1,6 @@
 # 03 · 实施计划（MVP 优先，带决策闸门）
 
-> 状态：**全部 28 / 28 项任务已完成（2026-12-09 · `v0.5.0` 已发布）**，各阶段实机报告归档于 `docs/reviews/`；Windows 通用引擎已按 [D-011](05-decision-log.md) 收敛为四端同源 `droidplay-x64`。
+> 状态：**首轮四端闭环 28 / 28 项任务已完成（2026-12-09 · `v0.5.0` 已发布）**；自研引擎 **`karto-engine`（Phase E0a～E4）已按 [D-016](05-decision-log.md) 立项并启动 E0a 切换**，详案见 [08-karto-engine-spec.md](08-karto-engine-spec.md)。
 > 原则：**先验证可行性，再投入界面**；每个阶段都有可运行的交付物、验收标准，以及「不达标怎么办」。
 
 ## 1. 路线总览
@@ -81,6 +81,19 @@ W0 在 4060 游戏本上实测（`totk-pc-recomp` 1.4.3 双 `.nsz` 与早期 `ki
 ### I · iOS（✅ 已完成 · 已发布 `v0.3.0`，见 [phase-i-ios-shell-report.md](reviews/phase-i-ios-shell-report.md)）
 
 复用 NX2Apple 的 ShellInstall 和 DeviceControl，以 iOS 26 为下限。
+
+### E · 自研引擎 `karto-engine` 演进（进行中 · [D-016](05-decision-log.md)，详见 [08-karto-engine-spec.md](08-karto-engine-spec.md)）
+
+建立自有 MIT 引擎仓 `wufulin/karto-engine`，分批直连 `seedds/nxnative`，并继续跟踪和回馈 `droidplay-core`。两个目标：**降低 Android（Mali / 骁龙）掉帧与发热**、**增加能玩的游戏数量**。原则是先剖析、后优化，Profile 收录数不等于可玩。
+
+| ID | 任务 | 粗估工期 | 完成标准（闸门） |
+|---|---|---|---|
+| E0a | 建立 `wufulin/karto-engine`（MIT），原生固化 18 项补丁（`app.karto`），不引入上游新提交；主仓切换锁定并同步红线与文档 | 1～2 周 | **GE0a**：仓库切换、树哈希零漂移与五大门禁全绿；Find X10 / RTX 4060 / Mac / iPhone 15 回归出包进局且 `DM_SAVE` 四端互通（与 `v0.5.0` 一致） |
+| E0b | 分 8～12 批合并 nxnative（约 2,379 个提交），新增 `verify_profiles.py` 与 `profiles_index.json` | 4～8 周 | **GE0b**：每批四个目标编译通过、两款回归游戏不退化；全部 `game.tsv` 三种目标零失败；自有游戏中新收录 Profile 的作品在 Find X10 上全部实测并记录 |
+| E1 | Find X10 剖析（Perfetto + simpleperf + Mali 计数器），按线程拆分耗时 | 约 1 周 | **GE1**：剖析报告定位两款游戏的主瓶颈，锁定 E2 / E3 的优先级与阈值 |
+| E2 | 只做 E1 证实有收益的回放优化（push_descriptor / dynamic_rendering / EDS + GPL / 异步录制 allowlist） | 4～8 周 | **GE2**：主瓶颈指标较 E1 基线下降 ≥ 25%（目标线），帧率不低于基线，零视觉回归，每项有开关 |
+| E3 | 移植 `apple/0002` 的 BC1–3→ASTC 到 Vulkan，可选 ETC2 / EAC，ADPF 调参，Turnip 驱动导入 UI | 3～5 周 | **GE3**：转码部分显存 ≥ −70%、PSNR ≥ 38 dB；按 08 文档第 4 节规程，电流 ≥ −10% 或 15 分钟温升 ≥ −1.5 °C |
+| E4 | Switch 2 Profile 与 mesh / meshemu 的 SPIR-V 校验；启动器按平台显示兼容徽章 | 2～3 周 | **GE4**：`spirv-val` 100% 通过；徽章与实测记录一致；没有自有 Switch 2 游戏时不写实机结论 |
 
 ---
 

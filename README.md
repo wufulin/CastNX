@@ -84,7 +84,8 @@ shasum -a 256 -c SHA256SUMS.txt
 | [docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 暗色主机风界面与设计 Token 规范 |
 | [docs/03-implementation-plan.md](docs/03-implementation-plan.md) | 分阶段实施计划与验收闸门 |
 | [docs/04-windows-spec.md](docs/04-windows-spec.md) · [06](docs/06-windows-w1-design.md) · [07](docs/07-windows-w2-x64-host-design.md) | Windows 11 x64 启动器（Tauri 2）与 `droidplay-x64` 宿主设计 |
-| [docs/05-decision-log.md](docs/05-decision-log.md) | 架构与治理决策记录（D-001 ～ D-015） |
+| [docs/05-decision-log.md](docs/05-decision-log.md) | 架构与治理决策记录（D-001 ～ D-016） |
+| [docs/08-karto-engine-spec.md](docs/08-karto-engine-spec.md) | 自研引擎 `karto-engine` 架构与分阶段演进规范（D-016） |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) · [NOTICE](NOTICE) | 上游依赖、许可证边界与版权归属清单 |
 
 ---
@@ -94,7 +95,7 @@ shasum -a 256 -c SHA256SUMS.txt
 Karto 站在以下优秀开源项目的基础上构建：
 
 - [seedds/nxnative](https://github.com/seedds/nxnative)（MIT）：ARM64 静态改写与 Horizon HLE 开创者
-- [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT）：本项目 ARM64 引擎与 x64 四端同源宿主的底座
+- [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core)（MIT）：Android / Vulkan 移植与 `karto-engine` 四端底座的直接上游
 - [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple)（MIT）：补丁队列机制、共享壳与构建种子思路
 - [lioncash/dynarmic](https://github.com/lioncash/dynarmic)（0BSD）：Windows x64 `droidplay-x64` 宿主的 AArch64 → x86-64 JIT 引擎
 - [Tauri](https://github.com/tauri-apps/tauri)（MIT / Apache-2.0）：Windows 11 x64 轻量级原生桌面壳

@@ -2,7 +2,7 @@ import Foundation
 
 /// Mac-side engine choices exposed in the Export Page engine drawer (`docs/02-ui-ux-design-spec.md` §4.2).
 public enum MacEngineOption: String, Codable, CaseIterable, Identifiable, Sendable {
-    case generic         // droidplay-core / nxnative universal engine
+    case generic         // karto-engine (nxnative / droidplay-core lineage) universal engine
     case macNativeGames  // MacNativeGames (12 titles: 5 unified shared-save, 7 per-game standalone)
     case kidWithSword    // Kid with Sword (OoT Switch 2: 0400486024DEC000)
     case noLagKart       // No Lag Kart (Mario Kart World Switch 2: 0400C3F00006E000)
@@ -60,7 +60,7 @@ public enum MacEngineOption: String, Codable, CaseIterable, Identifiable, Sendab
 
     public var repositorySlug: String? {
         switch self {
-        case .generic: return "enjoyerofslop/droidplay-core"
+        case .generic: return "wufulin/karto-engine"
         case .macNativeGames: return "ly05010419/MacNativeGames"
         case .kidWithSword: return "cheemu21/kid-with-sword-remake"
         case .noLagKart: return "kingbumi31/no-lag-kart"

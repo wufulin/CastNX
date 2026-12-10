@@ -90,9 +90,9 @@ public struct SaveVaultManager: Sendable {
         let interopNote: String
         if let tuned = EngineCatalog.recommendedTunedEngine(for: tid),
            !EngineCatalog.sharesSaveWithAndroid(macEngine: tuned, titleID: tid) {
-            interopNote = "通用引擎（droidplay-core）与 Android / iOS / Windows droidplay-x64 四端同源互通；若 Mac 使用 \(tuned.shortName) 独立构建，存档目录相互独立"
+            interopNote = "通用引擎（karto-engine）与 Android / iOS / Windows x64 四端同源互通；若 Mac 使用 \(tuned.shortName) 独立构建，存档目录相互独立"
         } else {
-            interopNote = "Mac、iOS、Android 与 Windows（droidplay-x64）共用标准 saves/\(tid)/ 存档包，支持双向导入导出与自动回滚备份"
+            interopNote = "Mac、iOS、Android 与 Windows（karto-engine x64）共用标准 saves/\(tid)/ 存档包，支持双向导入导出与自动回滚备份"
         }
 
         return GameSaveOverview(

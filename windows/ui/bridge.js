@@ -142,9 +142,9 @@ const PREVIEW_ENGINES = {
   },
   droidplayX64: {
     id: "droidplayX64",
-    displayName: "droidplay-core x64 宿主（dynarmic JIT · 四端同源）",
-    shortName: "droidplay x64（四端同源）",
-    repositorySlug: "enjoyerofslop/droidplay-core",
+    displayName: "karto-engine x64 宿主（dynarmic JIT · 四端同源）",
+    shortName: "karto-engine x64（四端同源）",
+    repositorySlug: "wufulin/karto-engine",
     spdxLicense: "MIT + 0BSD",
     isTuned: false,
     availability: "readyForW2",
@@ -152,7 +152,7 @@ const PREVIEW_ENGINES = {
     saveBadge: "四端同源 · 与 Mac / iOS / Android 存档互通",
     sharesSaveWithAndroid: true,
     peakDiskGib: 16,
-    notes: "复用 dm/host HLE、167+ 游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通",
+    notes: "复用 dm/host HLE、内置游戏 Profile、Vulkan 渲染、WASAPI 音频与 XInput 手柄；DM_SAVE 四端互通",
   },
 };
 

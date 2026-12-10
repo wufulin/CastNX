@@ -395,7 +395,7 @@ pub fn probe_toolchains(
             let state = engine_layout::inspect(root);
             components.push(ToolchainComponentStatus {
                 id: "droidplay-engine".into(),
-                name: "droidplay-core 引擎（Android）".into(),
+                name: "karto-engine 引擎（Android）".into(),
                 is_ready: state.is_ready(),
                 resolved_path: Some(root.join("engine").to_string_lossy().to_string()),
                 detail: state.summary().to_string(),
@@ -440,8 +440,8 @@ pub fn probe_toolchains(
             resolved_path: py.as_ref().map(|p| p.to_string_lossy().to_string()),
             detail: match py_ver.as_deref() {
                 Some(v) if py_ok => format!("Python {v} 已就绪"),
-                Some(v) => format!("当前为 Python {v}，droidplay-core 需要 Python 3.12+"),
-                None => "需要 Python 3.12+（运行 droidplay-core 与免 JDK mkapk）".into(),
+                Some(v) => format!("当前为 Python {v}，karto-engine 需要 Python 3.12+"),
+                None => "需要 Python 3.12+（运行 karto-engine 与免 JDK mkapk）".into(),
             },
             fix_kind: if py_ok {
                 None

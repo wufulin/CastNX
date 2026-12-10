@@ -25,7 +25,7 @@ try {
     Write-Host "`n[1/5] Running repository hygiene & token parity gate..." -ForegroundColor Yellow
     python -B tools\ci_check.py
 
-    Write-Host "`n[2/5] Checking droidplay-core patch queue..." -ForegroundColor Yellow
+    Write-Host "`n[2/5] Checking karto-engine pin and hotfix queue..." -ForegroundColor Yellow
     python -B tools\engine.py check
 
     Write-Host "`n[3/5] Capturing RTX 4060 / Vulkan 1.3 host profile..." -ForegroundColor Yellow

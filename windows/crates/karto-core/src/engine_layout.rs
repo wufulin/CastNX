@@ -212,8 +212,13 @@ pub fn inspect(repo_root: &Path) -> EngineSyncState {
             actual_key,
         };
     }
+    let summary = if series.is_empty() {
+        format!("引擎已同步（{}）", &pin[..12])
+    } else {
+        format!("引擎已同步（{} + {} 个补丁）", &pin[..12], series.len())
+    };
     EngineSyncState::UpToDate {
-        summary: format!("引擎已同步（{} + {} 个补丁）", &pin[..12], series.len()),
+        summary,
         pin,
         key: expected_key,
         patch_count: series.len(),

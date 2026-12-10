@@ -16,7 +16,7 @@
 
 ## 二、快速本地构建与运行
 
-### 1. 同步锁版本引擎与补丁队列（18 项补丁）
+### 1. 同步锁版本自研引擎（`wufulin/karto-engine`）
 
 ```bash
 python3 -B tools/engine.py sync
@@ -60,7 +60,7 @@ open docs/ui-preview/index.html
 # 1. 仓库卫生、品牌/数据隔离、Swift/Rust 行数、Token 零漂移、文档断链与 Python 语法
 python3 -B tools/ci_check.py
 
-# 2. 锁定提交与 18 项补丁队列干净应用校验
+# 2. 锁定 karto-engine 提交与可选热修队列干净应用校验
 python3 -B tools/engine.py check
 
 # 3. 工具链与打包单元测试（16 KB 对齐、包名派生、免 JDK APK、iOS 共享壳、跨端存档金样）
@@ -88,9 +88,9 @@ cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 - 本仓库全部自研源码统一使用 **MIT** 许可；**禁止引入 GPL、AGPL、无许可证仓库代码，以及 S2Arm 衍生代码或 Apache-2.0 源码文件**（`tools/ci_check.py` 与测试会自动拦截）。
 - 新引入任何兼容的第三方开源组件，必须同步更新 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE)。
 
-### 3. 引擎与上游协作（D-001）
+### 3. 引擎与上游协作（D-016）
 
-- 底层运行与 HLE 修复优先以补丁形式维护在 `patches/` 并回馈上游 `droidplay-core`，不在本仓库重写引擎已有能力。
+- 四端通用引擎维护在独立 MIT 仓库 [`wufulin/karto-engine`](https://github.com/wufulin/karto-engine)，本仓通过 `.upstream-ref` 锁定提交（`patches/` 仅作临时热修槽）。通用修复仍优先回馈上游 `droidplay-core` / `nxnative`，不在本仓库重复造轮子。
 
 ### 4. 代码架构与数据隔离
 

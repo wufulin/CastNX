@@ -182,7 +182,7 @@ public struct ToolchainProbe: Sendable {
         if let root = repoRoot {
             let state = EngineLayout.inspect(repoRoot: root)
             items.append(ToolchainComponentStatus(
-                name: "droidplay-core 引擎",
+                name: "karto-engine 引擎",
                 isReady: state.isReady,
                 resolvedPath: root.appendingPathComponent(BrandConfig.engineDirectoryName).path,
                 detail: state.summary,
@@ -190,7 +190,7 @@ public struct ToolchainProbe: Sendable {
             ))
         } else {
             items.append(ToolchainComponentStatus(
-                name: "droidplay-core 引擎",
+                name: "karto-engine 引擎",
                 isReady: false,
                 detail: "未找到 Karto 引擎仓库路径",
                 fixKind: .syncEngine

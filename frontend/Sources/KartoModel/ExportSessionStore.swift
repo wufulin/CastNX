@@ -321,7 +321,7 @@ public final class ExportSessionStore: ObservableObject {
                 platform: request.platforms.first ?? .macOS,
                 milestone: .checkProfileAndExtract,
                 headline: "未找到 Karto 引擎目录",
-                detail: "请先运行 tools/engine.py sync 同步 droidplay-core 引擎"
+                detail: "请先运行 tools/engine.py sync 同步 karto-engine 引擎"
             ))
             return
         }

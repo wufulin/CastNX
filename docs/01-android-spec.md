@@ -2,6 +2,7 @@
 
 > 状态：**已落地验收（v0.1.0～v0.5.0）**。前置决策：[05-decision-log.md](05-decision-log.md) D-001、D-004、D-006；实机报告见 [phase-s-spike-report.md](reviews/phase-s-spike-report.md)、[gate-g2-acceptance-report.md](reviews/gate-g2-acceptance-report.md) 与 [phase-p2-verification-report.md](reviews/phase-p2-verification-report.md)（已落地免 JDK `mkapk`/`apksign` 与双向存档互推）。
 > 验证机：**OPPO Find X10**（天玑 9600 系列，Arm Mali / Immortalis 系 GPU，ColorOS）。
+> 引擎演进：按 [D-016](05-decision-log.md)（Phase E0a），底座已切换为自有 MIT 仓库 `wufulin/karto-engine`（原生固化原 18 项补丁，与本规范 Android 约束完全兼容），后续性能与兼容性演进见 [08-karto-engine-spec.md](08-karto-engine-spec.md)。
 
 ## 1. 基本思路
 

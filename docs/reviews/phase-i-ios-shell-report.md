@@ -12,12 +12,12 @@
 对照 [docs/03-implementation-plan.md](../03-implementation-plan.md) Phase I（`I1`）与 [docs/00-master-architecture.md](../00-master-architecture.md) 许可证/品牌红线，CastNX 采用 **Route C（共享壳 + 每款游戏独立 `DmGame<TID>.framework` + `DMMSLTR1` 着色器尾挂 `romfs.img`）** 路线，参考 MIT 许可的 `LNPANDY/NX2Apple` 设计模式，全部构建在锁版本 `droidplay-core@f9c4792d9a86` 补丁队列之上，并实现与既有 `org.nxnative.*` / NX2Apple 应用的完全品牌与容器隔离：
 
 ### 1.1 引擎补丁队列新增（`patches/apple/0002`～`0004`，合计 12 项补丁）
-- [0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch](../../patches/apple/0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch)
+- [0002-ios-add-bc-cpu-decode-and-gpu-bc-to-astc-4x4-transco.patch](https://github.com/wufulin/karto-engine/commit/c61d5ab5)
   - 针对无硬件 BC 压缩纹理支持的 iPhone GPU（如 iPhone 15 / A16），引入 Metal GPU 计算着色器实现 **BC1–BC3 → ASTC 4×4 实时转码（1 B/px）** 与 **BC1–BC5 GPU 解压**，并集成 MIT/Public-Domain `bcdec.h` 提供 CPU 兜底解码（`BC6H → RGB9E5` 半内存解码、BC7、3D 纹理），移除 `dm/ios/Sources/main.m` 对非 BC GPU 的硬阻断。
-- [0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch](../../patches/apple/0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch)
+- [0003-ios-support-DMMSLTR1-shader-trailer-in-romfs.img.patch](https://github.com/wufulin/karto-engine/commit/8ae7e87c)
   - 在 `16 KiB` 页对齐的 `romfs.img` 尾部追加 64 字节魔数 `DMMSLTR1` 着色器归档尾挂（仅存储 `.metallib` 包，避免把上万条小文件直接塞进 iOS 应用沙箱或 `.app` 签名体积）；保持 Android `fd:` 挂载路径与 `DMROMFSID1` 身份尾挂字节级不变。
   - 回归验证：`dm/tools/tests/test_msl_trailer.py`（3/3 PASS），Mac `dmhost` 与 iOS `compile_check.py` 编译零错误。
-- [0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch](../../patches/apple/0004-ios-add-shell-framework-build-mode-for-Karto-shell.patch)
+- [0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch](https://github.com/wufulin/karto-engine/commit/012fc2f2)
   - 为 `scripts/build_ipa_from_nsp.py` 增加 `--shell-framework`（`DM_FRAMEWORK_ONLY`）模式，产出独立可动态加载的 `DmGame<TID>.framework`（`loader: "FH"`、`DmGameMarker.m`、`ShellGlue.h/.m`、`gen_manifest.py`、`.msl-cache/<TID>.json`）。
   - 关键编译标志固定：`-mcpu=apple-m1`（避免在 A16 / M1 上触发 I8MM `SIGILL`）与 `-D_mh_execute_header=_mh_dylib_header`（使 `getsectiondata()` 正确读取动态框架自身 Mach-O 头）。
   - 回归验证：`compile_check.py` 覆盖 266 个默认文件 + 8 个 shell-framework 文件，0 失败。
@@ -73,7 +73,7 @@
 
 ## 3. 现场发现并闭环修复的 5 个问题
 
-1. **框架补丁编辑重复块**：[0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch](../../patches/apple/0004-ios-add-shell-framework-build-mode-for-Karto-shell.patch) 初版在 `build_ipa_from_nsp.py` 中误匹配生成 3 处多余 `if shell_fw:` 分支导致 `UnboundLocalError`；已清理并重生成补丁，`tools/engine.py sync --force && check` 通过。
+1. **框架补丁编辑重复块**：[0004-ios-add-shell-framework-build-mode-for-CastNX-shell.patch](https://github.com/wufulin/karto-engine/commit/012fc2f2) 初版在 `build_ipa_from_nsp.py` 中误匹配生成 3 处多余 `if shell_fw:` 分支导致 `UnboundLocalError`；已清理并重生成补丁，`tools/engine.py sync --force && check` 通过。
 2. **`romfs_image.py --replace-msl` 参数格式**：`--gfx-api` 与 `--chain` 须位于位置参数 `<IMAGE> <MSL_SRC>` 之前；已修正 [IOSShellInstall.swift](../../frontend/Sources/KartoCore/IOSShellInstall.swift) 与 [test_phase_i_ios_shell.py](../../tools/tests/test_phase_i_ios_shell.py)。
 3. **macOS `/var` → `/private/var` 符号链接重复项**：[IOSShellLibrary.swift](../../frontend/Sources/KartoCore/IOSShellLibrary.swift) 的 `allEmbeddedFrameworkURLs()` 通过 `resolvingSymlinksInPath().standardizedFileURL` 规范化并按框架名去重。
 4. **`build-seeds` `RomFS.img` 路径解析**：CastNX 共享种子实际将 `RomFS.img` 存放在 `extract/<pkg_ver>/RomFS.img`；已更新 [ExportPipelineRunner.swift](../../frontend/Sources/KartoCore/ExportPipelineRunner.swift) 读取 `seed.json` 的 `pkg_ver` 优先定位。

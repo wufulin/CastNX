@@ -28,7 +28,7 @@ KEYSTORE_ALIAS = "karto"
 KEYSTORE_DNAME = "CN=Karto User"
 KEYSTORE_REL_PATH = Path("config") / "keystore" / KEYSTORE_FILENAME
 
-UPSTREAM_REPO_URL = "https://github.com/enjoyerofslop/droidplay-core.git"
+UPSTREAM_REPO_URL = "https://github.com/wufulin/karto-engine.git"
 UPSTREAM_PIN_FILE = ".upstream-ref"
 ENGINE_DIR_NAME = "engine"
 ENGINE_STAMP_NAME = "karto-stamp"

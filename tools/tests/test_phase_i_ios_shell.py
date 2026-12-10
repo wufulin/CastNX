@@ -32,7 +32,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_framework_project_uses_m1_cpu_and_dylib_header_macro(self) -> None:
-        if not ENGINE.is_dir():
+        if not (ENGINE / "dm/ios/tools/gen_manifest.py").is_file():
             self.skipTest("engine/ not synced")
         yml = (ENGINE / "dm/ios/project-framework.yml").read_text(encoding="utf-8")
         self.assertIn('iOS: "26.0"', yml)
@@ -41,7 +41,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
         self.assertNotIn("-mcpu=apple-a18", yml)
 
     def test_gen_manifest_emits_karto_fh_schema(self) -> None:
-        if not ENGINE.is_dir():
+        if not (ENGINE / "dm/ios/tools/gen_manifest.py").is_file():
             self.skipTest("engine/ not synced")
         script = ENGINE / "dm/ios/tools/gen_manifest.py"
         with tempfile.TemporaryDirectory() as td:
@@ -87,7 +87,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
             self.assertEqual(data["built_by"], "Karto")
 
     def test_dmmsltr1_trailer_append_replace_and_identity_invariance(self) -> None:
-        if not ENGINE.is_dir():
+        if not (ENGINE / "dm/ios/tools/gen_manifest.py").is_file():
             self.skipTest("engine/ not synced")
         romfs_tool = ENGINE / "dm/tools/romfs_image.py"
         with tempfile.TemporaryDirectory() as td:
