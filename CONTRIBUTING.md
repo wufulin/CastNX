@@ -105,9 +105,9 @@ cargo test --manifest-path windows/Cargo.toml -p karto-core -p karto-core-cli
 推送 `v*` 标签（例如 `git tag v0.6.0 && git push origin v0.6.0`）或在 GitHub Actions 手动触发 `Release` 工作流即可生成 **GitHub Draft Release**：
 
 1. **强制先跑完全部五项门禁**，任一失败立即中止构建。
-2. **构建启动器本体**（仅启动器，不含引擎或游戏派生内容）：
-   - macOS (`macos-15`)：构建 `Karto.app`，随包附带 `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES.md`。
-   - Windows (`windows-latest`)：构建 `karto-win.exe` 便携包，随包附带许可证声明。
+2. **构建桌面端安装包**（仅启动器本体，不含引擎或游戏派生内容）：
+   - macOS (`macos-15`)：构建 `Karto.app` 并封装为 `Karto-<version>-macos-arm64*.dmg`（含 `Applications` 快捷方式与 `LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES.md`）。
+   - Windows (`windows-latest`)：使用 Tauri 2 构建 NSIS 安装包（`*-setup*.exe`）与 WiX 安装包（`*.msi`），随包内置许可证声明。
 3. **可选代码签名（无证书自动降级为未签名草稿）**：
    - **macOS 签名与公证**（需配置仓库 Secrets）：
      - `MACOS_CERT_P12_BASE64`：Developer ID Application `.p12` 证书的 Base64 编码

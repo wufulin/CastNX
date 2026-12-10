@@ -43,10 +43,10 @@ Karto 面向**希望在多台自有设备上本地构建并管理自有软件与
 
 ### 1. 下载预构建启动器（推荐）
 
-前往 **[GitHub Releases](https://github.com/wufulin/Karto/releases)** 下载对应平台的启动器压缩包：
+前往 **[GitHub Releases](https://github.com/wufulin/Karto/releases)** 下载对应平台的启动器安装包：
 
-- **macOS（Apple Silicon，macOS 14+）**：`Karto-<version>-macos-arm64*.zip`
-- **Windows 11 x64**：`Karto-<version>-windows-x64*.zip`（需系统自带 WebView2 运行时，不支持 Windows on Arm）
+- **macOS（Apple Silicon，macOS 14+）**：`Karto-<version>-macos-arm64*.dmg`（打开后拖入「应用程序」）
+- **Windows 11 x64**：`Karto-<version>-windows-x64-setup*.exe`（NSIS 安装包）或 `Karto-<version>-windows-x64*.msi`（需系统自带 WebView2 运行时，不支持 Windows on Arm）
 
 每个正式发布包均只包含**启动器本体**、开源许可证声明（`LICENSE`、`NOTICE`、`THIRD_PARTY_LICENSES.md`），并附带 `SHA256SUMS.txt` 校验文件与 SPDX 2.3 JSON SBOM。下载后可校验完整性：
 
