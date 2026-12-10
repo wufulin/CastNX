@@ -35,10 +35,10 @@ def _load_module(name: str, path: Path):
 
 class TestBrandConfig(unittest.TestCase):
     def test_identifiers_and_normalization(self) -> None:
-        self.assertEqual(BC.REVERSE_DOMAIN, "io.github.wufulin.karto")
-        self.assertEqual(BC.android_game_package("0100A3501946E000"), "io.github.wufulin.karto.game.t0100a3501946e000")
-        self.assertEqual(BC.mac_game_bundle_id("0100a3501946e000"), "io.github.wufulin.karto.macgame.0100a3501946e000")
-        self.assertEqual(BC.ios_game_bundle_id("0100A3501946E000"), "io.github.wufulin.karto.iosgame.0100a3501946e000")
+        self.assertEqual(BC.REVERSE_DOMAIN, "app.karto")
+        self.assertEqual(BC.android_game_package("0100A3501946E000"), "app.karto.game.t0100a3501946e000")
+        self.assertEqual(BC.mac_game_bundle_id("0100a3501946e000"), "app.karto.macgame.0100a3501946e000")
+        self.assertEqual(BC.ios_game_bundle_id("0100A3501946E000"), "app.karto.iosgame.0100a3501946e000")
         with self.assertRaises(ValueError):
             BC.normalize_title_id("not-a-tid")
 

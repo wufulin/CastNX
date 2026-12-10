@@ -199,9 +199,9 @@ export async function getAppSnapshot() {
   return {
     brand: {
       appName: "Karto",
-      reverseDomain: "io.github.wufulin.karto",
-      windowsLauncherAppId: "io.github.wufulin.karto.win",
-      androidGamePackagePrefix: "io.github.wufulin.karto.game.t",
+      reverseDomain: "app.karto",
+      windowsLauncherAppId: "app.karto.win",
+      androidGamePackagePrefix: "app.karto.game.t",
       keystoreFilename: "karto-user.p12",
     },
     dataRoot: "C:\\Users\\Demo\\AppData\\Local\\Karto",
@@ -403,7 +403,7 @@ export async function inspectGameSaves(titleId) {
     phoneConnected: connected,
     phoneDeviceName: connected ? adb.device.displayName : null,
     phoneSerial: connected ? adb.device.serial : null,
-    phonePackageName: `io.github.wufulin.karto.game.t${titleId.toLowerCase()}`,
+    phonePackageName: `app.karto.game.t${titleId.toLowerCase()}`,
     phonePackageInstalled: connected,
     phoneExportedArchives: connected
       ? [{ fileName: `${titleId}-20261208.zip`, remotePath: `/sdcard/Android/media/pkg/export/${titleId}-20261208.zip`, sizeBytes: 420_000 }]

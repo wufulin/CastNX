@@ -24,7 +24,7 @@
 > - **纯开源非商业**：Karto 为个人开源技术作品，采用纯 MIT 许可，无付费版、无功能付费墙、无付费抢先体验（见 [决策 D-014](docs/05-decision-log.md)）。
 > - **不提供任何游戏或密钥**：本仓库与发布包不包含、不托管、不链接、也不协助获取任何商业游戏文件、主机固件、密钥（`prod.keys`）或导出工具。请仅使用从你自己的合法硬件上提取的文件。
 > - **产物仅限自用**：本地生成的 `.app` / `.apk` / `.exe` 包含你的原始程序数据，**只能个人自用，严禁分享或二次分发**。
-> - **商标独立**：本项目与 **Nintendo** 及任何主机厂商无任何关联；亦与 NiklasCFW 的 Switch 自制系统整合包 **OmniNX** 无任何关系（曾用名 CastNX / OmniNX，见 [D-007 / D-013](docs/05-decision-log.md)）。所有商标均归各自权利人所有。
+> - **商标独立**：本项目与 **Nintendo** 及任何主机厂商无任何关联。所有商标均归各自权利人所有。
 
 ---
 
@@ -34,21 +34,8 @@ Karto 面向**希望在多台自有设备上本地构建并管理自有软件与
 
 - **四端目标，一套资产库**：在一个本地库里按需构建 **macOS `.app`**、**免 JDK Android 独立 APK**（16 KB 对齐、APK v2 签名、支持 `adb` 安装）、**iOS 26+ 共享壳** 与 **Windows 11 x64 `.exe`**。
 - **双原生桌面启动器，一套设计规范**：macOS（SwiftPM 原生应用）与 Windows 11 x64（Tauri 2 + Rust 核心层，免 Mac/JDK 亦可出 Android 包）共享 [design/tokens.json](design/tokens.json)，支持键盘与手柄导航。
-- **独立数据与密钥隔离**：使用独立的 `io.github.wufulin.karto.*` 命名空间与本地数据目录，首次出 Android 包强制引导备份私有签名密钥（[D-004](docs/05-decision-log.md)），提供存档锁保护的清理面板（`FreeSpaceView`）。
-- **跨端存档互通**：支持 macOS ↔ Android ↔ Windows 11（四端同源 `DM_SAVE`）便携 ZIP 双向迁移、覆盖前预览与 `pre-restore` 自动回滚快照。
-
-### 平台与引擎概览
-
-Karto 不重写底层引擎，而是通过锁版本补丁队列整合上游开源项目（详见 [D-001](docs/05-decision-log.md) 与 [D-011](docs/05-decision-log.md)）：
-
-| 目标平台 | 构建宿主机 | 通用引擎底座 | 关键能力 |
-|---|---|---|---|
-| **macOS `.app`** | Apple Silicon Mac | `droidplay-core`（ARM64 原生执行 + Karto 补丁队列） | 独立 `.app` 导出、跨端存档互通 |
-| **Android 独立 APK** | Apple Silicon Mac / Windows 11 x64 | `droidplay-core`（ARM64 原生执行 + Karto 补丁队列） | 免 JDK `mkapk`/`apksign`、16 KB 对齐、独立包名共存、`adb` 安装 |
-| **iOS 共享壳**（iOS 26+） | Apple Silicon Mac | `droidplay-core`（ARM64 原生执行 + Apple 补丁） | 共享壳工程打包、USB-C 部署、实时 GPU `BC → ASTC` 转码 |
-| **Windows 11 x64 `.exe`** | Windows 11 x64（不支持 WoA） | `droidplay-x64` 宿主（`dynarmic` JIT，四端同源 `DM_SAVE`） | Vulkan 渲染、WASAPI / XInput、与 Mac/Android 存档互通 |
-
-> 说明：Windows 端另支持按需调用外部开源重编译引擎，相关技术细节与边界请查阅 [docs/04-windows-spec.md](docs/04-windows-spec.md) 与 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。历史硬件阶段验收记录归档于 [docs/reviews/](docs/reviews/phase-w3-save-migration-report.md)。
+- **独立数据与密钥隔离**：使用独立的 `app.karto.*` 命名空间与本地数据目录，首次出 Android 包强制引导备份私有签名密钥（[D-004](docs/05-decision-log.md)），提供存档锁保护的清理面板（`FreeSpaceView`）。
+- **跨端存档互通**：支持 macOS ↔ Android ↔ Windows 11 便携 ZIP 双向迁移、覆盖前预览与 `pre-restore` 自动回滚快照。
 
 ---
 
@@ -97,7 +84,7 @@ shasum -a 256 -c SHA256SUMS.txt
 | [docs/02-ui-ux-design-spec.md](docs/02-ui-ux-design-spec.md) | 暗色主机风界面与设计 Token 规范 |
 | [docs/03-implementation-plan.md](docs/03-implementation-plan.md) | 分阶段实施计划与验收闸门 |
 | [docs/04-windows-spec.md](docs/04-windows-spec.md) · [06](docs/06-windows-w1-design.md) · [07](docs/07-windows-w2-x64-host-design.md) | Windows 11 x64 启动器（Tauri 2）与 `droidplay-x64` 宿主设计 |
-| [docs/05-decision-log.md](docs/05-decision-log.md) | 架构与治理决策记录（D-001 ～ D-014） |
+| [docs/05-decision-log.md](docs/05-decision-log.md) | 架构与治理决策记录（D-001 ～ D-015） |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) · [NOTICE](NOTICE) | 上游依赖、许可证边界与版权归属清单 |
 
 ---

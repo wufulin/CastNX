@@ -55,7 +55,7 @@ public struct UnifiedTitlebarChrome<Trailing: View>: NSViewRepresentable {
             window.backgroundColor = NSColor(srgbRed: 0.043, green: 0.051, blue: 0.071, alpha: 1.0)
 
             if window.toolbar == nil {
-                let toolbar = NSToolbar(identifier: "io.github.wufulin.karto.unifiedTitlebar")
+                let toolbar = NSToolbar(identifier: "app.karto.unifiedTitlebar")
                 toolbar.delegate = self
                 toolbar.displayMode = .iconOnly
                 toolbar.allowsUserCustomization = false

@@ -32,7 +32,7 @@ droidplay-core（MIT）已经把 nxnative 移植到了 Android：Bionic 兼容�
 
 | 阶段 | 项 | 做法 |
 |---|---|---|
-| **MVP（P0.2）** | **包名与密钥路径隔离** | 打补丁把 `org.nxnative.game.t<tid>` 改为 `io.github.wufulin.karto.game.t<tid>`，密钥改为私有目录 `config/keystore/karto-user.p12`（不碰 `~/.android/nxnative-debug.jks`）。同步改写 Manifest 中所有包名派生字段（permission、provider authority、`*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）。门禁：两款游戏同机安装不报 `DUPLICATE_PERMISSION` 或 `CONFLICTING_PROVIDER` |
+| **MVP（P0.2）** | **包名与密钥路径隔离** | 打补丁把 `org.nxnative.game.t<tid>` 改为 `app.karto.game.t<tid>`，密钥改为私有目录 `config/keystore/karto-user.p12`（不碰 `~/.android/nxnative-debug.jks`）。同步改写 Manifest 中所有包名派生字段（permission、provider authority、`*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）。门禁：两款游戏同机安装不报 `DUPLICATE_PERMISSION` 或 `CONFLICTING_PROVIDER` |
 | **MVP（P0.3）** | **`--game-apk` 自动装机与 `.romfs` 免手选寻址** | 为 `--game-apk` 补齐装机链路：`adb install -r "<Game>.apk"`；若存在外置 `<Game>.romfs`，推送到免权限的 `/sdcard/Android/media/<pkg>/<Game>.romfs` 并写入哈希回执（下次重编 APK 若哈希一致直接跳过推送）。同时给 `GameStart.java` 打补丁：启动时优先自动挂载 `getExternalMediaDirs()` 下的 `.romfs`，仅在找不到时才回退原版手动文件选择器 |
 | **MVP（P0.3）** | **游戏 APK 存档导出 / 导入 + 桌面备份** | 落实 [05-decision-log.md](05-decision-log.md) D-004 硬约束：在独立游戏 APK 暂停菜单补上 `[导出存档]`（写到 `Android/media/<pkg>/export/`，adb 与 MTP 均可直接读取）和 `[导入存档]`（从 `Android/media/<pkg>/import/` 经用户确认后拷入内部存储）；桌面端提供备份入口，并在完成页醒目提示「卸载游戏会删除存档」 |
 | **MVP（P1.4）** | **空间预检与 ColorOS 安装引导** | 出包预检通过 `adb shell df /data` 检查手机剩余空间，不足时具名提示差额；`adb install` 阶段在进度页里程碑 ⑤ 提示「请在手机上确认安装（ColorOS 可能要求验证账号密码）」 |

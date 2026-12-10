@@ -48,6 +48,7 @@ LEGACY_ISOLATION_PATTERNS = [
     "org.omninx",
     "CastNX",
     "io.github.wufulin.castnx",
+    "io.github.wufulin.karto",
     "castnx-user.p12",
     "Application Support/CastNX",
     "NS Port Builder",

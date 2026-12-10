@@ -6,7 +6,7 @@ import Foundation
 /// hard-coding namespaces or data directory names.
 public enum BrandConfig {
     public static let appName = "Karto"
-    public static let reverseDomain = "io.github.wufulin.karto"
+    public static let reverseDomain = "app.karto"
 
     public static let macLauncherBundleID = "\(reverseDomain).mac"
     public static let macGameBundlePrefix = "\(reverseDomain).macgame."

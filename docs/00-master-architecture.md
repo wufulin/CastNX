@@ -1,6 +1,6 @@
 # 00 · 总体架构（四端版）
 
-> 状态：**已落地（v0.5.0 · 28/28 里程碑全部完成）**。品牌名为 **Karto**（曾用名 CastNX / OmniNX，决策见 [05-decision-log.md](05-decision-log.md) D-013），Windows 通用引擎按 D-011 收敛为四端同源 **`droidplay-x64`**，所有标识在代码里统一从 `BrandConfig` / `brand.rs` / `brand_config.py` 读取。
+> 状态：**已落地（v0.5.0 · 28/28 里程碑全部完成）**。品牌名为 **Karto**（反向域名 `app.karto`，决策见 [05-decision-log.md](05-decision-log.md) D-013 / D-015），Windows 通用引擎按 D-011 收敛为四端同源 **`droidplay-x64`**，所有标识在代码里统一从 `BrandConfig` / `brand.rs` / `brand_config.py` 读取。
 
 ## 1. 定位
 
@@ -79,11 +79,11 @@ flowchart TB
 
 | 维度 | 取值 |
 |---|---|
-| 反向域名 | `io.github.wufulin.karto`（你实际持有的命名空间，不会撞名） |
-| macOS 启动器 Bundle ID | `io.github.wufulin.karto.mac` |
-| macOS 游戏产物 Bundle ID | `io.github.wufulin.karto.macgame.<tid16>` |
-| Android 游戏 APK 包名 | `io.github.wufulin.karto.game.t<tid16>`（小写） |
-| iOS 共享壳（后续） | `io.github.wufulin.karto.shell` |
+| 反向域名 | `app.karto`（独立项目命名空间，不含个人名称，见 D-015） |
+| macOS 启动器 Bundle ID | `app.karto.mac` |
+| macOS 游戏产物 Bundle ID | `app.karto.macgame.<tid16>` |
+| Android 游戏 APK 包名 | `app.karto.game.t<tid16>`（小写） |
+| iOS 共享壳（后续） | `app.karto.shell` |
 | macOS 数据根目录 | `~/Library/Application Support/Karto/` |
 | Windows 数据根目录（后续） | `%LOCALAPPDATA%\Karto\` |
 | 引擎存档路径 | **必须打补丁**：nxnative 默认把存档写到 `~/Library/Application Support/nxnative/<TID>/`（`DM_SAVE`），要改到我们自己的数据根目录下，否则会和本机已装的 NX2Apple / nxnative 共用存档 |

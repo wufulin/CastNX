@@ -93,7 +93,7 @@
         },
         {
           "id": "P0.2",
-          "title": "品牌与包名隔离补丁：io.github.wufulin.karto.*、私有密钥、DM_SAVE",
+          "title": "品牌与包名隔离补丁：app.karto.*、私有密钥、DM_SAVE",
           "status": "done",
           "verify": "本机 NX2Apple / DroidPlay 数据不受影响；两款生成 APK 同机共存且 16KB 对齐"
         },

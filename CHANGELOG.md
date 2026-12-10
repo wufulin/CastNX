@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Decision D-015 ([docs/05-decision-log.md](docs/05-decision-log.md))**: Replaced personal reverse-domain package IDs (`io.github.wufulin.karto.*`) with `app.karto.*` across macOS, iOS, Android, Windows, patches, and release packaging, and streamlined public docs.
 - **Decision D-014 ([docs/05-decision-log.md](docs/05-decision-log.md))**: Formally established Karto as a pure open-source, non-commercial MIT project with strict BYOG communication and community guidelines.
 - **Governance & Community Docs**: Added [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md), and anti-piracy GitHub Issue templates under `.github/ISSUE_TEMPLATE/`.
 - **Automated Release Pipeline (`.github/workflows/release.yml`)**: Tag-triggered (`v*`) and manually dispatchable workflow that runs all five mandatory verification gates before packaging macOS and Windows launcher artifacts, supports optional macOS Developer ID signing/notarization and Windows Authenticode signing (falling back to clearly labeled unsigned draft builds when certificates are absent), bundles `LICENSE` / `NOTICE` / `THIRD_PARTY_LICENSES.md`, generates `SHA256SUMS.txt` and an SPDX 2.3 JSON SBOM (`tools/generate_release_sbom.py`), and publishes a GitHub Draft Release.

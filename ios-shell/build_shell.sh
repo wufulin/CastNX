@@ -6,7 +6,7 @@
 #   ios-shell/build_shell.sh [--prepare-xcode] [path/to/DmGame<TID>.framework ...]
 #
 # Environment:
-#   DM_BUNDLE_ID           Bundle identifier (default: io.github.wufulin.karto.shell)
+#   DM_BUNDLE_ID           Bundle identifier (default: app.karto.shell)
 #   DM_TEAM_ID             Apple Development team ID (default: 0000000000)
 #   DM_SHELL_PROJECT_DIR   Output directory for generated Xcode project (default: ios-shell/.build/shell-project)
 #   DM_ENTITLEMENTS        Entitlements plist path, or empty string "" to omit Increased Memory Limit (default: auto)
@@ -35,7 +35,7 @@ t() { echo "[$(date +%T)] $*"; }
 die() { t "FAIL: $*"; exit 1; }
 
 export LC_ALL=C
-export DM_BUNDLE_ID=${DM_BUNDLE_ID:-io.github.wufulin.karto.shell}
+export DM_BUNDLE_ID=${DM_BUNDLE_ID:-app.karto.shell}
 export DM_TEAM_ID=${DM_TEAM_ID:-0000000000}
 
 PROJ_DIR=${DM_SHELL_PROJECT_DIR:-$SHELL_DIR/.build/shell-project}

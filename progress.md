@@ -343,3 +343,12 @@
 3. **品牌视觉资产刷新**：
    - 生成全新 **Karto** 应用图标（方案 D3 · 双色金属满幅拼合：左喷砂黑曜石 × 右拉丝枪灰钛金属满幅零留白，中间蓝/绿/橙三色光棱咬合出抽象 `K`），同步更新 macOS Dock 图标、顶栏 Logo、Windows UI 资源及 Tauri `icon.png` / `32x32.png` / `128x128.png` / `icon.ico`；
    - 重新渲染 `3200px` 高清中英文架构图（[architecture-zh.jpg](docs/images/architecture-zh.jpg)、[architecture-en.jpg](docs/images/architecture-en.jpg)），同步反映 Karto 品牌与 v0.5.0 / D-011 架构。
+
+---
+
+## 2026-12-10 · 决策 D-015：反向域名去个人化（`app.karto`）与对外文档精简
+
+### 已完成
+1. **追加决策 [D-015](docs/05-decision-log.md)**：将全仓反向域名由 `io.github.wufulin.karto` 统一切换为 `app.karto`（覆盖 Swift / Rust / Python / `patches/` / `ios-shell/` / `tauri.conf.json` / `.github/workflows/release.yml` 及全部单测），并在 [tools/ci_check.py](tools/ci_check.py) 中拦截 `io.github.wufulin.karto` 回流。
+2. **重编 DEX 模板与刷新双语架构图**：重新同步 18 项补丁队列、重编 [tools/dex_template/classes.dex](tools/dex_template/classes.dex)，同步刷新 [architecture-zh.jpg](docs/images/architecture-zh.jpg) 与 [architecture-en.jpg](docs/images/architecture-en.jpg) 页脚包名与文案。
+3. **对外文档与仓库简介精简**：按要求清理 [README.md](README.md)、[README.en.md](README.en.md)、[AGENTS.md](AGENTS.md)、[docs/00-master-architecture.md](docs/00-master-architecture.md) 与 GitHub 仓库简介中的历史曾用名声明、引擎对比表及底层细节表述。

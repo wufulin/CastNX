@@ -186,7 +186,7 @@ final class PhaseICoreTests: XCTestCase {
         let tc = ResolvedToolchainPaths(pythonPath: "/opt/homebrew/bin/python3.12")
         let cmd = try runner.commandForPlatform(.iOS, request: req, toolchain: tc)
         XCTAssertTrue(cmd.arguments.contains("--shell-framework"))
-        XCTAssertTrue(cmd.arguments.contains("io.github.wufulin.karto.iosgame.0100a3501946e000"))
+        XCTAssertTrue(cmd.arguments.contains("app.karto.iosgame.0100a3501946e000"))
 
         XCTAssertEqual(
             BuildLogParser.mapStageNameToMilestone("xcodebuild release game framework dmgame0100a3501946e000", platform: .iOS),

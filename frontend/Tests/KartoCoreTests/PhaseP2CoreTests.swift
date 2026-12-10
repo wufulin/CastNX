@@ -146,7 +146,7 @@ final class PhaseP2CoreTests: XCTestCase {
             serial: "FINDX10",
             adbPath: "/usr/bin/true"
         )
-        XCTAssertTrue(transfer.remotePath.hasPrefix("/sdcard/Android/media/io.github.wufulin.karto.game.t0100a3501946e000/import/"))
+        XCTAssertTrue(transfer.remotePath.hasPrefix("/sdcard/Android/media/app.karto.game.t0100a3501946e000/import/"))
         XCTAssertTrue(capture.commands.contains { $0.last?.contains("rm -f") == true }, "Must clear stale zips before pushing new import archive")
         XCTAssertEqual(capture.pushedLocalPath, exportedZip.path)
     }

@@ -1,6 +1,6 @@
 {
-  "dex_sha256": "07a16984632761802012f160653d9a781a90978f3d5f445e69280b4273788216",
-  "dex_size_bytes": 161112,
+  "dex_sha256": "667a8cc8200acc16ea6bd64554f6a1f4ee2b856359d4a9343ca2ff5b3438dcb9",
+  "dex_size_bytes": 161100,
   "engine_pin": "f9c4792d9a86ba67381562739c069f40d037943f",
   "java_files": [
     "org/nxnative/android/GameActivity.java",
@@ -12,7 +12,7 @@
     "org/nxnative/android/Removal.java",
     "org/nxnative/android/Saves.java"
   ],
-  "java_sources_sha256": "48b168ca1355bacd9c51e9867c1a4d021e421807a2aa6dbfbe4acc0d84a4797c",
+  "java_sources_sha256": "99f3acb493c3e9a12152e2810b99a889f5f75e98f50378c3da1b41cc93f083db",
   "min_api": 29,
   "schema_version": 1
 }

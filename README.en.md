@@ -24,7 +24,7 @@ Turn Switch 1 / Switch 2 software legally dumped from your own hardware into loc
 > - **Pure open-source & non-commercial:** Karto is an independent MIT-licensed personal project with no paid edition, no feature paywalls, and no paid early access (see [Decision D-014](docs/05-decision-log.md)).
 > - **No games, firmware, or keys:** This repository and its releases do not host, ship, link to, or assist in obtaining any copyrighted games, console firmware, decryption keys (`prod.keys`), or key-dumping tools. Use only files legally dumped from hardware you own.
 > - **Personal use only:** Locally generated `.app` / `.apk` / `.exe` packages contain your original program data. **They are strictly for your own personal use — never share or redistribute them.**
-> - **Trademark independence:** Karto is not affiliated with, endorsed by, or associated with **Nintendo** or any console manufacturer, nor with **OmniNX** (the NiklasCFW Switch custom firmware pack; former names CastNX / OmniNX, see [D-007 / D-013](docs/05-decision-log.md)). All trademarks belong to their respective owners.
+> - **Trademark independence:** Karto is not affiliated with, endorsed by, or associated with **Nintendo** or any console manufacturer. All trademarks belong to their respective owners.
 
 ---
 
@@ -34,21 +34,8 @@ Karto is an offline, zero-telemetry desktop workbench for developers and users w
 
 - **One local library, four target platforms:** Build **macOS `.app`**, **JDK-free standalone Android APKs** (16 KB aligned, APK v2 signed, `adb` install), **iOS 26+ shared shell** packages, and **Windows 11 x64 `.exe`** binaries locally.
 - **Two native launchers, one design source of truth:** macOS (four-layer SwiftPM app) and Windows 11 x64 (Tauri 2 + pure-Rust core; also builds Android APKs without a Mac or JDK) generate UI tokens from [design/tokens.json](design/tokens.json) with full keyboard and gamepad navigation.
-- **Strict brand & keystore isolation:** Uses dedicated `io.github.wufulin.karto.*` identifiers and isolated local data roots, enforces Android signing-key backup before the first APK export ([D-004](docs/05-decision-log.md)), and protects active saves in `FreeSpaceView` storage cleanup.
-- **Cross-platform save interoperability:** Bidirectional portable ZIP save migration across macOS, Android, and Windows 11 (unified `DM_SAVE`) with pre-restore preview and automatic `pre-restore` rollback snapshots.
-
-### Platform & Engine Overview
-
-Rather than rewriting underlying engines, Karto integrates pinned upstream open-source components through a clean patch queue (see [D-001](docs/05-decision-log.md) and [D-011](docs/05-decision-log.md)):
-
-| Target Platform | Build Host | Unified Engine Base | Key Capabilities |
-|---|---|---|---|
-| **macOS `.app`** | Apple Silicon Mac | `droidplay-core` (native ARM64 + Karto patch queue) | Standalone `.app` export, cross-platform save sync |
-| **Android Standalone APK** | Apple Silicon Mac / Windows 11 x64 | `droidplay-core` (native ARM64 + Karto patch queue) | JDK-free `mkapk`/`apksign`, 16 KB alignment, isolated package IDs, `adb` install |
-| **iOS Shared Shell** (iOS 26+) | Apple Silicon Mac | `droidplay-core` (native ARM64 + Apple patches) | Shared-shell packaging, USB-C deployment, real-time GPU `BC -> ASTC` transcoding |
-| **Windows 11 x64 `.exe`** | Windows 11 x64 (no WoA) | `droidplay-x64` host (`dynarmic` JIT, unified `DM_SAVE`) | Vulkan rendering, WASAPI / XInput, cross-platform save roundtrip |
-
-> Note: Windows also supports invoking optional external open-source recompilation engines on demand; see [docs/04-windows-spec.md](docs/04-windows-spec.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for technical architecture and license boundaries. Historical engineering verification reports are archived under [docs/reviews/](docs/reviews/phase-w3-save-migration-report.md).
+- **Strict brand & keystore isolation:** Uses dedicated `app.karto.*` identifiers and isolated local data roots, enforces Android signing-key backup before the first APK export ([D-004](docs/05-decision-log.md)), and protects active saves in `FreeSpaceView` storage cleanup.
+- **Cross-platform save interoperability:** Bidirectional portable ZIP save migration across macOS, Android, and Windows 11 with pre-restore preview and automatic `pre-restore` rollback snapshots.
 
 ---
 
@@ -90,7 +77,7 @@ See [docs/00-master-architecture.md](docs/00-master-architecture.md) (Chinese) f
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, source builds, five mandatory CI gates, and release workflow
 - [CHANGELOG.md](CHANGELOG.md) — Release history
 - [SECURITY.md](SECURITY.md) — Private security disclosure and copyright / DMCA contact instructions
-- Technical specs (Chinese): [00 Architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI Spec](docs/02-ui-ux-design-spec.md) · [03 Plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 Decisions (D-001 – D-014)](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md)
+- Technical specs (Chinese): [00 Architecture](docs/00-master-architecture.md) · [01 Android](docs/01-android-spec.md) · [02 UI Spec](docs/02-ui-ux-design-spec.md) · [03 Plan](docs/03-implementation-plan.md) · [04 Windows](docs/04-windows-spec.md) · [05 Decisions (D-001 – D-015)](docs/05-decision-log.md) · [06 Windows W1](docs/06-windows-w1-design.md) · [07 Windows W2 x64](docs/07-windows-w2-x64-host-design.md)
 - Compliance & attribution: [NOTICE](NOTICE) · [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 
 ---

@@ -24,7 +24,7 @@ class TestPhaseIIOSShell(unittest.TestCase):
         self.assertNotIn("-mcpu=apple-a18", yml)
         self.assertIn("STRIP_BITCODE_FROM_COPIED_FILES: NO", yml)
         self.assertIn("PRODUCT_NAME: Karto", yml)
-        self.assertIn("io.github.wufulin.karto.shell", sh)
+        self.assertIn("app.karto.shell", sh)
         self.assertNotIn("org.nxnative", yml)
         self.assertNotIn("org.nxnative", sh)
         # Verify bash syntax of build_shell.sh
