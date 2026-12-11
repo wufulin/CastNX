@@ -8,7 +8,16 @@ The project is licensed under the [MIT License](LICENSE). The table below lists 
 |---|---|---|---|
 | karto-engine | [wufulin/karto-engine](https://github.com/wufulin/karto-engine) | MIT | Karto's own four-platform unified engine repository (pinned commit, D-016), built on `droidplay-core` & `nxnative` |
 | droidplay-core | [enjoyerofslop/droidplay-core](https://github.com/enjoyerofslop/droidplay-core) | MIT | Upstream Android / Vulkan engine lineage inherited by `karto-engine` |
-| nxnative | [seedds/nxnative](https://github.com/seedds/nxnative) | MIT | Upstream of droidplay-core |
+| nxnative | [seedds/nxnative](https://github.com/seedds/nxnative) | MIT | Upstream of droidplay-core & `karto-engine` (Phase E0b merged up to `61b000a36`) |
+| Ryujinx (shader translation libs, v1.3.2) | [Ryujinx/Ryujinx](https://github.com/Ryujinx/Ryujinx) | MIT | `Ryujinx.Graphics.Shader`, `Ryujinx.Common`, `Spv.Generator` used by `dmsh_xlate` via `karto-engine` |
+| libopus (1.5.2) | [xiph/opus](https://github.com/xiph/opus) | BSD-3-Clause | Native host `hwopus` audio decoder across macOS / iOS / Android / Windows (via `karto-engine`) |
+| dav1d (1.5.4) | [videolan/dav1d](https://code.videolan.org/videolan/dav1d) | BSD-2-Clause | Software AV1 movie decoder for `hle_movie_av1.c` (via `karto-engine`) |
+| libvpx (v1.17.0) | [webmproject/libvpx](https://chromium.googlesource.com/webm/libvpx) | BSD-3-Clause (+ PATENTS) | VP9 movie decoder for `hle_movie.c` (via `karto-engine`) |
+| stb_vorbis (1.22) | [nothings/stb](https://github.com/nothings/stb) | MIT OR Public Domain | Ogg Vorbis audio decoder for WebM movies (via `karto-engine`) |
+| lzham_codec (`d379b1f`) | [richgel999/lzham_codec](https://github.com/richgel999/lzham_codec) | Public Domain | Decompressor for LZHAM-compressed `.DATNX` shader archives in `dm/gfx/tools/` (via `karto-engine`) |
+| smol-v | [aras-p/smol-v](https://github.com/aras-p/smol-v) | Public Domain | Compact SPIR-V decoder/encoder in `dm/gfx/tools/smolv/` (via `karto-engine`) |
+| SPIRV-Cross (`41c2648c`, core + MSL subset) | [KhronosGroup/SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Apache-2.0 OR MIT (**elected: MIT**) | Runtime SPIR-V → MSL fallback on Apple Vulkan layer (`dm/gfx/vk/vk_spirv.cpp`, via `karto-engine`; all 18 vendored files audited as `Apache-2.0 OR MIT` or `MIT`, used under MIT) |
+| Vulkan-Headers (1.4.363) | [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT (**elected: MIT**) | Vulkan C API headers (via `karto-engine`, used under MIT) |
 | NX2Apple | [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) | MIT | Launcher base, `engine.py` patch queue, Apple patches (BC→ASTC, `DMMSLTR1` trailer, Route C shared shell, `DeviceControl`/`ShellInstall`) |
 | bcdec | [iOrange/bcdec](https://github.com/iOrange/bcdec) | MIT OR Unlicense | CPU BC1–7 texture block decoder (bundled via droidplay-core / `apple/0002` for non-BC iOS GPUs) |
 | MacNativeGames | [ly05010419/MacNativeGames](https://github.com/ly05010419/MacNativeGames) | MIT | Optional on-demand Mac tuned engine (12 titles) |

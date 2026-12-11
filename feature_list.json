@@ -1,6 +1,6 @@
 {
   "project": "Karto",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "current_phase": "E",
   "phases": [
     {
@@ -233,7 +233,7 @@
           "id": "E0b",
           "title": "分 8～12 批合并 seedds/nxnative（约 2,379 个提交），新增 tools/verify_profiles.py 与按平台区分的 profiles_index.json",
           "status": "pending",
-          "verify": "GE0b：每批 Android / Mac / Win x64 / iOS 编译通过且两款回归游戏不退化；全部 game.tsv 三种目标零失败；自有游戏中新收录 Profile 的作品在 Find X10 上全部实测并如实记录"
+          "verify": "GE0b：已完成全部 10 批合并 seedds/nxnative（6c676444c..61b000a36 共 2,379 提交，0 遗漏，推至 wufulin/karto-engine@cc99704a9d0f），同步落地 tools/verify_profiles.py（550/550 apple/android/x64 全过 + gen_x64_adapters PASS）、design/profiles_index.json（按平台分层标注）与许可证审计；已通过《歧路旅人 2》Android 端到端出包（13,980 SPIR-V 0 失败、4/4 .so 16 KB 对齐）、Mac 实机回归（1,800+ 帧 60.0 fps 0 [RED] 优于 v0.6.0）及 Switch 2 Pokemon Pokopia（0400A3A01EE4C000）Mac 1,500+ 帧实机启动，详录见 docs/reviews/phase-e0b-nxnative-merge-report.md；因 Find X10 未接 USB、Win11 离线且 iOS 延后，暂保持 pending 待真机补测后关闭"
         },
         {
           "id": "E1",

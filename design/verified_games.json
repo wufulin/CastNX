@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "policy": "Only games physically verified on real hardware with an archived report in docs/reviews/ may be listed here. Never promote profile presence to verified_playable.",
+  "platforms": {
+    "mac": {
+      "0100A3501946E000": {
+        "device": "Apple Silicon Mac",
+        "report": "docs/reviews/phase-e0b-nxnative-merge-report.md",
+        "note": "GE0a + GE0b verified in-game (1,800+ frames, 0 [RED], locked 60.0 fps p50 16.70-16.74 ms, GPU p50 3.97-5.40 ms, submit+present p50 0.46-1.41 ms)"
+      },
+      "0100ABF008968000": {
+        "device": "Apple Silicon Mac",
+        "report": "docs/reviews/phase-w3-save-migration-report.md",
+        "note": "Cross-platform DM_SAVE verified with RTX 4060"
+      }
+    },
+    "android": {
+      "0100A3501946E000": {
+        "device": "OPPO Find X10 (Mali)",
+        "report": "docs/reviews/phase-e0a-regression-report.md",
+        "note": "GE0a verified in-game (0 [RED], frame p50 16.77 ms, GPU p50 11.96 ms, PSS 2.77 GiB)"
+      },
+      "0100ABF008968000": {
+        "device": "OPPO Find X10 (Mali)",
+        "report": "docs/reviews/phase-e0a-regression-report.md",
+        "note": "GE0a verified in-game v1.3.2 + 2 DLC (0 [RED], locked 30 fps p50 32.65 ms, GPU p50 22.08 ms)"
+      }
+    },
+    "windows": {
+      "0100ABF008968000": {
+        "device": "Windows 11 x64 RTX 4060",
+        "report": "docs/reviews/phase-w2-droidplay-x64-report.md",
+        "note": "v0.5.0 droidplay-x64 verified 1080p locked 30.0 fps (pending E0b re-verification when Win11 host returns online)"
+      }
+    },
+    "ios": {
+      "0100A3501946E000": {
+        "device": "iPhone 15",
+        "report": "docs/reviews/phase-i-ios-shell-report.md",
+        "note": "Phase I shared shell verified (E0a/E0b iOS live regression deferred per user)"
+      }
+    }
+  }
+}

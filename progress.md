@@ -374,3 +374,22 @@
    - Mac（`app.karto.macgame.0100a3501946e000`《歧路旅人 2》从共享 `build-seeds` 免密钥产出 `7.7 GB` `.app`，`0 [RED]`、`GPU p50 5.71 ms`、`DM_SAVE` 严格隔离）；
    - Mac ↔ Find X10 `DM_SAVE` 真实双向往返（`MJSystemData` `1,889 B` SHA-256 `d2549322c28c1f8a…` 手机导出 → Mac 零错加载 → 手机回导生成 `pre-import-*.zip` 备份并冷启原子换档，`0 [RED]`、`p50 16.68 ms`）。
 3. **待补齐项**：按用户指示本轮跳过 iOS 回归；RTX 4060（`wufulin win11`）持续离线，`E0a` 暂保持 `pending` 待 Win11 补测后正式关闭。
+
+---
+
+## 2026-12-11 · PR #21 合并与 Phase E0b（10 批全量合并 `seedds/nxnative` 2,379 提交 · 550 Profile）
+
+### 已完成
+1. **合并 PR #21 并落地 `v0.6.0` 基线**：PR #21 已合入 `origin/main`（`00e5539`）。
+2. **10 批全量合入 `seedds/nxnative` 至 `wufulin/karto-engine` 主干**（最终提交 [`cc99704a9d0f`](https://github.com/wufulin/karto-engine/commit/cc99704a9d0fc4ec4a28922f6c788b5324e1c30c)，详录见 [docs/reviews/phase-e0b-nxnative-merge-report.md](docs/reviews/phase-e0b-nxnative-merge-report.md)）：
+   - 按时间序拆 10 批合入 `6c676444c..61b000a36` 全部 **2,379** 个上游提交（`git rev-list --count HEAD..61b000a36 == 0`），每批全量通过许可证/品牌红线、三目标 Profile 校验、Android NDK 16 KB 编译链接、macOS `dmhost --check-tables`、iOS 清单与上游单测；
+   - 补齐 Android/Windows 原生 `libopus` 1.5.2、离线 `dm_net_*`/`dm_ssl_*` 桩、`dispatch_after_f`、零拷贝 NV12 `mavc_take_picture` 与 `gfx_vk.c`/`gfx_null.c` 全套接口；
+   - 逐文件完成第三方许可证审计并在 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [NOTICE](NOTICE) 登记 `libopus`（BSD-3-Clause）、`lzham_codec`（Public Domain）、`smol-v`（Public Domain）、`SPIRV-Cross`（18/18 文件均为 `Apache-2.0 OR MIT` 或 `MIT`，按 MIT 选用）等，零 GPL/AGPL 及 ARM `astc-encoder`；
+   - 在端到端出包实测中额外捕获并原生修复 5 项深层跨端回归（`4c99a0a93`～`cc99704a9`：Android 脚本适配原生免 `.NET` 工具链与派生着色器表、`nx_extract` 源码对齐、移除 `shader_split.py` 重复遮蔽读器、恢复 `ue_legacy_oodle`、对齐 Ryujinx `StructuredProgram.cs` 与 `dmsh_chain.h`）。
+3. **主仓同步、Profile 校验器与分层兼容性索引**：
+   - 更新 `.upstream-ref` 至 `cc99704a9d0fc4ec4a28922f6c788b5324e1c30c` 并同步 `engine/`；
+   - 新增 [tools/verify_profiles.py](tools/verify_profiles.py)（`550/550` Profile 覆盖 `apple`/`android`/`x64` 及 `gen_x64_adapters.py` 全过，Switch 1 = `511`、Switch 2 = `39`）、[tools/generate_profiles_index.py](tools/generate_profiles_index.py)、[design/verified_games.json](design/verified_games.json)、[design/profiles_index.json](design/profiles_index.json) 与 [tools/tests/test_verify_profiles.py](tools/tests/test_verify_profiles.py)（严格守门：Profile 数不等于可玩数，仅留档实测报告可标 `verified_playable`）。
+4. **端到端出包与本机实机回归（见 [phase-e0b-nxnative-merge-report.md](docs/reviews/phase-e0b-nxnative-merge-report.md)）**：
+   - 《歧路旅人 2》（`0100A3501946E000`）：Android 独立 APK 免 `.NET` 翻译 `13,980 / 13,980` SPIR-V（`21 s` 0 失败）、产出 `355 MB` APK + `5.5 GB` `.romfs` 且 `4/4` `.so` 16 KB 对齐；Mac 共享种子 `.app` 仅耗时 `344 s`（较 E0a `859 s` 提速 2.5×），35 秒实机运行 **1,800+ 帧 `0 [RED]`**，稳锁 **60.0 fps**（frame p50 `16.70–16.74 ms`、GPU p50 `3.97–5.40 ms`、submit+present p50 `0.46–1.41 ms`，全面优于 `v0.6.0`）；
+   - Switch 2 作品 `Pokemon Pokopia`（`0400A3A01EE4C000`，NVN2 `v655360` 免 `prod.keys`）：拆分 `131,426` 条 NVN2 着色器并编译 `8,178 / 8,178` `shader_seen.tsv` Metal 着色器，本机 Mac 实机运行 **1,500+ 帧**（p50 `16.61–17.05 ms`、GPU p50 `1.33–5.04 ms`、0 宿主错误，按诚信原则保持 `nxnative Profile` 标注）。
+5. **待补齐项**：本轮 Find X10 未连接 USB、Windows 11 RTX 4060 持续离线、iOS 按指示延后；`E0b` 暂保持 `pending` 待 Find X10 / Win11 补测留档后正式关闭。
