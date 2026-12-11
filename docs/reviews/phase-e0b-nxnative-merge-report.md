@@ -2,8 +2,8 @@
 
 > 日期：2026-12-11  
 > 引擎提交：[`wufulin/karto-engine@cc99704a9d0f`](https://github.com/wufulin/karto-engine/commit/cc99704a9d0fc4ec4a28922f6c788b5324e1c30c)（合入 `seedds/nxnative` `6c676444c..61b000a36` 全部 **2,379** 个提交，`git rev-list --count HEAD..61b000a36 == 0`）  
-> 测试环境：Apple Silicon Mac（macOS 26.7 / Xcode 27.2 / NDK `28.2.13676358`）；OPPO Find X10 本轮未接 USB；Windows 11 x64（RTX 4060，`tcp://192.168.0.105:6767`）持续离线；iOS 按用户指示延后。  
-> 隔离方式：全链路使用独立沙箱 `KARTO_DATA_DIR=/tmp/karto-ge0b/data` 与 `app.karto.*` 包名空间，完成后已清理 `/tmp/karto-ge0b` 与构建缓存。
+> 测试环境：OPPO Find X10（`PMW110`，MT6993 / `Mali-G1-Ultra MC12`，Android 17 / ColorOS V17，USB ADB 端口 `15626`）+ Apple Silicon Mac（macOS 26.7 / Xcode 27.2 / NDK `28.2.13676358`）；Windows 11 x64（RTX 4060，`tcp://192.168.0.105:6767`）持续离线；iOS 按用户指示延后。  
+> 隔离方式：全链路使用独立沙箱 `KARTO_DATA_DIR=/tmp/karto-ge0b*` 与 `app.karto.*` 包名空间，完成后已清理本机临时目录；Find X10 保留已验证的 E0b 游戏包。
 
 ---
 
@@ -57,12 +57,14 @@
 
 ---
 
-## 4. 端到端出包与本机实测汇总
+## 4. 端到端出包与真机实测汇总（OPPO Find X10 + Apple Silicon Mac）
 
-| 平台 / 验证项 | 样本 | 实测结果 | 实测数据与与 v0.6.0（E0a）对比 |
+| 平台 / 验证项 | 样本 | 实测结果 | 实测数据与 v0.6.0（E0a）对比 |
 |---|---|---|---|
-| **Android 独立 APK 端到端出包** | 《歧路旅人 2》v1.1.1（`0100A3501946E000`，双 `.nsz`） | **PASS（出包与包结构）** | 原生 `nx_extract` 解包 `0:07` + 重写 `2:10` + 共享种子落盘；派生着色器表拆分 `0:15`（`13,980` 条）；原生 `dmsh_xlate`（零 `.NET`）全量翻译 **`13,980 / 13,980` SPIR-V（`0` 失败，`0:21`）**；NDK 宿主 `0:08`；免 JDK `mkapk` + `apksign` `0:13` 产出 **`355 MB` APK** + `5.5 GB` `.romfs`，`spike_profile.py verify-apk` 验证 **`4/4` `.so` 均为 `STORED` + `16 KB` 对齐** |
-| **Android 真机（OPPO Find X10）** | 《歧路旅人 2》/《宝可梦 剑》/ 自有新 Profile | **待接入补测** | 本轮 Find X10 未连接 USB（ADB 设备列表为空）；APK 已端到端验证通过，待重新接入 Find X10 后执行 `adb install -r` 真机跑帧与自有新 Profile（`0100F43008C44000` / `0100F2C0115B6000` / `0400A3A01EE4C000`）实测 |
+| **Android 真机（Find X10 · 回归 #1）** | 《歧路旅人 2》v1.1.1（`0100A3501946E000`，双 `.nsz`） | **PASS（零退化）** | 全链路构建 `3m29s`：原生 `nx_extract` `0:06` + 重写 `2:08` + 派生着色器拆分 `0:15`（`13,980` 条）+ 原生 `dmsh_xlate`（零 `.NET`）全量翻译 **`13,980 / 13,980` SPIR-V（`0` 失败，`0:25`）** + NDK 宿主 `0:10` + 免 JDK `mkapk` `0:12`，产出 `355 MB` APK（`4/4` `.so` `STORED` + `16 KB` 对齐）。Find X10 免手选自动挂载 `5.4 GB` `.romfs`，45 秒实机运行 **1,900+ 帧、`0` `[RED]`**，frame time **`p50 16.41–16.92 ms`（1800 帧段 `16.74 ms`，~59.7 fps，vs E0a `16.77 ms`）**，GPU `p50 11.00–12.77 ms`（1800 帧段 `12.40 ms`），`23/23` 后台管线 `0` 失败，6,000 次音频回调 `0` 欠载，**`TOTAL PSS 2.70 GiB`**（优于 E0a `2.77 GiB`） |
+| **Android 真机（Find X10 · 回归 #2）** | 《宝可梦 剑》v1.3.2 + 2 DLC（`0100ABF008968000`，XCI + 更新 + 2 DLC） | **PASS（E0b 60 Hz 显著跃升）** | 全链路构建 **`2m59s`（较 E0a `4m01s` 提速 26%）**：`41,516 / 41,516` SPIR-V 0 失败（`1:29`）、NDK 宿主 `0:08`、免 JDK 打包 `0:35` 产出 `1.0 GB` APK（`4/4` `.so` `16 KB` 对齐）。Find X10 四包共存免手选自动挂载 `12 GB` `.romfs`，55 秒实机运行 **1,626+ 帧、`0` `[RED]`**；E0b 合入的**原生 60 Hz 调度器补丁**（`patches.py` + `fps_target 60`）生效，frame time 从 E0a 的锁 30 fps（`p50 32.65 ms`）跃升至 **`p50 16.66–18.59 ms`（53.8–60.0 fps）**，GPU **`p50 10.30–12.17 ms`**（E0a `22.08 ms`），submit+present `p50 2.79–3.42 ms`，`5/5` 后台管线 `0` 失败，6,000 次音频回调 `0` 欠载，**`TOTAL PSS 928 MiB`**（E0a `1.54 GiB`） |
+| **Android 真机（Find X10 · E0b 大幅更新 Profile 探针）** | `Pokémon Legends: Z-A Switch 2 Edition`（`0100F43008C44000`，`.nup` + 1 DLC，Trinity Oodle + 60 fps 补丁） | **PASS（1,539 帧实机启动 · 留存 1 项 E1/E2 诊断线索）** | 使用 Mac Oodle 宿主解码 `arc/data.trpfs` 并全量构建 `2m47s`：`28,603 / 28,603` SPIR-V 0 失败（`1:46`）、NDK 宿主 `0:07`、免 JDK 打包 `0:32`，产出 `1.1 GB` APK（`4/4` `.so` `16 KB` 对齐）+ `5.6 GB` `.romfs`（USB `36.6 MB/s` 推送 `156.2 s`）；Find X10 **五包同机共存零冲突**（3 个 `app.karto.game.*` + 2 个旧 `castnx`），55 秒实机运行 **1,539+ 帧**，frame time **`p50 17.24–17.98 ms`（~58 fps）**，GPU **`p50 12.69–12.82 ms`**，submit+present `p50 5.73–6.68 ms`，`94 draws/frame`，`1/1` 后台管线 `0` 失败，6,000 次音频回调 `0` 欠载，`TOTAL PSS 1.40 GiB`。日志中除唯一一类 `[RED]`（`hle_nvn.c:1589` `nvn_piece_record_bad`：Trinity 复写已调用命令列表片段告警）外无其他任何错误。按 08 文档第 5 节诚信原则，因存在该 `[RED]` 告警且未完成全程实玩通关，Android 端保持 `profile_unverified` 标注，并将该告警列为 Phase E1/E2 重点排查项 |
+| **Android 构建探针（Switch 2 NVN2）** | `Pokemon Pokopia`（`0400A3A01EE4C000`，Switch 2 Ounce `v655360`，免 `prod.keys`） | **部分通过（受本机剩余空间约束）** | Android `pack`（`0:02`，`6.7 GB`）、`rewrite`（`0:20`）与 `shader split`（`0:39`，**`131,426` 条 NVN2 着色器**）全部一次通过；全量 SPIR-V 翻译（`126,653` 唯一着色器、`4,555 MB` 包体）经 `spv_build` 空间预检需 `93.2 GB` 临时磁盘空间（本机当时余 `61.3 GB`，缺口 `32.0 GB`），安全拦截未损坏产物，如实记档 |
 | **macOS 实机回归（共享种子复用）** | 《歧路旅人 2》v1.1.1（`0100A3501946E000`，免 `prod.keys`） | **PASS（显著优于 v0.6.0）** | 共享种子克隆 `0:00`，全量构建 **`344 s`（5 分 44 秒，较 E0a `859 s` 提速 2.5×）**，产出 **`6.9 GB` `.app`**（`app.karto.macgame.0100a3501946e000`，含 `1,054` 条 `applegpu_g17s` 离线管线 `78.1 MB`）；35 秒实机运行至 **1,800+ 帧**，**`0` `[RED]`**，稳锁 **60.0 fps**（frame time `p50 16.70–16.74 ms` / `p95 17.10–17.39 ms` / `max 17.52–18.88 ms`，零 display-link 抖动），**GPU `p50 3.97–5.40 ms`**（E0a `5.71 ms`），**submit+present `p50 0.46–1.41 ms`**（E0a `2.12 ms`），6,000 次音频回调 `0` 欠载，`DM_SAVE` 事务目录与 `~/Library/Logs/Karto/` 严格隔离 |
 | **macOS Switch 2 NVN2 实机探针** | `Pokemon Pokopia`（`0400A3A01EE4C000`，Switch 2 Ounce `v655360`，免 `prod.keys`） | **PASS（构建 + 1,500 帧实机启动）** | 从 dump 打包 `0:03`（`6.7 GB`）、重写 `0:21`、拆分 **`131,426` 条 NVN2 着色器**（`0:44`）、编译 `8,178 / 8,178` 条 `shader_seen.tsv` Metal 着色器（`0` 失败，`7:15`）+ 宿主与管线预建；35 秒实机运行至 **1,500+ 帧**（frame time `p50 16.61–17.05 ms`，GPU `p50 1.33–5.04 ms`，submit+present `p50 0.20–0.51 ms`，6,000 次音频回调 `0` 欠载），**`0` 条宿主/HLE/NVN2 错误**（日志中 34 条 `[RED]` 全部为 `--seen-shaders` 局部着色器库的预期缺项提示）。按 08 文档第 5 节诚信原则，因采用局部着色器库且未做全量实玩验收，本作品继续保持 `nxnative Profile` 标注，不提前升级为 `verified_playable` |
 | **iOS（iPhone 15 共享壳）** | — | **按用户指示延后** | `dm/ios/tools/gen_manifest.py` 与配置门禁已每批通过，实机补测留待后续 |
@@ -72,5 +74,5 @@
 
 ## 5. 闸门 GE0b 当前状态
 
-- 代码合并、许可证合规、全量 550 Profile 三目标校验、分层兼容性索引、Android 端到端独立 APK 出包与 Mac 实机回归（含 Switch 2 NVN2 实机启动）均已闭环通过。
-- 因 OPPO Find X10 本轮未接 USB 且 Windows 11 宿主机持续离线，[feature_list.json](../../feature_list.json) 中 `E0b` 暂保持 `pending`，待 Find X10 与 Win11 补测留档后正式标记 `done`。
+- 10 批代码合并、许可证合规、全量 550 Profile 三目标校验、分层兼容性索引、**Find X10 双作回归 + 新/大幅更新 Profile 实测** 与 **Apple Silicon Mac 回归 + Switch 2 NVN2 实机启动** 均已闭环完成并留档。
+- 因 Windows 11 宿主机（RTX 4060）持续离线且 iOS 按用户指示延后，[feature_list.json](../../feature_list.json) 中 `E0b` 暂保持 `pending`，待 Win11 补测留档后正式标记 `done`；Find X10 端已完全具备直接启动 **Phase E1（Perfetto + simpleperf + Mali 性能剖析）** 的基线条件。

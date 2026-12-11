@@ -9274,8 +9274,8 @@
           "tier": "verified_playable",
           "label": "已实测可玩",
           "device": "OPPO Find X10 (Mali)",
-          "report": "docs/reviews/phase-e0a-regression-report.md",
-          "note": "GE0a verified in-game (0 [RED], frame p50 16.77 ms, GPU p50 11.96 ms, PSS 2.77 GiB)"
+          "report": "docs/reviews/phase-e0b-nxnative-merge-report.md",
+          "note": "GE0a + GE0b verified in-game (1,900+ frames, 0 [RED], frame p50 16.41-16.92 ms / ~59.7 fps, GPU p50 11.00-12.77 ms, 23/23 pipelines 0 failed, PSS 2.70 GiB)"
         },
         "windows": {
           "tier": "profile_unverified",
@@ -9742,8 +9742,8 @@
           "tier": "verified_playable",
           "label": "已实测可玩",
           "device": "OPPO Find X10 (Mali)",
-          "report": "docs/reviews/phase-e0a-regression-report.md",
-          "note": "GE0a verified in-game v1.3.2 + 2 DLC (0 [RED], locked 30 fps p50 32.65 ms, GPU p50 22.08 ms)"
+          "report": "docs/reviews/phase-e0b-nxnative-merge-report.md",
+          "note": "GE0a + GE0b verified in-game v1.3.2 + 2 DLC (1,626+ frames, 0 [RED], E0b native 60 Hz patch active: frame p50 16.66-18.59 ms / 53.8-60.0 fps vs v0.6.0 30 fps, GPU p50 10.30-12.17 ms, PSS 928 MiB)"
         },
         "windows": {
           "tier": "verified_playable",
