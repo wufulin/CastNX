@@ -1,7 +1,7 @@
 # Phase E0b 合并与回归报告（`seedds/nxnative` 2,379 提交分批合入 · 550 Profile）
 
 > 日期：2026-12-11  
-> 引擎提交：[`wufulin/karto-engine@cc99704a9d0f`](https://github.com/wufulin/karto-engine/commit/cc99704a9d0fc4ec4a28922f6c788b5324e1c30c)（合入 `seedds/nxnative` `6c676444c..61b000a36` 全部 **2,379** 个提交，`git rev-list --count HEAD..61b000a36 == 0`）  
+> 引擎提交：[`wufulin/karto-engine@cc99704a9d0f`](https://github.com/wufulin/karto-engine/commit/cc99704a9d0f639517093ae1d6837bf2029f3db4)（合入 `seedds/nxnative` `6c676444c..61b000a36` 全部 **2,379** 个提交，`git rev-list --count HEAD..61b000a36 == 0`）  
 > 测试环境：OPPO Find X10（`PMW110`，MT6993 / `Mali-G1-Ultra MC12`，Android 17 / ColorOS V17，USB ADB 端口 `15626`）+ Apple Silicon Mac（macOS 26.7 / Xcode 27.2 / NDK `28.2.13676358`）；Windows 11 x64（RTX 4060，`tcp://192.168.0.105:6767`）持续离线；iOS 按用户指示延后。  
 > 隔离方式：全链路使用独立沙箱 `KARTO_DATA_DIR=/tmp/karto-ge0b*` 与 `app.karto.*` 包名空间，完成后已清理本机临时目录；Find X10 保留已验证的 E0b 游戏包。
 

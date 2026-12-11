@@ -60,6 +60,11 @@ def console_of(tid: str, tsv_path: Path) -> str:
 
 
 def engine_commit(engine_dir: Path) -> str:
+    ref_file = ROOT / ".upstream-ref"
+    if engine_dir.resolve() == DEFAULT_ENGINE.resolve() and ref_file.is_file():
+        pinned = ref_file.read_text(encoding="utf-8").strip()
+        if pinned:
+            return pinned
     res = subprocess.run(
         ["git", "-C", str(engine_dir), "rev-parse", "HEAD"],
         capture_output=True,
@@ -68,7 +73,6 @@ def engine_commit(engine_dir: Path) -> str:
     )
     if res.returncode == 0 and res.stdout.strip():
         return res.stdout.strip()
-    ref_file = ROOT / ".upstream-ref"
     if ref_file.is_file():
         return ref_file.read_text(encoding="utf-8").strip()
     return "unknown"
@@ -87,7 +91,7 @@ def build_index(engine_dir: Path, verified_path: Path) -> dict:
     switch2_count = 0
     verified_counts = {p: 0 for p in PLATFORMS}
 
-    for d in sorted(games_dir.iterdir()):
+    for d in sorted(games_dir.iterdir(), key=lambda p: p.name.upper()):
         tsv = d / "game.tsv"
         if not d.is_dir() or not tsv.is_file():
             continue
