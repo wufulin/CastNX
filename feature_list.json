@@ -238,20 +238,20 @@
         {
           "id": "E1",
           "title": "Find X10 剖析：Perfetto + simpleperf + Mali 计数器，按线程拆分 guest / 回放 / 录制 / 完成 / 呈出耗时",
-          "status": "pending",
-          "verify": "GE1：docs/reviews/phase-e1-profiling-report.md 用 trace 证据定位《歧路旅人 2》《宝可梦 剑》主瓶颈，锁定 E2 / E3 优先级与阈值并回填本文件"
+          "status": "done",
+          "verify": "GE1 已达成（详录见 docs/reviews/phase-e1-profiling-report.md，基线 wufulin/karto-engine@cc99704a9d0f）：在 OPPO Find X10（MT6993 / Mali-G1-Ultra MC12）完成《歧路旅人 2》（雷剑将战场，53.06 fps，NVN queue replay 单线程占 43.87% CPU：stage_set 35.34%、gc_get+bind_vbufs 19.47%、draw_view 10.11%、tbuf_view 10.00%、ucopy 9.44%、MID_DRAWS=64 切 35 片占 52.5% GPU、216 万次未读遮挡查询占 19.1% GPU）、《宝可梦 剑》（化朗镇民居 3D 室内，52.49 fps，GPU p50 15.36 ms / 1080p 18.00 ms，实锤缺失 OP_LINE_WIDTH op 59 引发 366 通道/324 次 TBDR 续传占 75.3% GPU 与 30.19% 回放 CPU，且 ADPF 漏加回放线程）、《宝可梦传说 Z-A》（3D 捏脸 48.41 fps，精准定位 nvn_obj.h:138 ctl_e() ARM64 Scudo TBI 0xb4 掩码缺失致 630k+ nvn_piece_record_bad 故障，以及 7 个零绘制清屏通道 11.93% CPU 与 guest 线程锁死 cpu0-3@771 MHz）全套 Perfetto + simpleperf DWARF + prof_now + MEMREPORT/PIPE_STATS 剖析、10 组单变量 A/B 探针与 5 分钟持续温控跑测，并已锁定 E2/E3 优先级与量化阈值"
         },
         {
           "id": "E2",
-          "title": "按 E1 结论做 Vulkan 回放优化（候选：push_descriptor、dynamic_rendering + 附件剪枝、EDS + GPL、异步录制按游戏 allowlist）",
+          "title": "按 E1 结论做 Vulkan 回放优化（P0：op 59/状态 op 通道保活 + ctl_e TBI 掩码；P1：tbuf_view 缓存 + dynamic_rendering 剪枝/调优 MID_DRAWS + 未读遮挡查询自动跳过；P2：push_descriptor + 异步录制 allowlist；P3：EDS + GPL）",
           "status": "pending",
-          "verify": "GE2：主瓶颈指标较 E1 基线下降 >= 25%（目标线，可在 E1 报告中修订），帧率 p50/p95 不低于基线，RTX 4060 与 Find X10 零视觉回归，每项有独立开关"
+          "verify": "GE2（已按 E1 报告锁定 Find X10 同场景阈值）：OT2 720p sub_cpu p50 较 E1 基线（冷 11.49 / 热稳态 13.14 ms）下降 >= 25%（<= 8.6 / 9.8 ms）且 frame p50 <= 17.0 ms（>= 58.5 fps）、p95 <= 22.0 ms、0 [RED]；剑 720p/1080p 渲染通道数 366 -> <= 50、GPU p50 较 15.36/18.00 ms 下降 >= 35%（<= 10.0/12.0 ms）、sub_cpu p50 较 10.41 ms 下降 >= 30%（<= 7.3 ms）、720p >= 59.0 fps、0 [RED]；Z-A nvn_piece_record_bad 归 0 且 3D 捏脸 p50 <= 17.0 ms；每项均配独立开关与按驱动禁用；RTX 4060 与 Find X10 零视觉回归"
         },
         {
           "id": "E3",
-          "title": "移动端降耗：移植 apple/0002 的 BC1-3→ASTC 到 Vulkan，可选 ETC2 / EAC 有损转码，调参现有 ADPF，桌面启动器 Turnip 驱动导入 UI",
+          "title": "移动端降耗：移植 MIT bc2astc_core.h 到 Vulkan（BC1-3→ASTC 4×4 + 评估 BC1→ETC2）、修复 ADPF 线程漏加与 guest 踢出并接入 AThermal_getThermalHeadroom、桌面启动器 Turnip 驱动导入 UI",
           "status": "pending",
-          "verify": "GE3：转码部分显存下降 >= 70%、PSNR >= 38 dB；按 08 文档第 4 节规程，平均电流下降 >= 10% 或 15 分钟温升下降 >= 1.5 °C 且帧率不低于 v0.5.0；Turnip 只验收 UI 与包结构金样（待 Adreno 真机补测）"
+          "verify": "GE3（已按 E1 报告锁定与校准口径）：DM_VK_MEMREPORT/image memory 中被转码 BC1-3 纹理显存下降 >= 70%、PSNR >= 38 dB（不达标回退 RGBA8）；按 08 文档第 4 节 15 分钟×3 次中位数（无线 ADB 纯电池口径或 P_total=P_batt+P_usb 双口校准口径），整机功耗或纯电池放电电流较基线下降 >= 10%（目标 OT2 720p <= 4.6 W、剑 720p <= 3.8 W）或 15 分钟 SKIN/BATTERY 温升下降 >= 1.5 °C 且帧率 p50 不低于基线；Turnip 只验收桌面 UI 与包结构金样（待 Adreno 真机补测）"
         },
         {
           "id": "E4",
