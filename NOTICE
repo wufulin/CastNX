@@ -36,6 +36,27 @@ ARM64 engine family (macOS / iOS / Android) & optional tuned Mac engines
     BSD-2-Clause, Copyright (c) 2021, Billy Laws
   - liblinkernsbypass — https://github.com/bylaws/liblinkernsbypass
     BSD-2-Clause, Copyright (c) 2021, Billy Laws
+  - Ryujinx shader translation libraries (v1.3.2, via karto-engine) — https://github.com/Ryujinx/Ryujinx
+    MIT License, Copyright (c) 2017-2024 Ryujinx Team and Contributors
+  - libopus 1.5.2 (via karto-engine) — https://github.com/xiph/opus
+    BSD-3-Clause, Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin,
+    Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon
+  - dav1d 1.5.4 (via karto-engine) — https://code.videolan.org/videolan/dav1d
+    BSD-2-Clause, Copyright (c) 2018-2024 VideoLAN and dav1d authors
+  - libvpx v1.17.0 (via karto-engine) — https://chromium.googlesource.com/webm/libvpx
+    BSD-3-Clause (with PATENTS grant), Copyright (c) 2010 The WebM Project authors
+  - stb_vorbis 1.22 (via karto-engine) — https://github.com/nothings/stb
+    MIT License / Public Domain, Copyright (c) 2017 Sean Barrett
+  - lzham_codec d379b1f (via karto-engine) — https://github.com/richgel999/lzham_codec
+    Public Domain, Richard Geldreich
+  - smol-v (via karto-engine) — https://github.com/aras-p/smol-v
+    Public Domain, Aras Pranckevicius (2016-2024)
+  - SPIRV-Cross 41c2648c core + MSL subset (via karto-engine) — https://github.com/KhronosGroup/SPIRV-Cross
+    Dual-licensed Apache-2.0 OR MIT (Khronos headers MIT), elected under MIT License for Karto;
+    Copyright 2015-2024 Arm Limited, The Brenwill Workshop Ltd., and The Khronos Group Inc.
+  - Vulkan-Headers 1.4.363 (via karto-engine) — https://github.com/KhronosGroup/Vulkan-Headers
+    Dual-licensed Apache-2.0 OR MIT, elected under MIT License for Karto;
+    Copyright 2015-2026 The Khronos Group Inc.
 
 Launcher UI
   - Karto macOS & Windows launcher views are original MIT-licensed code written

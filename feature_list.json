@@ -1,6 +1,6 @@
 {
   "project": "Karto",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "current_phase": "E",
   "phases": [
     {
@@ -227,13 +227,13 @@
           "id": "E0a",
           "title": "建立 wufulin/karto-engine（MIT），原生固化 18 项 app.karto 补丁，不引入上游新提交；主仓切换锁定并同步 AGENTS 红线、品牌常量与文档",
           "status": "pending",
-          "verify": "GE0a：wufulin/karto-engine 建仓与主仓切换、树哈希零漂移及五大门禁全绿（已完成）；待接入 Find X10 与唤醒 RTX 4060 完成四端真机回归（Find X10 / RTX 4060 / Mac / iPhone 15）与 DM_SAVE 互通验收后关闭"
+          "verify": "GE0a：wufulin/karto-engine@3642d6470bbc（含现场捕获的 nvn_bcdec.c Android/Win64 编译修复）已通过 Find X10 双作（《歧路旅人 2》《宝可梦 剑》）出包共存进局、Mac 共享种子出包进局、Mac↔Find X10 DM_SAVE 双向互通与五大门禁（见 docs/reviews/phase-e0a-regression-report.md）；iOS 按指示延后，待 Win11 RTX 4060 上线补测后关闭"
         },
         {
           "id": "E0b",
           "title": "分 8～12 批合并 seedds/nxnative（约 2,379 个提交），新增 tools/verify_profiles.py 与按平台区分的 profiles_index.json",
           "status": "pending",
-          "verify": "GE0b：每批 Android / Mac / Win x64 / iOS 编译通过且两款回归游戏不退化；全部 game.tsv 三种目标零失败；自有游戏中新收录 Profile 的作品在 Find X10 上全部实测并如实记录"
+          "verify": "GE0b：已完成全部 10 批合并 seedds/nxnative（6c676444c..61b000a36 共 2,379 提交，0 遗漏，推至 wufulin/karto-engine@cc99704a9d0f），落地 tools/verify_profiles.py（550/550 apple/android/x64 全过 + gen_x64_adapters PASS）、design/profiles_index.json 与许可证审计；Find X10 真机回归全过（《歧路旅人 2》1,900+ 帧 0 [RED] p50 16.74 ms PSS 2.70 GiB；《宝可梦 剑》E0b 60 Hz 补丁生效 1,626+ 帧 0 [RED] p50 16.66-18.59 ms 跃升至 54-60 fps PSS 928 MiB；《宝可梦传说 Z-A》五包共存 1,539+ 帧 p50 17.24 ms 并如实记录 nvn_piece_record_bad 线索），Mac 端《歧路旅人 2》1,800+ 帧 60 fps 0 [RED] 与 Switch 2 Pokemon Pokopia 1,500+ 帧实机启动均通过（详录见 docs/reviews/phase-e0b-nxnative-merge-report.md）；因 Win11 RTX 4060 持续离线且 iOS 延后，暂保持 pending 待 Win11 补测后关闭"
         },
         {
           "id": "E1",
