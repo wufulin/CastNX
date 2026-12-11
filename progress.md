@@ -395,3 +395,22 @@
    - **Find X10 E0b 更新 Profile 实测《宝可梦传说 Z-A》（`0100F43008C44000` `.nup` + 1 DLC）**：Mac Oodle 解码 `28,603 / 28,603` SPIR-V 0 失败、产出 `1.1 GB` APK + `5.6 GB` `.romfs`（16 KB 对齐、五包共存）；Find X10 运行 **1,539+ 帧**（p50 `17.24–17.98 ms` / ~58 fps、GPU p50 `12.69–12.82 ms`、0 音频欠载、`PSS 1.40 GiB`），同时如实捕获 `hle_nvn.c:1589` `nvn_piece_record_bad` 告警留待 Phase E1/E2 排查（保持 `profile_unverified`）；
    - **Apple Silicon Mac 实机回归**：《歧路旅人 2》共享种子 `.app` 构建提速 2.5×（`344 s`），35 秒运行 **1,800+ 帧 `0 [RED]`**，稳锁 **60.0 fps**（frame p50 `16.70–16.74 ms`、GPU p50 `3.97–5.40 ms`、submit+present p50 `0.46–1.41 ms`）；Switch 2 `Pokemon Pokopia`（`0400A3A01EE4C000` NVN2 免 `prod.keys`）拆分 `131,426` 条着色器并实机运行 **1,500+ 帧**（p50 `16.61–17.05 ms`、0 宿主错误，保持 `nxnative Profile`；Android 端全量 SPIR-V 需 `93.2 GB` 临时空间受本机 `61.3 GB` 余量限制安全拦截并如实留档）。
 5. **待补齐项**：Windows 11 RTX 4060 宿主机持续离线、iOS 按指示延后；`E0b` 暂保持 `pending` 待 Win11 补测留档后正式关闭，Find X10 已就绪可随时进入 Phase E1 性能剖析。
+
+
+---
+
+## 2026-12-11 · Phase E1（Find X10 Perfetto + simpleperf + Vulkan 硬件时间戳剖析 · 闸门 GE1 达成）
+
+### 已完成
+1. **三款游戏标准化全栈剖析（`wufulin/karto-engine@cc99704a9d0f`，零代码修改，详录见 [docs/reviews/phase-e1-profiling-report.md](docs/reviews/phase-e1-profiling-report.md)）**：
+   - 核实 Find X10（MT6993 / `Mali-G1-Ultra MC12` `v1.r54p1-11eac0` / Vulkan `1.3.305`）硬件能力：支持全部 E2 目标扩展（`VK_KHR_push_descriptor`、`VK_KHR_dynamic_rendering`、`VK_EXT_extended_dynamic_state{,2,3}`、`VK_EXT_graphics_pipeline_library`、`VK_EXT_descriptor_buffer`、`wideLines=1`）及 `ETC2=1` / `ASTC_LDR=1`（`BC=0`）；原始 trace 存档于 `~/Library/Application Support/Karto/profiling/phase-e1/`（不入库）。
+   - **《歧路旅人 2》（雷剑将战场，`53.06 fps`，`frame p50 18.64 ms`，`GPU p50 12.38 ms`，`P_total 5.25 W`，`TOTAL PSS 3,217 MB`，`image memory 966 MB`，`0 [RED]`）**：确认主瓶颈为 `NVN queue replay` 单线程 CPU（占全进程 `43.87%` 周期、`sub_cpu p50 11.49 ms`，`2,040 draws/帧`）：`stage_set` `35.34%`（`3,272` 套/帧）、`gc_get + bind_vbufs` `19.47%`、`draw_view` `10.11%`、`tbuf_view` `10.00%`（每 draw 现建/销毁 `VkBufferView`，同时引发 `vk-done` `13.21%` `je_free` 抖动）、`ucopy` `9.44%`、`chunk_submit` `8.22%`（`~32` 次/帧，`mali-event-hand` 18 s 切换 `67,178` 次）；此外 `MID_DRAWS=64` 切出 `35` 片续传占 `52.5%` GPU，216 万次无消费遮挡查询占 `19.1%` GPU 活跃时间。
+   - **《宝可梦 剑》（化朗镇民居 3D 室内，`52.49 fps`，`frame p50 17.85 ms`，`GPU p50 15.36 ms`，`sync_wait 3.63 ms`，`P_total 4.26 W`，`TOTAL PSS 1,281 MB`）**：实锤根因为 `draw_state_is()`（`gfx_vk_draw.inc:1241`）缺失 `OP_LINE_WIDTH`（op 59，日志 `[RED] command op 59 is not replayed on Vulkan: skipped`）导致每帧 `364` draw 被打碎为 **`366` 个 RenderPass（`324` 次同帧缓冲 TBDR 续传消耗 `10,831 µs` = `75.3%` Mali GPU 时间，且 `rp_start + rp_end` 占 `30.19%` 回放 CPU）**；1080p Docked 下 GPU 升至 `18.00 ms`、电池电流翻倍至 `901.1 mA`（`6.29 W`）；同时发现 ADPF 会话 `{23739, 23763}` 全程漏掉 `NVN queue replay`（`23762`）。
+   - **《宝可梦传说 Z-A》（3D 捏脸 `1920×1080`，`48.41 fps`，`frame p50 20.58 ms`，`GPU p50 12.99 ms`，`P_total 2.40 W`）**：精准定位到比特位——`nvn_obj.h:138` `ctl_e()` 未掩码 Android 11+ ARM64 Scudo TBI 顶字节 `0xb4`，导致每个 piece 长度恒定多加 `0xb4000 = 737,280` 字节，110 s 触发 **`>630,000` 次 `nvn_piece_record_bad`**（`RenderWorker` `33.55%` 耗在 `nvn_queue_submit` 并导致序幕 3D 丢件）；并定位 `7` 个零绘制清屏通道（`11.93%` 回放 CPU + `1.8 ms` GPU）、`17,760` 次写保护缺页（`1,221 ms` `mprotect`）及 6 个 guest 线程全挤在 `cpu0–3@771 MHz`。
+2. **10 组单变量 A/B 探针与 5 分钟持续温控跑测**：
+   - 证实 `DM_VK_SET_REUSE=1` 虽复用 `56.2%` 描述符集却令 `sub_cpu` 反慢 `+0.75 ms`（直接坐实直上 `VK_KHR_push_descriptor`）；`DM_VK_MID_DRAWS=512` 降活跃 GPU `-13.2%` 与整机功耗 `-0.66 W` 但单独推迟首次提交损失重叠；`DM_VK_RECORDER=1` 在更热机身下令 OT2 上报帧工作降 `-15.6%`、剑上则因 GPU 受限零收益（证实需按游戏 allowlist）；`DM_VK_OCCLUSION=0` 降 OT2 活跃 GPU `-19.1%`；`DM_VK_UCLAMP_MIN` 返回 `EPERM` 且 `DM_VK_PIN` 被 `fpsgo` 覆盖，确认 ADPF 为唯一合规调度路径。
+   - 5 分钟持续稳态跑测（`14,527` 帧，`0 [RED]`，`TOTAL PSS` 零泄漏）：`SKIN` 由 `39.35` 升至 `42.25 °C`（未破 `47 °C` 温控上限），FPS 稳定在 `48.43 fps`，整机总功率稳定在 `5.04 W`，并校准发现 USB VBUS 动态分流会导致单独读 `battery/current_now` 失真，据此锁定 E3 双口总功率/无线纯电池验收口径。
+3. **锁定 E2 / E3 优先级与量化阈值**：已更新 [feature_list.json](feature_list.json)（标记 `E1` 为 `done`，将 P0–P3 优化排序与 GE2/GE3 量化阈值回填至 `E2`/`E3`）并同步更新 [docs/08-karto-engine-spec.md](docs/08-karto-engine-spec.md) 状态。
+
+### 下一步
+1. 进入 **Phase E2（Vulkan 回放优化）**：先落地 P0（`draw_state_is` 补齐 `OP_LINE_WIDTH` 等 5 个状态 op + `ctl_e()` ARM64 TBI 掩码）并立即在 Find X10 实测验证剑与 Z-A 跃升，随后按序推进 P1（`tbuf_view` 缓存 + `VK_KHR_dynamic_rendering` 附件剪枝 + 未读遮挡查询自动跳过）、P2（`VK_KHR_push_descriptor` + `DM_VK_RECORDER` allowlist）与 P3（`EDS` + `GPL`）。
