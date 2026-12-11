@@ -413,4 +413,25 @@
 3. **锁定 E2 / E3 优先级与量化阈值**：已更新 [feature_list.json](feature_list.json)（标记 `E1` 为 `done`，将 P0–P3 优化排序与 GE2/GE3 量化阈值回填至 `E2`/`E3`）并同步更新 [docs/08-karto-engine-spec.md](docs/08-karto-engine-spec.md) 状态。
 
 ### 下一步
-1. 进入 **Phase E2（Vulkan 回放优化）**：先落地 P0（`draw_state_is` 补齐 `OP_LINE_WIDTH` 等 5 个状态 op + `ctl_e()` ARM64 TBI 掩码）并立即在 Find X10 实测验证剑与 Z-A 跃升，随后按序推进 P1（`tbuf_view` 缓存 + `VK_KHR_dynamic_rendering` 附件剪枝 + 未读遮挡查询自动跳过）、P2（`VK_KHR_push_descriptor` + `DM_VK_RECORDER` allowlist）与 P3（`EDS` + `GPL`）。
+1. 进入 **Phase E2（Vulkan 回放优化）**：先落地 P0（`draw_state_is` 补齐 `OP_LINE_WIDTH` 等 5 个状态 op + `ctl_e()` ARM64 TBI 掩码，✅ 已落地 `13dcd64bd` 并在 Find X10 实测修复 Z-A 开场后崩溃），随后按序推进 P1（`tbuf_view` 缓存 + `VK_KHR_dynamic_rendering` 附件剪枝 + 未读遮挡查询自动跳过）、P2（`VK_KHR_push_descriptor` + `DM_VK_RECORDER` allowlist）与 P3（`EDS` + `GPL`）。
+
+---
+
+## 2026-12-11 · 修复《宝可梦传说 Z-A》Find X10 开场动画后崩溃（`karto-engine@13dcd64bd` · E2 P0.1/P0.2）
+
+### 根因定位
+- 从用户 Find X10 上崩溃后的 `log.prev.txt` 与 `dumpsys activity exit-info` 捕获确凿现场：`exit status=134`（`SIGABRT`），在开场动画后第 `4,290` 帧附近由 `RenderWorker` 触发 `[dm] FATAL queue snapshot: unknown command 1701319458`。
+- 根因为 **E1 发现的 Android 11+ ARM64 Scudo TBI 顶字节泄漏（P0.2）**：`dm/gfx/nvn/hle_nvn.c` 的 `hostseg_take()` / `ctlseg_take()` 使用 `malloc()` 分配 256 KB 借出命令段，在 Android 11+ ARM64 Scudo 上返回带顶字节标签 `0xb4` 的指针（`0xb4000072…`）；`dm/gfx/nvn/nvn_obj.h` 的 `ctl_e()` 将 `(uintptr_t)addr >> 3` 直接打包而未掩码高位，导致 `0xb4` 泄漏进 `len >> 3` 字段，每段片长虚增 `+0xb4000`（`+737,280 B`）。在全新清零段上会命中 `0` 并产生 91.8 万次 `nvn_piece_record_bad`；当 256 KB 借出段被复用且真实片尾之后的残留数据恰好满足 8 字节对齐长度校验（`size=0x33000`、`op=0x65681722 = 1701319458`）时，`nvn_piece_record()` 将垃圾数据当成合法记录提交，随即在 `nvn_queue.inc:412` `die()` 触发 `SIGABRT`。
+- 同次日志亦伴随 `[RED] [vk] command op 59 is not replayed on Vulkan: skipped`（`OP_LINE_WIDTH`，E2 P0.1）。
+
+### 修复与 Find X10 实机验证
+1. **引擎原生修复（[`wufulin/karto-engine@13dcd64bd`](https://github.com/wufulin/karto-engine/commit/13dcd64bddeec69d044042e183c3400965664037)）**：
+   - `dm/gfx/nvn/nvn_obj.h`：`ctl_e()` 对 `len >> 3`（17 bit）与 `addr >> 3`（44 bit）严格掩码，杜绝顶字节串扰；
+   - `dm/gfx/nvn/hle_nvn.c`：新增 `nvn_seg_alloc()`，POSIX/Android/Apple 改用匿名 `mmap()` 分配无 TBI/MTE 顶字节标签、页对齐的 `< 2^47` 命令段内存（`_WIN32` 保持 `malloc`）；
+   - `dm/gfx/tests/t_nvn.c`：新增 4 项模拟 `0xb4` 顶字节标签指针的回归断言，`make -C dm/gfx/tests GAME=0100F43008C44000 t_nvn && ./t_nvn` 通过 **`664/664`（0 失败）**；
+   - `dm/android/gfx_vk.h` / `gfx_vk_draw.inc` / `gfx_vk_rec.inc`：同步落地 E2 P0.1（`DM_VK_STATE_NO_BREAK=1`，`OP_LINE_WIDTH` / `OP_PATCH_SIZE` / `OP_DEPTH_BOUNDS` / `OP_VP_SWIZZLE` / `OP_BEGIN` 不再打断 RenderPass，并接入 `VK_DYNAMIC_STATE_LINE_WIDTH` + `vkCmdSetLineWidth`）。
+2. **主仓同步与重编装机**：同步 [.upstream-ref](.upstream-ref) 至 `13dcd64bddeec69d044042e183c3400965664037`（`0` 补丁，stamp key `d7b15f538452`），按 `build_android_from_nsp.py` 标准参数重编 `libdmhost_0100F43008C44000.so`（`14.8 MB`，16 KB 对齐，`swhle` 节完整）并使用 Karto 持久化密钥 `karto-user.p12` 重签覆盖安装至 Find X10（原 `5.5 GB` `.romfs` 完好保留）。
+3. **OPPO Find X10 完整开场到密阿雷站实机通关验证（6 分钟，`10,600+` 帧，孤立存档）**：
+   - 全程顺利通过语言选择 → 捏脸 → 棱镜塔开场动画 → 列车车厢过场 → 过场黑屏切换（原 `4,290` 帧必崩点）→ **下车进入可操作 3D 密阿雷站站台**（`711–730 draws/帧`）并正常写出 `3.19 MB` 自动存档 `main`；
+   - 累计借出 256 KB 命令段 **`20,480` 次**，**`nvn_piece_record_bad = 0`**（修复前 `>918,000` 次）、**`op 59` `[RED] = 0`**、**`FATAL / CRASH = 0`**；
+   - 实测密阿雷站 3D 站台帧时 `p50 44.7–46.2 ms`（`GPU p50 11.5–11.8 ms`，`submit+present p50 41.1–42.4 ms`），证实下一步 E2 P1/P2 CPU 回放优化可释放充裕 GPU 余量（暂保持 `profile_unverified` 直至 E2 优化达标）。
